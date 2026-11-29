@@ -7,7 +7,7 @@
   (la fecha de nacimiento no se cambia)
 - Decisiones: D13, D60, D69, D78, D81, D82, D83 (01-decisiones)
 - Estado: U1 **aprobada** por Victor el 2026-11-27 y entregada (PR #27). U2
-  **en revisión**.
+  **aprobada** por Victor el 2026-11-29.
 
 Entregas:
 
