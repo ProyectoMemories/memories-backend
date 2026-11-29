@@ -306,6 +306,17 @@ la app Flutter.
 4. **Dos cuentas:** crea otra, entra con ella y repite. Cada una ve solo sus
    propios datos: no hay forma de pedir el perfil de otra cuenta.
 
+### Leer la política de privacidad
+
+`GET /api/v1/legal/privacy-policy` (sin **Authorize**): **200** con
+`{"version": "2026-11-borrador", "text": "# Política de privacidad..."}`. La
+versión es la de `PRIVACY_POLICY_VERSION` y es la misma que se guarda en
+`privacy_consent` al registrarse (RN-50). El texto vive en
+`app/modules/auth/adapters/services/privacy_policies/<versión>.md`; si
+`PRIVACY_POLICY_VERSION` nombra una versión sin archivo, la API no arranca y
+`docker compose logs api` dice qué archivo falta. Hoy es un **borrador no
+revisado por un abogado** (D84).
+
 ## Ver las tablas con DBeaver
 
 Con Docker levantado (`db` en **healthy**):
