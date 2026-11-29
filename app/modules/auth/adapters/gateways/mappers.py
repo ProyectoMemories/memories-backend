@@ -45,6 +45,7 @@ def new_user_record(user: User) -> UserRecord:
 
 def copy_user_changes(user: User, record: UserRecord) -> None:
     """Solo los campos que el negocio puede cambiar."""
+    record.username = user.username
     record.password_hash = user.password_hash
     record.status = user.status
     record.email_verified_at = user.email_verified_at

@@ -111,3 +111,28 @@ def test_valores_repetidos_dan_el_error_de_negocio(
 
     with pytest.raises(error):
         _add(gateway, _user(username, email))
+
+
+def test_save_con_usuario_de_otra_cuenta_da_username_taken(session: Session) -> None:
+    gateway = SqlUserGateway(session)
+    ana, luis = _user(), _user("luis.paz", "luis@correo.com")
+    _add(gateway, ana)
+    _add(gateway, luis)
+
+    luis.change_username("ANA.RIOS")  # sin importar mayúsculas (RN-09)
+
+    with pytest.raises(UsernameTakenError):
+        gateway.save(luis)
+
+
+def test_save_cambia_las_mayusculas_del_propio_usuario(session: Session) -> None:
+    gateway = SqlUserGateway(session)
+    ana = _user()
+    _add(gateway, ana)
+
+    ana.change_username("Ana.Rios")
+    gateway.save(ana)
+
+    saved = gateway.get(ana.id)
+    assert saved is not None
+    assert saved.username == "Ana.Rios"

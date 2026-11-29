@@ -1,6 +1,8 @@
 """UserGateway con SQLAlchemy: app_user y privacy_consent."""
 
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -47,24 +49,33 @@ class SqlUserGateway:
         )
 
     def add(self, user: User, consent: PrivacyConsent) -> None:
-        try:
+        with self._conflicts_as_business_errors():
             self._session.add(mappers.new_user_record(user))
             # Sin este flush, el ORM podría insertar el consentimiento primero.
             self._session.flush()
             self._session.add(mappers.new_consent_record(consent))
             self._session.flush()
-        except IntegrityError as error:
-            self._session.rollback()
-            conflict = _conflict_for(error)
-            if conflict is None:
-                raise
-            raise conflict from error
 
     def save(self, user: User) -> None:
         record = self._session.get(UserRecord, user.id)
         if record is None:
             raise LookupError(f"No existe el usuario {user.id}")
         mappers.copy_user_changes(user, record)
+        # El usuario puede cambiar (D83): el choque se detecta aquí y no al
+        # confirmar, para responder username_taken.
+        with self._conflicts_as_business_errors():
+            self._session.flush()
+
+    @contextmanager
+    def _conflicts_as_business_errors(self) -> Iterator[None]:
+        try:
+            yield
+        except IntegrityError as error:
+            self._session.rollback()
+            conflict = _conflict_for(error)
+            if conflict is None:
+                raise
+            raise conflict from error
 
     def _one(self, condition: ColumnElement[bool]) -> User | None:
         record = self._session.scalars(
