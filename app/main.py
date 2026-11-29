@@ -12,6 +12,7 @@ from fastapi import BackgroundTasks, Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from app.modules.auth.adapters.controllers.legal_controller import legal_router
 from app.modules.auth.adapters.controllers.router import router as auth_router
 from app.modules.auth.frameworks.composition import AuthModule
 from app.modules.users.adapters.controllers.router import router as users_router
@@ -74,6 +75,7 @@ def create_app(
     register_error_handlers(app)
     _add_health(app)
     app.include_router(auth_router)
+    app.include_router(legal_router)
     app.include_router(users_router)
     return app
 

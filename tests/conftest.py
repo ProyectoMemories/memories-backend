@@ -24,7 +24,7 @@ WEB_APP_ORIGIN = "http://localhost:3000"
 # La API no se conecta a la base en las pruebas que usan `client`.
 DATABASE_URL = "postgresql+psycopg://memories:memories@localhost:5432/memories"
 SECRET_KEY = "clave-solo-para-pruebas-con-mas-de-32-caracteres"
-PRIVACY_POLICY_VERSION = "2026-11"
+PRIVACY_POLICY_VERSION = "2026-11-borrador"
 
 
 def make_settings(database_url: str = DATABASE_URL) -> Settings:

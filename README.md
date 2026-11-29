@@ -324,6 +324,17 @@ Con **Authorize** puesto (como en "Ver mi perfil"):
    registro. La sexta vez en un minuto: **429**.
 5. **Dos cuentas:** edita con una y mira la otra: no cambia.
 
+### Leer la política de privacidad
+
+`GET /api/v1/legal/privacy-policy` (sin **Authorize**): **200** con
+`{"version": "2026-11-borrador", "text": "# Política de privacidad..."}`. La
+versión es la de `PRIVACY_POLICY_VERSION` y es la misma que se guarda en
+`privacy_consent` al registrarse (RN-50). El texto vive en
+`app/modules/auth/adapters/services/privacy_policies/<versión>.md`; si
+`PRIVACY_POLICY_VERSION` nombra una versión sin archivo, la API no arranca y
+`docker compose logs api` dice qué archivo falta. Hoy es un **borrador no
+revisado por un abogado** (D84).
+
 ## Ver las tablas con DBeaver
 
 Con Docker levantado (`db` en **healthy**):

@@ -23,3 +23,10 @@ class TokenResponse(BaseModel):
         default=None,
         description="Solo en Android. En web viaja en una cookie httpOnly.",
     )
+
+
+class PrivacyPolicyResponse(BaseModel):
+    version: str = Field(description="La versión que se guarda al aceptarla (RN-50).")
+    text: str = Field(
+        description="Markdown sencillo: títulos, párrafos, listas y negritas."
+    )

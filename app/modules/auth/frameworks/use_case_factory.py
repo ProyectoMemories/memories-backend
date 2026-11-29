@@ -9,6 +9,7 @@ from app.modules.auth.adapters.gateways.user_gateway import SqlUserGateway
 from app.modules.auth.use_cases.authenticate import Authenticate
 from app.modules.auth.use_cases.change_password import ChangePassword
 from app.modules.auth.use_cases.change_username import ChangeUsername
+from app.modules.auth.use_cases.get_privacy_policy import GetPrivacyPolicy
 from app.modules.auth.use_cases.log_in import LogIn
 from app.modules.auth.use_cases.log_out import LogOut
 from app.modules.auth.use_cases.password_reset_mailer import PasswordResetMailer
@@ -49,7 +50,8 @@ class AuthUseCaseFactory:
             module.hasher,
             module.password_policy,
             module.mailer,
-            module.privacy_policy_version,
+            # La misma versión que entrega GET /legal/privacy-policy (RN-50).
+            module.privacy_policy.version,
             module.clock,
         )
 
@@ -133,3 +135,6 @@ class AuthUseCaseFactory:
 
     def change_username(self) -> ChangeUsername:
         return ChangeUsername(self._users, self._unit_of_work)
+
+    def get_privacy_policy(self) -> GetPrivacyPolicy:
+        return GetPrivacyPolicy(self._module.privacy_policy)
