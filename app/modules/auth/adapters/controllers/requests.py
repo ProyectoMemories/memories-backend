@@ -15,6 +15,7 @@ from pydantic import (
 from pydantic_core import PydanticCustomError
 
 from app.modules.auth.entities.user_session import ClientPlatform
+from app.shared.adapters.request_fields import Name
 
 _USERNAME_CHARS = re.compile(r"^[A-Za-z0-9._]+$")
 
@@ -41,9 +42,6 @@ def _check_username(value: str) -> str:
 
 
 Username = Annotated[str, AfterValidator(_check_username)]
-Name = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
-]
 
 
 class RegisterRequest(BaseModel):
@@ -106,3 +104,10 @@ class ChangePasswordRequest(BaseModel):
 
     current_password: Annotated[str, Field(min_length=1, max_length=1024)]
     new_password: Annotated[str, Field(max_length=1024)]
+
+
+class ChangeUsernameRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # El mismo formato y los mismos mensajes que en el registro (RN-10).
+    username: Username

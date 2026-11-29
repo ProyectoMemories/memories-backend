@@ -67,6 +67,13 @@ class InMemoryUserGateway:
         self.consents.append(consent)
 
     def save(self, user: User) -> None:
+        taken = self._find(
+            lambda other: (
+                other.id != user.id and other.username.lower() == user.username.lower()
+            )
+        )
+        if taken:
+            raise UsernameTakenError
         self.users[user.id] = copy.deepcopy(user)
 
     def _find(self, matches: Callable[[User], bool]) -> User | None:

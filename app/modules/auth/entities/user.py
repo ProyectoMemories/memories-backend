@@ -99,6 +99,10 @@ class User:
             case AccountStatus.ACTIVE:
                 pass
 
+    def change_username(self, username: str) -> None:
+        """Usuario nuevo (RN-09). Que sea único lo impone la base."""
+        self.username = username
+
     def replace_password_hash(self, password_hash: str) -> None:
         """Mismo password con un hash al día (RNF-08): no cuenta como cambio."""
         self.password_hash = password_hash

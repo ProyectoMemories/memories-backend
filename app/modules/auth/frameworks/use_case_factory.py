@@ -8,6 +8,7 @@ from app.modules.auth.adapters.gateways.session_gateway import SqlSessionGateway
 from app.modules.auth.adapters.gateways.user_gateway import SqlUserGateway
 from app.modules.auth.use_cases.authenticate import Authenticate
 from app.modules.auth.use_cases.change_password import ChangePassword
+from app.modules.auth.use_cases.change_username import ChangeUsername
 from app.modules.auth.use_cases.log_in import LogIn
 from app.modules.auth.use_cases.log_out import LogOut
 from app.modules.auth.use_cases.password_reset_mailer import PasswordResetMailer
@@ -129,3 +130,6 @@ class AuthUseCaseFactory:
             module.password_policy,
             module.clock,
         )
+
+    def change_username(self) -> ChangeUsername:
+        return ChangeUsername(self._users, self._unit_of_work)

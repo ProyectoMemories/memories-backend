@@ -2,6 +2,8 @@
 
 import uuid
 from collections.abc import Iterator
+from dataclasses import replace
+from datetime import date
 
 import pytest
 from sqlalchemy import create_engine, text
@@ -69,3 +71,32 @@ def test_apellido_materno_vacio_es_none(session: Session) -> None:
 
 def test_cuenta_que_no_existe_devuelve_none(session: Session) -> None:
     assert SqlProfileGateway(session).get(uuid.uuid4()) is None
+
+
+def test_save_cambia_solo_los_nombres(session: Session) -> None:
+    user_id = _insert_user(session, "ana.rios", maternal_surname="Paz")
+    gateway = SqlProfileGateway(session)
+    profile = gateway.get_for_update(user_id)
+    assert profile is not None
+
+    # Aunque la entidad trajera otro usuario o correo, save no los escribe.
+    renamed = profile.rename(
+        first_name="Anita", paternal_surname="Rivas", maternal_surname=None
+    )
+    gateway.save(replace(renamed, username="otro", email="otro@correo.com"))
+
+    row = session.execute(
+        text(
+            "SELECT username, email, first_name, paternal_surname,"
+            " maternal_surname, birth_date FROM app_user WHERE id = :id"
+        ),
+        {"id": user_id},
+    ).one()
+    assert tuple(row) == (
+        "ana.rios",
+        "ana.rios@correo.com",
+        "Anita",
+        "Rivas",
+        None,
+        date(2000, 5, 17),
+    )
