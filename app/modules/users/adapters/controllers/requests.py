@@ -30,6 +30,8 @@ class UpdateProfileRequest(BaseModel):
 
     def to_changes(self) -> ProfileChanges:
         sent = self.model_fields_set
+        # El "is not None" de los dos primeros nunca falla (el validador ya
+        # rechaza null), pero mypy lo necesita para el tipo.
         return ProfileChanges(
             first_name=(
                 self.first_name

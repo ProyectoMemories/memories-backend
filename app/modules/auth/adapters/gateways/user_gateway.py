@@ -31,7 +31,11 @@ class SqlUserGateway:
         return mappers.user_to_entity(record) if record else None
 
     def get_for_update(self, user_id: uuid.UUID) -> User | None:
-        record = self._session.get(UserRecord, user_id, with_for_update=True)
+        # populate_existing: Authenticate ya cargó la fila en esta sesión; sin
+        # esto, el bloqueo se toma pero se devuelven los valores de antes.
+        record = self._session.get(
+            UserRecord, user_id, with_for_update=True, populate_existing=True
+        )
         return mappers.user_to_entity(record) if record else None
 
     def get_by_email(self, email: str) -> User | None:
@@ -71,6 +75,9 @@ class SqlUserGateway:
         try:
             yield
         except IntegrityError as error:
+            # Tras un flush fallido SQLAlchemy exige el rollback, y descarta todo
+            # lo pendiente de la petición: el caso de uso no debe escribir otra
+            # cosa antes de add() o save().
             self._session.rollback()
             conflict = _conflict_for(error)
             if conflict is None:

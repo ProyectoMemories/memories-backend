@@ -117,7 +117,8 @@ def test_dos_cuentas_cada_una_edita_solo_lo_suyo(
     ana = register_and_log_in(db_client, outbox, "ana.rios", "Ana")
     luis = register_and_log_in(db_client, outbox, "luis.paz", "Luis")
 
-    db_client.patch(ME, headers=bearer(ana), json={"first_name": "Anita"})
+    response = db_client.patch(ME, headers=bearer(ana), json={"first_name": "Anita"})
+    assert response.status_code == 200
 
     assert db_client.get(ME, headers=bearer(ana)).json()["first_name"] == "Anita"
     assert db_client.get(ME, headers=bearer(luis)).json()["first_name"] == "Luis"
@@ -128,3 +129,28 @@ def test_sin_token_responde_401(db_client: TestClient) -> None:
 
     assert response.status_code == 401
     assert response.json()["code"] == "not_authenticated"
+
+
+def test_sesion_cerrada_responde_401(
+    db_client: TestClient, outbox: FakeEmailSender
+) -> None:
+    ana = register_and_log_in(db_client, outbox, "ana.rios", "Ana")
+    logout = db_client.post(
+        "/api/v1/auth/logout", json={"refresh_token": ana["refresh_token"]}
+    )
+    assert logout.status_code == 204
+
+    response = db_client.patch(ME, headers=bearer(ana), json={"first_name": "Anita"})
+
+    assert (response.status_code, response.json()["code"]) == (401, "not_authenticated")
+
+
+def test_cuerpo_vacio_no_cambia_nada(
+    db_client: TestClient, outbox: FakeEmailSender
+) -> None:
+    ana = register_and_log_in(db_client, outbox, "ana.rios", "Ana", "Paz")
+
+    response = db_client.patch(ME, headers=bearer(ana), json={})
+
+    assert response.status_code == 200
+    assert response.json()["maternal_surname"] == "Paz"

@@ -17,7 +17,10 @@ class SqlProfileGateway:
         return _to_entity(record) if record else None
 
     def get_for_update(self, user_id: uuid.UUID) -> Profile | None:
-        record = self._session.get(ProfileRecord, user_id, with_for_update=True)
+        # populate_existing: si la fila ya estaba cargada, lee la versión bloqueada.
+        record = self._session.get(
+            ProfileRecord, user_id, with_for_update=True, populate_existing=True
+        )
         return _to_entity(record) if record else None
 
     def save(self, profile: Profile) -> None:

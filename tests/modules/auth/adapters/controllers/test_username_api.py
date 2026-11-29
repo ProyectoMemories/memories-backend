@@ -108,3 +108,25 @@ def test_sexto_intento_en_un_minuto_responde_429(
     response = _change(db_client, ana, "luis.paz")
 
     assert (response.status_code, response.json()["code"]) == (429, "too_many_requests")
+
+
+def test_mismo_usuario_exacto_responde_204(
+    db_client: TestClient, outbox: FakeEmailSender
+) -> None:
+    ana = register_and_log_in(db_client, outbox, "ana.rios", "Ana")
+
+    assert _change(db_client, ana, "ana.rios").status_code == 204
+
+
+def test_sesion_cerrada_responde_401(
+    db_client: TestClient, outbox: FakeEmailSender
+) -> None:
+    ana = register_and_log_in(db_client, outbox, "ana.rios", "Ana")
+    logout = db_client.post(
+        "/api/v1/auth/logout", json={"refresh_token": ana["refresh_token"]}
+    )
+    assert logout.status_code == 204
+
+    response = _change(db_client, ana, "ana.nueva")
+
+    assert (response.status_code, response.json()["code"]) == (401, "not_authenticated")
