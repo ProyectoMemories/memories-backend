@@ -12,6 +12,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.modules.auth.use_cases.authenticate import Authenticate, AuthenticatedUser
 from app.modules.auth.use_cases.change_password import ChangePassword
+from app.modules.auth.use_cases.change_username import ChangeUsername
 from app.modules.auth.use_cases.errors import NotAuthenticatedError
 from app.modules.auth.use_cases.log_in import LogIn
 from app.modules.auth.use_cases.log_out import LogOut
@@ -36,6 +37,7 @@ class AuthUseCases(Protocol):
     def request_password_reset(self) -> RequestPasswordReset: ...
     def reset_password(self) -> ResetPassword: ...
     def change_password(self) -> ChangePassword: ...
+    def change_username(self) -> ChangeUsername: ...
 
 
 def get_auth_use_cases(request: Request) -> AuthUseCases:

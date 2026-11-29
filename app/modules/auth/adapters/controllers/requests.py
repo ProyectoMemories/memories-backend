@@ -104,3 +104,10 @@ class ChangePasswordRequest(BaseModel):
 
     current_password: Annotated[str, Field(min_length=1, max_length=1024)]
     new_password: Annotated[str, Field(max_length=1024)]
+
+
+class ChangeUsernameRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # El mismo formato y los mismos mensajes que en el registro (RN-10).
+    username: Username

@@ -19,6 +19,6 @@ commit.
 - [x] `SqlProfileGateway.get_for_update` y `save` (solo los nombres) · test contra PostgreSQL
 - [x] `PATCH /api/v1/users/me` con `UpdateProfileRequest` · tests de la API, incluidos RN-71 y dos cuentas
 - [x] `User.change_username()` y `ChangeUsername`; `save` del gateway con `flush` y `UsernameTakenError` · tests del interactor y del gateway
-- [ ] `PATCH /api/v1/auth/username` con límite de intentos · tests de la API, incluidos dos cuentas y login con el usuario nuevo
+- [x] `PATCH /api/v1/auth/username` con límite de intentos · tests de la API, incluidos dos cuentas y login con el usuario nuevo
 - [ ] README y guía del backend en Drive: endpoints nuevos y cómo probarlos
 - [ ] Prueba manual en `/docs` contra el Docker local
