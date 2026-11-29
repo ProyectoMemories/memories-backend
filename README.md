@@ -163,7 +163,7 @@ pytest
 ```
 
 `lint-imports` revisa la regla de dependencias de Clean Architecture (ver
-CLAUDE.md §7): debe decir `Contracts: 6 kept, 0 broken`. `mypy` revisa los
+CLAUDE.md §7): debe decir `Contracts: 10 kept, 0 broken`. `mypy` revisa los
 tipos (por ejemplo, que cada adaptador cumpla su puerto): debe decir
 `Success: no issues found`.
 
@@ -305,6 +305,24 @@ la app Flutter.
    Lo mismo pasa si cierras la sesión con `POST /api/v1/auth/logout`.
 4. **Dos cuentas:** crea otra, entra con ella y repite. Cada una ve solo sus
    propios datos: no hay forma de pedir el perfil de otra cuenta.
+
+### Editar mi perfil
+
+Con **Authorize** puesto (como en "Ver mi perfil"):
+
+1. `PATCH /api/v1/users/me` con
+   `{"first_name": "Anita", "maternal_surname": "Paz"}`: **200** con el perfil
+   nuevo. Lo que no mandas no cambia; `"maternal_surname": null` lo quita.
+2. Con `"birth_date": "1990-01-01"` en el cuerpo: **422** y no cambia nada,
+   ni siquiera el nombre que iba junto (RN-71: la fecha de nacimiento no se
+   cambia). Lo mismo con `username` o `email`.
+3. `PATCH /api/v1/auth/username` con `{"username": "ana.nueva"}`: **204**. Tu
+   sesión sigue abierta, `GET /api/v1/users/me` ya muestra el nuevo y desde
+   ahora entras con `ana.nueva` (o con tu correo), ya no con `ana.rios`.
+4. Con el usuario de otra cuenta, sin importar mayúsculas: **409**
+   `username_taken`. Con `"ab"` o `".ana"`: **422** con el mismo mensaje del
+   registro. La sexta vez en un minuto: **429**.
+5. **Dos cuentas:** edita con una y mira la otra: no cambia.
 
 ### Leer la política de privacidad
 

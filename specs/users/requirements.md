@@ -1,19 +1,23 @@
 # Spec: users — Requisitos
 
-- Módulo: `users`
-- Requisitos: RF-04 (ver el perfil; Lista de requisitos)
-- Reglas vigentes: RN-07 (datos del perfil), RN-08 (edad mínima)
-- Decisiones: D13, D60, D69, D78 (01-decisiones). Por registrar en el 01:
-  "D81" (el módulo `users` es dueño de los datos del perfil) y "D82"
-  (`GET /users/me` se adelanta a F7 del frontend). Ver design §1.
-- Regla por registrar en el 05: la fecha de nacimiento no se cambia después
-  del registro (design §1).
-- Estado: **aprobada** por Victor el 2026-11-27
+- Módulo: `users` (y `auth` para el nombre de usuario, que es credencial: D81)
+- Requisitos: RF-04 (ver y editar el perfil; Lista de requisitos)
+- Reglas vigentes: RN-07 (datos del perfil), RN-08 (edad mínima), RN-09
+  (usuario único y que se puede cambiar), RN-10 (formato del usuario), RN-71
+  (la fecha de nacimiento no se cambia)
+- Decisiones: D13, D60, D69, D78, D81, D82, D83 (01-decisiones)
+- Estado: U1 **aprobada** por Victor el 2026-11-27 y entregada (PR #27). U2
+  **aprobada** por Victor el 2026-11-29.
 
-Alcance de esta primera entrega: solo **leer el perfil propio**, para que la
-app muestre el nombre en Inicio y en Perfil. Editar el perfil (RF-04),
-desactivar la cuenta (RF-25), eliminarla (RF-26) y las funciones del
-superusuario (RF-15) llegan después, en esta misma spec.
+Entregas:
+
+- **U1 · Ver mi perfil** (hecha): leer el perfil propio, para que la app
+  muestre el nombre en Inicio y en Perfil.
+- **U2 · Editar mi perfil** (D83): cambiar el nombre y los apellidos
+  (`users`) y el nombre de usuario (`auth`). El correo y la fecha de
+  nacimiento no se cambian.
+- Después, en esta misma spec: desactivar la cuenta (RF-25), eliminarla
+  (RF-26) y las funciones del superusuario (RF-15).
 
 ---
 
@@ -37,10 +41,56 @@ cuenta entré.
   es superusuario: la app no los necesita para mostrar el nombre (privacidad
   por defecto).
 
-## Reglas para las entregas siguientes (no se implementan ahora)
+## HU-02 Editar mi nombre y mis apellidos (RF-04, U2)
 
-- **Fecha de nacimiento fija** (**[PROPUESTA]** aprobada por Victor el
-  2026-11-27, falta registrarla en el 05): después del registro la fecha de
-  nacimiento no se puede cambiar desde la app. El endpoint para editar el
-  perfil no la acepta. Evita que alguien mienta sobre su edad para saltarse
-  RN-08. La app ya lo avisa en el registro.
+Como persona con sesión iniciada, quiero corregir mi nombre y mis apellidos
+para que la app me muestre como soy.
+
+- **Dado** que inicié sesión, **cuando** envío un nombre, un apellido paterno
+  o un apellido materno nuevos, **entonces** se guardan y recibo mi perfil
+  actualizado.
+- **Dado** que solo envío algunos de los tres campos, **cuando** se guarda,
+  **entonces** los que no envié no cambian.
+- **Dado** que envío el apellido materno vacío (`null`), **cuando** se
+  guarda, **entonces** queda sin apellido materno (es opcional, RN-07). El
+  nombre y el apellido paterno no pueden quedar vacíos (RN-07).
+- **Dado** que envío un nombre o apellido con espacios alrededor, **cuando**
+  se guarda, **entonces** se guardan sin esos espacios, igual que en el
+  registro; vacío o de más de 100 caracteres se rechaza con 422 en ese campo.
+- **Dado** que envío la fecha de nacimiento, el correo, el nombre de usuario
+  o cualquier otro campo, **cuando** pido guardar, **entonces** recibo 422 y
+  nada cambia: la fecha de nacimiento no se cambia después del registro
+  (RN-71); el usuario se cambia en HU-03 y el correo no se cambia en U2.
+- **Dado** dos cuentas, **cuando** una edita su perfil, **entonces** solo
+  cambia el suyo: no hay forma de nombrar otra cuenta (RNF-02).
+- **Dado** que no envío token, o envío uno vencido o de una sesión cerrada,
+  **cuando** pido guardar, **entonces** recibo 401, como en el resto de la API.
+
+## HU-03 Cambiar mi nombre de usuario (RN-09, RN-10, U2)
+
+Como persona con sesión iniciada, quiero cambiar mi nombre de usuario.
+
+- **Dado** que inicié sesión, **cuando** envío un usuario nuevo que cumple
+  RN-10 y nadie más usa, **entonces** se guarda tal como lo escribí y desde
+  ese momento entro con él (o con mi correo). Mi sesión sigue abierta.
+- **Dado** que el usuario ya lo usa otra cuenta, sin importar mayúsculas,
+  **cuando** lo envío, **entonces** recibo 409 `username_taken` y el mío no
+  cambia.
+- **Dado** que envío mi mismo usuario, o el mismo con otras mayúsculas,
+  **cuando** se guarda, **entonces** responde bien (con otras mayúsculas, las
+  guarda así): no choca conmigo mismo.
+- **Dado** que el usuario no cumple RN-10, **cuando** lo envío, **entonces**
+  recibo 422 con el mismo mensaje que en el registro.
+- **Dado** que pruebo muchos usuarios seguidos, **cuando** paso el límite de
+  intentos, **entonces** recibo 429: así no se puede usar para listar qué
+  usuarios existen.
+- **Dado** que no envío token, o uno vencido o de una sesión cerrada,
+  **cuando** lo pido, **entonces** recibo 401.
+
+## Reglas para las entregas siguientes
+
+- **Fecha de nacimiento fija** (RN-71, registrada en el 05 el 2026-11-29):
+  después del registro la fecha de nacimiento no se puede cambiar desde la
+  app. U2 la cumple: ningún endpoint la acepta.
+- **Cambiar el correo**: fuera de U2 (D83). Si llega, el correo nuevo vale
+  solo después de verificarlo.

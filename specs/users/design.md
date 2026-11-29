@@ -10,8 +10,10 @@ reglas de CLAUDE.md §7.
 | D81 | El módulo `users` es dueño de los datos del perfil en `app_user` (nombres y fecha de nacimiento; luego, editarlos). `auth` sigue siendo dueño de las credenciales, el estado de la cuenta y las sesiones. Cada módulo lee la tabla con su propio gateway y nunca importa las entidades, gateways ni modelos ORM del otro (CLAUDE.md §7). | Frontera clara para editar el perfil (con la fecha fija) sin que `auth` crezca con cosas de perfil. Aprobado por Victor el 2026-11-27 (opción A). |
 | D82 | `GET /users/me` y el nombre en la app se hacen antes de F7 del frontend de auth. Excepción a D78, que ponía `users` después de F7. | Con varias cuentas de prueba no se sabe con cuál se entró; es corto y se ve en cada pantalla. Aprobado por Victor el 2026-11-27. |
 
-Regla para el 05 (**[PROPUESTA]**, aprobada por Victor): "Después del registro,
-la fecha de nacimiento no se puede cambiar desde la app."
+| D83 | U2 "editar mi perfil": el nombre y los apellidos se cambian con `PATCH /users/me` (`users`); el nombre de usuario, con `PATCH /auth/username` (`auth`, porque es credencial: D81). El correo y la fecha de nacimiento (RN-71) no se cambian en U2. | Respeta la frontera de D81 y RN-09 (el usuario se puede cambiar) sin meter la verificación de un correo nuevo. Aprobado por Victor el 2026-11-29. |
+
+Regla del 05: RN-71, "Después del registro, la fecha de nacimiento no se puede
+cambiar desde la app" (registrada el 2026-11-29, D81).
 
 ## 2. Contrato de la API
 
@@ -122,3 +124,115 @@ app/modules/users/
   frontera sin que el CI avise: los contratos van en la primera tarea.
 - **Guía del backend en Drive:** se actualiza en el mismo PR (endpoint nuevo y
   cómo probarlo).
+
+## 6. U2 · Editar mi perfil (D83)
+
+### 6.1 Contrato
+
+`PATCH /api/v1/users/me` · `HTTPBearer` · módulo `users`
+
+```json
+{"first_name": "Víctor", "paternal_surname": "Vergara", "maternal_surname": null}
+```
+
+| Respuesta | Cuándo | Cuerpo |
+|---|---|---|
+| 200 | Guardado (o cuerpo vacío: nada que cambiar) | `ProfileResponse` actualizado |
+| 401 | Sin token, vencido o de una sesión cerrada | `not_authenticated` o `access_token_expired` |
+| 422 | Nombre o apellido paterno `null`, vacío o de más de 100; cualquier campo que no sea uno de los tres (`birth_date`, `username`, `email`…) | Error de validación con el campo |
+
+- Los tres campos son opcionales: el que no llega no cambia. Para eso el caso
+  de uso recibe un valor "sin cambio" distinto de `null`, porque `null` en
+  `maternal_surname` significa "quitarlo".
+- `extra="forbid"`: así `birth_date` se rechaza (RN-71) y no se guarda nada.
+- El tipo `Name` (recorta espacios, de 1 a 100) pasa de
+  `auth/adapters/controllers/requests.py` a `shared/adapters/request_fields.py`
+  para que `auth` y `users` validen igual sin que `users` importe `auth`.
+
+`PATCH /api/v1/auth/username` · `HTTPBearer` · módulo `auth`
+
+```json
+{"username": "victor.vh"}
+```
+
+| Respuesta | Cuándo | Cuerpo |
+|---|---|---|
+| 204 | Guardado (también si es el mismo, o el mismo con otras mayúsculas) | — |
+| 401 | Sin sesión | `not_authenticated` o `access_token_expired` |
+| 409 | Lo usa otra cuenta (sin importar mayúsculas) | `username_taken` |
+| 422 | No cumple RN-10 | El mismo error de campo que en el registro |
+| 429 | Más de los intentos permitidos por minuto (`limit_by_ip("username_change")`) | `too_many_requests` con `Retry-After` |
+
+- Responde 204 sin cuerpo: `auth` no conoce `Profile`. La app vuelve a pedir
+  `GET /users/me`.
+- La sesión sigue abierta: el token lleva el id, no el usuario.
+
+### 6.2 Capas
+
+`users`:
+
+- `entities/profile.py`: `Profile.rename(first_name, paternal_surname,
+  maternal_surname) -> Profile` devuelve una copia (la entidad es inmutable).
+- `use_cases/update_my_profile.py`: `UpdateMyProfile(profiles, unit_of_work)`.
+  `execute(user_id, ProfileChanges) -> Profile`: lee con bloqueo, aplica solo
+  lo que llegó, guarda y confirma. Si la cuenta no existe,
+  `ProfileNotFoundError` (401), como en U1.
+- `use_cases/ports.py`: `ProfileGateway` suma `get_for_update(user_id)` y
+  `save(profile)`.
+- `adapters/gateways/profile_gateway.py`: `save` escribe solo `first_name`,
+  `paternal_surname` y `maternal_surname`. `username` y `email` siguen de solo
+  lectura en `ProfileRecord` (§5).
+- `adapters/controllers/requests.py` (nuevo): `UpdateProfileRequest`.
+  `router.py`: `PATCH /me`.
+- `frameworks/composition.py`: la fábrica arma `UpdateMyProfile` con
+  `SqlUnitOfWork` de `shared`.
+
+`auth`:
+
+- `entities/user.py`: `User.change_username(username)`.
+- `use_cases/change_username.py`: `ChangeUsername(users, unit_of_work)`. Lee
+  con bloqueo, cambia, guarda y confirma.
+- `adapters/gateways/mappers.py`: `copy_user_changes` copia también
+  `username`.
+- `adapters/gateways/user_gateway.py`: `save` hace `flush()` y convierte la
+  restricción `uq_app_user_username_ci` en `UsernameTakenError`, igual que
+  `add`. Hoy `save` no lo necesita porque no cambia columnas únicas.
+- `adapters/controllers/requests.py`: `ChangeUsernameRequest` con el mismo
+  `Username` del registro. Endpoint en un controller nuevo
+  `account_controller.py` montado en `router.py`.
+
+### 6.3 Pruebas
+
+- Entidad: `rename` cambia solo lo dado y no muta el original;
+  `change_username`.
+- Interactores con dobles: solo cambia lo que llegó; `null` quita el apellido
+  materno; cuenta inexistente → 401; un solo `commit`. `ChangeUsername`:
+  conflicto → `UsernameTakenError` y sin `commit`.
+- Gateways contra PostgreSQL: `ProfileGateway.save` no toca `username`,
+  `email` ni `birth_date`; `SqlUserGateway.save` con un usuario tomado (otras
+  mayúsculas) → `UsernameTakenError`; cambiar solo las mayúsculas del propio
+  no choca.
+- API:
+  - `PATCH /users/me` 200 y `GET /users/me` muestra lo nuevo; solo un campo;
+    `maternal_surname: null`; `first_name` vacío o `null` → 422;
+    **`birth_date` → 422 y la fecha sigue igual en la base (RN-71)**;
+    `username` o `email` en el cuerpo → 422; sin token → 401.
+  - **Dos cuentas: A edita lo suyo y B sigue igual** (RNF-02, obligatoria),
+    en los dos endpoints.
+  - `PATCH /auth/username`: 204 y el login funciona con el nuevo y no con el
+    viejo; tomado por otra cuenta → 409; RN-10 → 422; mismo usuario con otras
+    mayúsculas → 204; la sesión sigue sirviendo; límite → 429.
+- `lint-imports` sigue en verde (users no importa auth, salvo `CurrentUser`).
+
+### 6.4 Riesgos
+
+- **Dos mapeos de `app_user` escribiendo** (§5): `users` escribe solo los
+  nombres con `ProfileRecord` y `auth` escribe el usuario con `UserRecord`;
+  ningún caso de uso escribe la misma fila con las dos clases. `Authenticate`
+  deja `UserRecord` cargado al editar el perfil, pero sin cambios, así que el
+  flush no lo escribe.
+- **Listar usuarios existentes con el 409**: el registro ya lo permite; aquí
+  además hace falta sesión y hay límite de intentos.
+- **Usuario cambiado y enlaces viejos**: los enlaces de verificación y de
+  contraseña usan el id, no el usuario; siguen valiendo.
+- **Guía del backend en Drive y README**: se actualizan en el mismo PR.

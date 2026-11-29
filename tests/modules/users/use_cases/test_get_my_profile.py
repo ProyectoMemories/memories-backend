@@ -4,32 +4,13 @@ import uuid
 
 import pytest
 
-from app.modules.users.entities.profile import Profile
 from app.modules.users.use_cases.errors import ProfileNotFoundError
 from app.modules.users.use_cases.get_my_profile import GetMyProfile
-
-
-class InMemoryProfileGateway:
-    def __init__(self, *profiles: Profile) -> None:
-        self._profiles = {profile.id: profile for profile in profiles}
-
-    def get(self, user_id: uuid.UUID) -> Profile | None:
-        return self._profiles.get(user_id)
-
-
-def _profile(username: str) -> Profile:
-    return Profile(
-        id=uuid.uuid4(),
-        username=username,
-        email=f"{username}@correo.com",
-        first_name="Ana",
-        paternal_surname="Ríos",
-        maternal_surname=None,
-    )
+from tests.modules.users.use_cases.fakes import InMemoryProfileGateway, make_profile
 
 
 def test_devuelve_el_perfil_de_quien_pide() -> None:
-    ana, luis = _profile("ana.rios"), _profile("luis.paz")
+    ana, luis = make_profile("ana.rios"), make_profile("luis.paz")
     get_my_profile = GetMyProfile(InMemoryProfileGateway(ana, luis))
 
     assert get_my_profile.execute(ana.id) == ana

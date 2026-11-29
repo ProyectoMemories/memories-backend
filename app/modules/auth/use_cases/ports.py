@@ -46,7 +46,9 @@ class UserGateway(Protocol):
         """Lanza UsernameTakenError o EmailTakenError si ya existen."""
         ...
 
-    def save(self, user: User) -> None: ...
+    def save(self, user: User) -> None:
+        """Lanza UsernameTakenError si el usuario nuevo ya lo usa otra cuenta."""
+        ...
 
 
 class SessionGateway(Protocol):
