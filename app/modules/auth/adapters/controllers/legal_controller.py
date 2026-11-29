@@ -18,6 +18,7 @@ def get_privacy_policy(
 ) -> PrivacyPolicyResponse:
     """Versión y texto (Markdown sencillo) de la política vigente. Pública."""
     policy = use_cases.get_privacy_policy().execute()
-    # El texto solo cambia con una versión nueva, que llega con un despliegue.
-    response.headers["Cache-Control"] = "public, max-age=3600"
+    # Sin caché guardada: el registro guarda la versión vigente del servidor,
+    # así que nadie debe leer un texto viejo justo después de un cambio (RN-50).
+    response.headers["Cache-Control"] = "no-cache"
     return PrivacyPolicyResponse(version=policy.version, text=policy.text)

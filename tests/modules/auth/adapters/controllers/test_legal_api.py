@@ -16,7 +16,7 @@ def test_entrega_la_version_vigente_sin_sesion(client: TestClient) -> None:
     assert set(body) == {"version", "text"}
     assert body["version"] == PRIVACY_POLICY_VERSION
     assert body["text"].startswith("# Política de privacidad de Memories")
-    assert response.headers["cache-control"] == "public, max-age=3600"
+    assert response.headers["cache-control"] == "no-cache"
 
 
 def test_la_version_leida_es_la_que_se_guarda_al_registrarse(

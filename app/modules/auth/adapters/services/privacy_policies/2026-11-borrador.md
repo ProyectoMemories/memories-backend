@@ -15,11 +15,12 @@ Memories es un espacio privado para guardar tus fotos con la historia que las hi
 ## 2. Qué datos usamos
 
 - **Tu cuenta:** nombre, apellido paterno, apellido materno (si lo das), nombre de usuario, correo y fecha de nacimiento.
-- **Tu contraseña:** solo guardamos una huella cifrada (hash); nadie, ni el equipo de Memories, puede leerla.
-- **Tus sesiones:** desde qué tipo de dispositivo entraste (Android o web), cuándo y cuándo vence la sesión. En la web usamos una cookie necesaria para mantener tu sesión abierta; no usamos cookies de publicidad ni de seguimiento.
+- **Tu contraseña:** solo guardamos una huella (hash) que no se puede revertir; nadie, ni el equipo de Memories, puede leerla.
+- **Tus sesiones:** desde qué tipo de dispositivo entraste (Android o web), el nombre del dispositivo si la app lo envía, cuándo y cuándo vence la sesión. En la web usamos una cookie necesaria para mantener tu sesión abierta; no usamos cookies de publicidad ni de seguimiento.
 - **Lo que guardas en Memories:** tus álbumes, fotos, descripciones y recuerdos, con la fecha y, si la eliges, la ubicación de cada foto.
 - **Tu consentimiento:** qué versión de esta política aceptaste y cuándo.
-- **Datos técnicos de seguridad:** la dirección IP desde la que haces ciertas acciones (iniciar sesión, registrarte, recuperar la contraseña), solo durante un minuto, para frenar intentos repetidos.
+- **El estado de tu cuenta:** si está activa, sin verificar, desactivada, pendiente de eliminación o suspendida, y las fechas de esos cambios.
+- **Datos técnicos de seguridad:** la dirección IP desde la que haces ciertas acciones (iniciar sesión, registrarte, reenviar la verificación, recuperar o cambiar la contraseña, cambiar tu usuario), durante un minuto, para frenar intentos repetidos. Además, el servidor registra la IP y la hora de cada petición en sus registros técnicos, que se guardan [PENDIENTE: plazo, se define con el despliegue].
 
 No leemos la información interna de tus fotos (como los datos EXIF de la cámara) y no usamos inteligencia artificial sobre tu contenido.
 
@@ -45,7 +46,7 @@ Memories es solo para personas de 14 años o más. Si la fecha de nacimiento ind
 
 - **Tu contenido es privado por defecto.** Solo lo ven las personas con cuenta a quienes invites a un álbum, como editoras o lectoras.
 - **Enlace anónimo de un recuerdo:** si el dueño de un álbum comparte un recuerdo con un enlace, cualquiera que tenga ese enlace puede verlo durante 7 días, sin cuenta. Ten en cuenta que, mientras esté vigente, el enlace se puede reenviar.
-- **El superusuario de Memories** puede ver la lista de cuentas y suspender una cuenta, pero no ve tus fotos, recuerdos ni álbumes.
+- **El superusuario de Memories** podrá ver la lista de cuentas y suspender una cuenta (todavía no está disponible), pero nunca ve tus fotos, recuerdos ni álbumes.
 - **Proveedores que nos ayudan a dar el servicio:** almacenamiento de las fotos, envío de correos y alojamiento de la aplicación: [PENDIENTE: nombres y países, se definen con el despliegue]. Si alguno está fuera del Perú, habrá una transferencia internacional de datos con las garantías que exige la ley: [PENDIENTE].
 - **Mapas:** para elegir la ubicación de una foto usamos OpenStreetMap; se envía la búsqueda del lugar, no tu nombre ni tus fotos.
 - **Autoridades:** solo cuando una ley o una orden judicial lo exija.
@@ -55,7 +56,7 @@ Memories es solo para personas de 14 años o más. Si la fecha de nacimiento ind
 - Mientras tengas tu cuenta.
 - **Si desactivas tu cuenta,** tus datos se conservan y la reactivas al volver a iniciar sesión. Mientras tanto, lo que subiste a álbumes de otras personas sigue visible para sus miembros.
 - **Si eliminas tu cuenta,** tienes 30 días para arrepentirte: iniciar sesión cancela la eliminación. Pasado ese plazo se borra tu cuenta y los álbumes de los que eras dueño, con todo su contenido. Los recuerdos que creaste en álbumes de otras personas se quedan, con su autor mostrado como "usuario eliminado".
-- Los datos de seguridad por IP se borran al minuto. Los registros de tu consentimiento se guardan mientras exista tu cuenta, como prueba de que lo diste.
+- Los datos de seguridad por IP se descartan al minuto; los registros técnicos del servidor, en el plazo indicado arriba. Los registros de tu consentimiento se guardan mientras exista tu cuenta, como prueba de que lo diste.
 
 ## 8. Tus derechos
 
@@ -74,7 +75,7 @@ Escríbenos a [PENDIENTE: correo] con tu nombre de usuario y lo que pides. Te re
 
 - Las contraseñas se guardan con un algoritmo de hash moderno, nunca en texto.
 - Las sesiones duran poco y se renuevan; al cambiar tu contraseña se cierran todas.
-- Las conexiones con la app van cifradas (HTTPS).
+- Las conexiones con la app irán cifradas (HTTPS) cuando la app esté publicada.
 - Cada consulta comprueba que solo veas lo que te pertenece o lo que te compartieron.
 - Si ocurre un incidente de seguridad que afecte tus datos, lo comunicaremos a la Autoridad Nacional de Protección de Datos Personales dentro de las 48 horas cuando corresponda, y a ti si te afecta.
 

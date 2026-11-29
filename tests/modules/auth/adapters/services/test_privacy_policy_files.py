@@ -24,7 +24,9 @@ def test_version_sin_archivo_dice_cual_falta(tmp_path: Path) -> None:
         load_privacy_policy("2099-01", directory=tmp_path)
 
 
-@pytest.mark.parametrize("version", ["../secreto", "a/b", "..", ".oculta", ""])
+@pytest.mark.parametrize(
+    "version", ["../secreto", "a/b", "a\\b", "..", ".oculta", "", "v1\n"]
+)
 def test_version_que_saldria_de_la_carpeta_se_rechaza(version: str) -> None:
     with pytest.raises(PrivacyPolicyNotFoundError, match="inválida"):
         load_privacy_policy(version)

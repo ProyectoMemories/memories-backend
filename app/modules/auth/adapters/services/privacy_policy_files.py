@@ -20,7 +20,7 @@ class PrivacyPolicyNotFoundError(Exception):
 
 
 def load_privacy_policy(version: str, directory: Path = _POLICIES_DIR) -> PrivacyPolicy:
-    if not _VERSION.match(version) or ".." in version:
+    if not _VERSION.fullmatch(version) or ".." in version:
         raise PrivacyPolicyNotFoundError(f"Versión de política inválida: {version!r}")
     path = directory / f"{version}.md"
     if not path.is_file():

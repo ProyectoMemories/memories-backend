@@ -12,8 +12,10 @@ Fase: Implementación. Clean Architecture (D69).
 
 - `text` es Markdown sencillo: títulos `#` y `##`, párrafos, listas con `-` y
   negritas con `**`. La app lo dibuja con esos cuatro elementos.
-- Cabecera `Cache-Control: public, max-age=3600`: el texto cambia solo con una
-  versión nueva.
+- Cabecera `Cache-Control: no-cache`: el registro guarda la versión vigente
+  del servidor (el cliente solo manda `accepts_privacy_policy`), así que nadie
+  debe leer un texto viejo guardado en caché justo después de un cambio de
+  versión (RN-50).
 - Sin límite de intentos: es público, no revela nada y se lee de memoria.
 
 ## 2. Capas (en `auth`)
@@ -41,8 +43,8 @@ sesión; el código vive en `auth` porque `auth` es dueño del consentimiento
 
 - Cargador: lee el archivo; versión inexistente → error con la ruta; versión
   con `/` o `..` → error.
-- API: 200 sin token, con la versión de `Settings` y texto no vacío; cabecera
-  de caché.
+- API: 200 sin token, con la versión de `Settings` y texto no vacío;
+  `Cache-Control: no-cache`.
 - Registro: la versión guardada en `privacy_consent` es la que devuelve el
   endpoint.
 - `create_app` con una versión sin archivo falla al arrancar.
@@ -54,6 +56,8 @@ sesión; el código vive en `auth` porque `auth` es dueño del consentimiento
 - **Texto sin revisión legal:** es un borrador con datos [PENDIENTE]. No se
   despliega con personas reales hasta tener la versión aprobada (D84).
 - **Cambiar de versión:** una versión nueva es un archivo nuevo más el cambio
-  de `PRIVACY_POLICY_VERSION`. Pedir que las cuentas existentes acepten la
+  de `PRIVACY_POLICY_VERSION`. Una pantalla abierta desde antes del cambio
+  todavía muestra el texto viejo; si eso importa, `register` podrá recibir la
+  versión leída y rechazarla si no es la vigente. Pedir que las cuentas existentes acepten la
   nueva queda para cuando haya una versión aprobada.
 - **Guía del backend en Drive y README:** se actualizan en el mismo PR.
