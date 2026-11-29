@@ -84,7 +84,7 @@ class AuthKit:
             self.hasher,
             policy,
             self.mailer,
-            "2026-11",
+            "2026-11-borrador",
             self.clock,
         )
 

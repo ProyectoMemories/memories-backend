@@ -48,7 +48,8 @@ class AuthUseCaseFactory:
             module.hasher,
             module.password_policy,
             module.mailer,
-            module.privacy_policy_version,
+            # La misma versión que entrega GET /legal/privacy-policy (RN-50).
+            module.privacy_policy.version,
             module.clock,
         )
 

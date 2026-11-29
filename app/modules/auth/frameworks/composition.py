@@ -16,6 +16,9 @@ from app.modules.auth.adapters.services.jwt_tokens import (
     JwtEmailLinkTokens,
     JwtPasswordResetTokens,
 )
+from app.modules.auth.adapters.services.privacy_policy_files import (
+    load_privacy_policy,
+)
 from app.modules.auth.adapters.services.sha256_refresh_secrets import (
     Sha256RefreshSecrets,
 )
@@ -33,7 +36,8 @@ class AuthModule:
         self, settings: Settings, email_sender: EmailSender, clock: Clock = utc_now
     ) -> None:
         self.clock = clock
-        self.privacy_policy_version = settings.privacy_policy_version
+        # Si falta el texto de la versión vigente, la API no arranca (D84).
+        self.privacy_policy = load_privacy_policy(settings.privacy_policy_version)
         self.web_app_origin = settings.web_app_origin
         self.hasher = Argon2PasswordHasher()
         self.password_policy = PasswordPolicy(load_common_passwords())

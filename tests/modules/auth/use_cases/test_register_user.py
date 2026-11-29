@@ -34,7 +34,10 @@ def test_crea_la_cuenta_sin_verificar_con_su_consentimiento(kit: AuthKit) -> Non
     assert saved is not None
     assert saved.password_hash == kit.hasher.hash(PASSWORD)
     [consent] = kit.users.consents
-    assert (consent.user_id, consent.policy_version) == (registered.id, "2026-11")
+    assert (consent.user_id, consent.policy_version) == (
+        registered.id,
+        "2026-11-borrador",
+    )
     assert kit.unit_of_work.commits == 1
 
 
