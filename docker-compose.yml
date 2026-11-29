@@ -119,7 +119,8 @@ services:
       MP_SMTP_AUTH_ACCEPT_ANY: 1
       MP_SMTP_AUTH_ALLOW_INSECURE: 1
       # El recorrido automático de la app en Chrome lee los enlaces de los
-      # correos con la API de Mailpit desde la app web (D85). Solo ese origen.
+      # correos con la API de Mailpit desde la app web (D85). Solo ese origen:
+      # tiene que coincidir con el --web-port 3000 del frontend.
       MP_API_CORS: "http://localhost:3000"
     ports:
       - "127.0.0.1:${MAILPIT_SMTP_HOST_PORT:-1025}:1025"
