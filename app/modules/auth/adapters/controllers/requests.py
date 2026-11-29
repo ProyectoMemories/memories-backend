@@ -15,6 +15,7 @@ from pydantic import (
 from pydantic_core import PydanticCustomError
 
 from app.modules.auth.entities.user_session import ClientPlatform
+from app.shared.adapters.request_fields import Name
 
 _USERNAME_CHARS = re.compile(r"^[A-Za-z0-9._]+$")
 
@@ -41,9 +42,6 @@ def _check_username(value: str) -> str:
 
 
 Username = Annotated[str, AfterValidator(_check_username)]
-Name = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
-]
 
 
 class RegisterRequest(BaseModel):
