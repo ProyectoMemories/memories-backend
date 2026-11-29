@@ -4,7 +4,7 @@
 - Requisitos: RF-23 (registro con aceptación de la política)
 - Reglas vigentes: RN-49, RN-50, RN-51, RN-52
 - Decisiones: D65, D84 (01-decisiones)
-- Estado: **en revisión**
+- Estado: **aprobada** por Victor el 2026-11-29
 
 Hoy la app pide aceptar la política de privacidad sin poder mostrarla: el
 texto no existía (P27). Con D84, Claude redactó un borrador (Drive,
