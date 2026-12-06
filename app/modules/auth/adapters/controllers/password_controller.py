@@ -10,7 +10,10 @@ from app.modules.auth.adapters.controllers.requests import (
 )
 from app.modules.auth.use_cases.change_password import ChangePasswordInput
 from app.modules.auth.use_cases.reset_password import ResetPasswordInput
-from app.shared.adapters.error_presenter import ErrorResponse
+from app.shared.adapters.error_presenter import (
+    TOO_MANY_ATTEMPTS_RESPONSE,
+    ErrorResponse,
+)
 from app.shared.adapters.rate_limit import limit_by_ip
 
 router = APIRouter(prefix="/password")
@@ -20,7 +23,7 @@ router = APIRouter(prefix="/password")
     "/forgot",
     status_code=status.HTTP_202_ACCEPTED,
     dependencies=[Depends(limit_by_ip("password_forgot"))],
-    responses={429: {"model": ErrorResponse, "description": "Demasiados intentos"}},
+    responses={429: TOO_MANY_ATTEMPTS_RESPONSE},
 )
 def forgot_password(body: ForgotPasswordRequest, use_cases: UseCases) -> Response:
     """Envía el enlace de recuperación. Responde igual exista o no la cuenta."""
@@ -57,7 +60,7 @@ def reset_password(body: ResetPasswordRequest, use_cases: UseCases) -> Response:
             "model": ErrorResponse,
             "description": "Actual incorrecta o nueva inválida",
         },
-        429: {"model": ErrorResponse, "description": "Demasiados intentos"},
+        429: TOO_MANY_ATTEMPTS_RESPONSE,
     },
 )
 def change_password(

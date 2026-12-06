@@ -11,7 +11,11 @@ from app.modules.auth.adapters.controllers.requests import (
 from app.modules.auth.adapters.presenters.responses import UserResponse
 from app.modules.auth.adapters.presenters.user_presenter import present_registered_user
 from app.modules.auth.use_cases.register_user import RegisterUserInput
-from app.shared.adapters.error_presenter import ErrorResponse, ValidationErrorResponse
+from app.shared.adapters.error_presenter import (
+    TOO_MANY_ATTEMPTS_RESPONSE,
+    ErrorResponse,
+    ValidationErrorResponse,
+)
 from app.shared.adapters.rate_limit import limit_by_ip
 
 router = APIRouter()
@@ -24,7 +28,7 @@ router = APIRouter()
     responses={
         409: {"model": ErrorResponse, "description": "Usuario o correo en uso"},
         422: {"model": ValidationErrorResponse, "description": "Datos inválidos"},
-        429: {"model": ErrorResponse, "description": "Demasiados intentos"},
+        429: TOO_MANY_ATTEMPTS_RESPONSE,
     },
 )
 def register(body: RegisterRequest, use_cases: UseCases) -> UserResponse:
@@ -52,7 +56,7 @@ def verify_email(body: VerifyEmailRequest, use_cases: UseCases) -> Response:
     "/verify-email/resend",
     status_code=status.HTTP_202_ACCEPTED,
     dependencies=[Depends(limit_by_ip("verify_email_resend"))],
-    responses={429: {"model": ErrorResponse, "description": "Demasiados intentos"}},
+    responses={429: TOO_MANY_ATTEMPTS_RESPONSE},
 )
 def resend_verification(
     body: ResendVerificationRequest, use_cases: UseCases

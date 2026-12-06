@@ -23,7 +23,10 @@ from app.modules.auth.entities.user_session import ClientPlatform
 from app.modules.auth.use_cases.log_in import LogInInput
 from app.modules.auth.use_cases.log_out import LogOutInput
 from app.modules.auth.use_cases.refresh_session import RefreshSessionInput
-from app.shared.adapters.error_presenter import ErrorResponse
+from app.shared.adapters.error_presenter import (
+    TOO_MANY_ATTEMPTS_RESPONSE,
+    ErrorResponse,
+)
 from app.shared.adapters.rate_limit import limit_by_ip
 
 router = APIRouter()
@@ -41,7 +44,7 @@ OptionalRefreshBody = Annotated[RefreshTokenRequest | None, Body()]
             "model": ErrorResponse,
             "description": "Correo sin verificar o cuenta suspendida",
         },
-        429: {"model": ErrorResponse, "description": "Demasiados intentos"},
+        429: TOO_MANY_ATTEMPTS_RESPONSE,
     },
 )
 def login(body: LoginRequest, response: Response, use_cases: UseCases) -> TokenResponse:
