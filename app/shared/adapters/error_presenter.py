@@ -3,6 +3,8 @@
 Aquí, y solo aquí, cada categoría de error se convierte en un código HTTP.
 """
 
+from typing import Any
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -42,6 +44,14 @@ class FieldError(BaseModel):
 
 class ValidationErrorResponse(ErrorResponse):
     errors: list[FieldError]
+
+
+# Documenta en OpenAPI el 429 de los endpoints con límite de intentos
+# (`limit_by_ip`): una sola definición para todos.
+TOO_MANY_ATTEMPTS_RESPONSE: dict[str, Any] = {
+    "model": ErrorResponse,
+    "description": "Demasiados intentos",
+}
 
 
 def status_for(error: AppError) -> int:

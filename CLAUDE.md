@@ -249,9 +249,10 @@ de afuera. `import-linter` lo revisa en el CI (`lint-imports`, contratos en
   explícitos que dicen qué hacen, sin abreviaturas.
 - Los límites son una guía: pasarse unas pocas líneas está bien si la
   función se lee de una vez; lo que no se acepta es que crezca sin control.
-  `ruff` lo vigila en el CI con `C901` (complejidad hasta 10) y `PLR091x`
-  (ramas, returns, sentencias y hasta 8 parámetros, pensado para los
-  constructores que reciben puertos).
+  El largo en líneas lo revisan el autor y el subagente `reviewer`. `ruff`
+  vigila en el CI la complejidad con `C901` (hasta 10) y `PLR091x` (ramas,
+  returns, sentencias y hasta 8 parámetros, pensado para los constructores
+  que reciben puertos).
 - Lo que se repite se extrae (DRY): si el mismo bloque aparece en tres
   lugares, va a una función o a un helper compartido.
 - Sin código muerto. Un comentario explica **por qué**, no **qué**.

@@ -5,7 +5,10 @@ from fastapi import APIRouter, Depends, Response, status
 from app.modules.auth.adapters.controllers.dependencies import CurrentUser, UseCases
 from app.modules.auth.adapters.controllers.requests import ChangeUsernameRequest
 from app.modules.auth.use_cases.change_username import ChangeUsernameInput
-from app.shared.adapters.error_presenter import ErrorResponse
+from app.shared.adapters.error_presenter import (
+    TOO_MANY_ATTEMPTS_RESPONSE,
+    ErrorResponse,
+)
 from app.shared.adapters.rate_limit import limit_by_ip
 
 router = APIRouter()
@@ -20,7 +23,7 @@ router = APIRouter()
         401: {"model": ErrorResponse, "description": "Sin sesión"},
         409: {"model": ErrorResponse, "description": "Lo usa otra cuenta"},
         422: {"model": ErrorResponse, "description": "No cumple RN-10"},
-        429: {"model": ErrorResponse, "description": "Demasiados intentos"},
+        429: TOO_MANY_ATTEMPTS_RESPONSE,
     },
 )
 def change_username(
