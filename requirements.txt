@@ -1,6 +1,10 @@
 # Dependencias de la API. Versiones fijadas para que los 3 integrantes, el CI
 # y la imagen Docker usen exactamente lo mismo.
 fastapi==0.143.5
+# Dependencia de FastAPI, fijada aquí: la 1.46 marca obsoleto un módulo que
+# FastAPI 0.143.5 importa, y pytest convierte ese aviso en error
+# (filterwarnings = error). Se sube junto con FastAPI.
+opentelemetry-api==1.45.2
 uvicorn[standard]==0.54.0
 pydantic-settings==2.16.0
 # Base de datos: ORM, migraciones y driver de PostgreSQL (psycopg 3).
