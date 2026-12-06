@@ -8,7 +8,21 @@ line-length = 88
 [tool.ruff.lint]
 # E/F: errores básicos · I: orden de imports · B: errores comunes
 # UP: sintaxis moderna de Python · S: problemas de seguridad · SIM: simplificaciones
-select = ["E", "F", "I", "B", "UP", "S", "SIM"]
+# C901 y PLR091x: Clean Code (CLAUDE.md §7), avisan de una función que creció
+# demasiado (complejidad, ramas, returns, sentencias o parámetros).
+select = [
+  "E", "F", "I", "B", "UP", "S", "SIM",
+  "C901", "PLR0911", "PLR0912", "PLR0913", "PLR0915",
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+# Los interactores reciben sus puertos por constructor (hasta 7) y User.register
+# recibe los datos de la cuenta por nombre: agruparlos sería una abstracción
+# artificial. Más de 8 ya es señal de que la función hace demasiado.
+max-args = 8
 
 [tool.ruff.lint.per-file-ignores]
 # En las pruebas, assert es la forma normal de comprobar y las claves son falsas.
