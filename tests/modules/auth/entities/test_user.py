@@ -3,6 +3,7 @@ from datetime import UTC, date, datetime, timedelta
 import pytest
 
 from app.modules.auth.entities.errors import (
+    AccountNotActiveError,
     AccountSuspendedError,
     DeletionPeriodOverError,
     EmailNotVerifiedError,
@@ -72,6 +73,33 @@ def test_entrar_reactiva_una_cuenta_desactivada() -> None:
     user.admit_login(NOW)
 
     assert user.is_active
+
+
+def test_desactivar_una_cuenta_activa() -> None:  # U3, RN-68
+    user = _user()
+
+    user.deactivate()
+
+    assert user.status is AccountStatus.DEACTIVATED
+    assert not user.is_active
+
+
+@pytest.mark.parametrize(
+    "status",
+    [
+        AccountStatus.UNVERIFIED,
+        AccountStatus.DEACTIVATED,
+        AccountStatus.PENDING_DELETION,
+        AccountStatus.SUSPENDED,
+    ],
+)
+def test_solo_se_desactiva_una_cuenta_activa(status: AccountStatus) -> None:
+    user = _user(status)
+
+    with pytest.raises(AccountNotActiveError):
+        user.deactivate()
+
+    assert user.status is status
 
 
 def test_entrar_dentro_de_30_dias_cancela_la_eliminacion() -> None:

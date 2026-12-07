@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta
 from enum import StrEnum
 
 from app.modules.auth.entities.errors import (
+    AccountNotActiveError,
     AccountSuspendedError,
     DeletionPeriodOverError,
     EmailNotVerifiedError,
@@ -98,6 +99,12 @@ class User:
                 self._cancel_deletion(now)
             case AccountStatus.ACTIVE:
                 pass
+
+    def deactivate(self) -> None:
+        """Desactiva la cuenta (RN-68): vuelve a activa al iniciar sesión."""
+        if not self.is_active:
+            raise AccountNotActiveError
+        self.status = AccountStatus.DEACTIVATED
 
     def change_username(self, username: str) -> None:
         """Usuario nuevo (RN-09). Que sea único lo impone la base."""

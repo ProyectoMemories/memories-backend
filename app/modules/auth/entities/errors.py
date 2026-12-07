@@ -28,3 +28,10 @@ class DeletionPeriodOverError(Exception):
 
     No es un AppError: al usuario se le responde como a una cuenta inexistente.
     """
+
+
+class AccountNotActiveError(ConflictError):
+    # No debería llegar: Authenticate solo deja pasar cuentas activas. Si
+    # llega, es un error de programación y no se cambia nada.
+    code = "account_not_active"
+    message = "Esta acción necesita una cuenta activa."
