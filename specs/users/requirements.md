@@ -1,13 +1,17 @@
 # Spec: users — Requisitos
 
 - Módulo: `users` (y `auth` para el nombre de usuario, que es credencial: D81)
-- Requisitos: RF-04 (ver y editar el perfil; Lista de requisitos)
+- Requisitos: RF-04 (ver y editar el perfil), RF-25 (desactivar la cuenta;
+  Lista de requisitos)
 - Reglas vigentes: RN-07 (datos del perfil), RN-08 (edad mínima), RN-09
   (usuario único y que se puede cambiar), RN-10 (formato del usuario), RN-71
-  (la fecha de nacimiento no se cambia)
-- Decisiones: D13, D60, D69, D78, D81, D82, D83 (01-decisiones)
+  (la fecha de nacimiento no se cambia), RN-12 (estados de la cuenta), RN-67
+  (sesiones), RN-68 (desactivar: lo subido sigue visible y se reactiva al
+  entrar)
+- Decisiones: D13, D60, D69, D78, D81, D82, D83, D87 (01-decisiones)
 - Estado: U1 **aprobada** por Victor el 2026-11-27 y entregada (PR #27). U2
-  **aprobada** por Victor el 2026-11-29.
+  **aprobada** por Victor el 2026-11-29 y entregada (PR #28). U3
+  **aprobada** por Victor el 2026-12-07.
 
 Entregas:
 
@@ -16,8 +20,9 @@ Entregas:
 - **U2 · Editar mi perfil** (D83): cambiar el nombre y los apellidos
   (`users`) y el nombre de usuario (`auth`). El correo y la fecha de
   nacimiento no se cambian.
-- Después, en esta misma spec: desactivar la cuenta (RF-25), eliminarla
-  (RF-26) y las funciones del superusuario (RF-15).
+- **U3 · Desactivar mi cuenta** (RF-25, RN-68): con la contraseña actual.
+- Después, en esta misma spec: eliminarla (RF-26, U4) y las funciones del
+  superusuario (RF-15, U5).
 
 ---
 
@@ -84,6 +89,33 @@ Como persona con sesión iniciada, quiero cambiar mi nombre de usuario.
 - **Dado** que pruebo muchos usuarios seguidos, **cuando** paso el límite de
   intentos, **entonces** recibo 429: así no se puede usar para listar qué
   usuarios existen.
+- **Dado** que no envío token, o uno vencido o de una sesión cerrada,
+  **cuando** lo pido, **entonces** recibo 401.
+
+## HU-04 Desactivar mi cuenta (RF-25, RN-68, U3)
+
+Como persona con sesión iniciada, quiero desactivar mi cuenta por un tiempo,
+sin perderla.
+
+- **Dado** que inicié sesión, **cuando** pido desactivarla con mi contraseña
+  actual, **entonces** la cuenta pasa a "desactivada" (RN-12) y se cierran
+  todas mis sesiones, también esta: ningún dispositivo sigue dentro.
+- **Dado** la contraseña incorrecta, **cuando** lo pido, **entonces** recibo
+  422 `current_password_incorrect` y la cuenta sigue activa. Vacía, 422 de
+  formato (como en "Cambiar contraseña").
+- **Dado** que pruebo muchas contraseñas seguidas, **cuando** paso el límite
+  de intentos, **entonces** recibo 429.
+- **Dado** mi cuenta desactivada, **cuando** inicio sesión con mi correo o mi
+  usuario y mi contraseña, **entonces** entro y la cuenta vuelve a "activa"
+  (RN-68; ya lo hace el login).
+- **Dado** mi cuenta desactivada, **cuando** uso un token de acceso o de
+  renovación de antes, **entonces** recibo 401.
+- **Dado** mi cuenta desactivada, **cuando** alguien intenta registrarse con
+  mi usuario o mi correo, **entonces** recibe 409: siguen siendo míos.
+- **Dado** lo que subí o creé en álbumes de otras personas, **cuando** mi
+  cuenta está desactivada, **entonces** sigue visible para sus miembros
+  (RN-68). Hoy no hay álbumes: se cumple sin hacer nada y queda escrito para
+  el módulo `albums`.
 - **Dado** que no envío token, o uno vencido o de una sesión cerrada,
   **cuando** lo pido, **entonces** recibo 401.
 

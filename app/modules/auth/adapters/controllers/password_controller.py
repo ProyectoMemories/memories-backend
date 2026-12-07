@@ -8,6 +8,7 @@ from app.modules.auth.adapters.controllers.requests import (
     ForgotPasswordRequest,
     ResetPasswordRequest,
 )
+from app.modules.auth.adapters.presenters.refresh_cookie import delete_refresh_cookie
 from app.modules.auth.use_cases.change_password import ChangePasswordInput
 from app.modules.auth.use_cases.reset_password import ResetPasswordInput
 from app.shared.adapters.error_presenter import (
@@ -74,4 +75,7 @@ def change_password(
             new_password=body.new_password,
         )
     )
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    # Como el logout y desactivar: en web también se borra la cookie.
+    response = Response(status_code=status.HTTP_204_NO_CONTENT)
+    delete_refresh_cookie(response)
+    return response

@@ -106,6 +106,13 @@ class ChangePasswordRequest(BaseModel):
     new_password: Annotated[str, Field(max_length=1024)]
 
 
+class DeactivateAccountRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # Igual que en Cambiar contraseña: vacía es error de formato (422).
+    current_password: Annotated[str, Field(min_length=1, max_length=1024)]
+
+
 class ChangeUsernameRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

@@ -28,3 +28,10 @@ class DeletionPeriodOverError(Exception):
 
     No es un AppError: al usuario se le responde como a una cuenta inexistente.
     """
+
+
+class AccountNotActiveError(ConflictError):
+    # Guarda de la entidad: los casos de uso revisan antes que la cuenta siga
+    # activa (DeactivateAccount responde 401), así que no llega a la API.
+    code = "account_not_active"
+    message = "Esta acción necesita una cuenta activa."

@@ -22,3 +22,12 @@ commit.
 - [x] `PATCH /api/v1/auth/username` con límite de intentos · tests de la API, incluidos dos cuentas y login con el usuario nuevo
 - [x] README y guía del backend en Drive: endpoints nuevos y cómo probarlos
 - [x] Prueba manual en `/docs` contra el Docker local
+
+## U3 · Desactivar mi cuenta (`POST /api/v1/auth/account/deactivate`, RF-25, RN-68)
+
+- [x] `ensure_current_password` y "Cambiar contraseña" usándolo · las pruebas de cambiar contraseña siguen en verde
+- [x] `User.deactivate()` · test de la entidad
+- [x] `DeactivateAccount` · tests del interactor con dobles
+- [x] `POST /api/v1/auth/account/deactivate` con límite de intentos y borrado de la cookie · tests de la API (tokens viejos, reactivar con el login, dos cuentas, 409 al registrarse)
+- [x] README y guía del backend en Drive: endpoint nuevo y cómo probarlo
+- [x] Prueba manual en `/docs` contra el Docker local

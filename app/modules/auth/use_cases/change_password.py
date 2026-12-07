@@ -4,10 +4,8 @@ import uuid
 from dataclasses import dataclass
 
 from app.modules.auth.entities.password_policy import PasswordPolicy
-from app.modules.auth.use_cases.errors import (
-    CurrentPasswordIncorrectError,
-    NotAuthenticatedError,
-)
+from app.modules.auth.use_cases.errors import NotAuthenticatedError
+from app.modules.auth.use_cases.password_check import ensure_current_password
 from app.modules.auth.use_cases.ports import (
     PasswordHasher,
     SessionGateway,
@@ -46,11 +44,7 @@ class ChangePassword:
         user = self._users.get_for_update(data.user_id)
         if user is None:
             raise NotAuthenticatedError
-        valid, _ = self._hasher.verify_and_update(
-            data.current_password, user.password_hash
-        )
-        if not valid:
-            raise CurrentPasswordIncorrectError
+        ensure_current_password(self._hasher, user, data.current_password)
         self._password_policy.ensure_acceptable(data.new_password)
 
         now = self._clock()
