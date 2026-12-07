@@ -13,12 +13,12 @@
   eliminado"), RN-01 y RN-02 (el superusuario ve la lista de cuentas y
   suspende; no ve contenido), RN-16 y RN-17 (suspensión)
 - Decisiones: D13, D28, D60, D65, D69, D74, D78, D81, D82, D83, D87, D88, D89;
-  propuestas D90 y D91 (design §9)
+D90, D91
 - Estado: U1 **aprobada** por Victor el 2026-11-27 y entregada (PR #27). U2
   **aprobada** por Victor el 2026-11-29 y entregada (PR #28). U3
   **aprobada** por Victor el 2026-12-07 y entregada (PR #32). U4
-  **aprobada** por Victor el 2026-12-07 y entregada (PR #35). U5 **en
-  revisión**.
+  **aprobada** por Victor el 2026-12-07 y entregada (PR #35). U5 **aprobada**
+  por Victor el 2026-12-07.
 
 Entregas:
 
@@ -160,7 +160,7 @@ con tiempo para arrepentirme.
 - **Dado** que no envío token, o uno vencido o de una sesión cerrada,
   **cuando** lo pido, **entonces** recibo 401.
 
-## HU-06 Crear los superusuarios desde un archivo local (D28, D90 propuesta, U5a)
+## HU-06 Crear los superusuarios desde un archivo local (D28, D90, U5a)
 
 Como integrante del equipo, quiero que mi cuenta de superusuario se cree sola
 desde un archivo que solo está en mi PC, para poder limpiar la base y tenerla
@@ -209,7 +209,7 @@ estado está.
   `next_cursor` que me dio la anterior, **entonces** sigue donde quedó, sin
   repetir ni saltar cuentas.
 - **Dado** que no soy superusuario, **cuando** la pido, **entonces** recibo
-  404, como si la ruta no existiera (D60, D91 propuesta). Sin sesión: 401.
+  404, como si la ruta no existiera (D60, D91). Sin sesión: 401.
 
 ## HU-08 Suspender una cuenta y levantar la suspensión (RF-15, RN-16, RN-17, U5b)
 

@@ -359,7 +359,7 @@ app/modules/users/
 
 ## 9. U5 · Superusuario (RF-15, D28)
 
-### 9.1 Decisiones nuevas (propuestas, se registran en el 01 al aprobar)
+### 9.1 Decisiones nuevas (registradas en el 01 el 2026-12-07)
 
 | # | Decisión | Por qué |
 |---|---|---|
