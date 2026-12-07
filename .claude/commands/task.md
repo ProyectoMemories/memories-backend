@@ -7,7 +7,7 @@ Feature: **$ARGUMENTS**
 Fase: Implementación.
 
 1. Comprueba que `specs/$ARGUMENTS/requirements.md` diga `Estado: aprobado`. Si no, detente y avisa.
-2. Lee en Drive las decisiones del 01 que cita la spec. Compara contra el 01, no contra un resumen.
+2. Lee en Drive lo que indica la tabla de lectura de §1 del CLAUDE.md, empezando por las decisiones del 01 que cita la spec. Compara contra el documento, no contra un resumen.
 3. Por cada tarea sin `[x]` de `tasks.md`, en orden:
    a. Escribe primero el test y luego el código. Consulta con Context7 las APIs que todavía no estén en el repo.
    b. Corre /check hasta que esté en verde.

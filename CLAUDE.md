@@ -25,8 +25,11 @@ solo hay README técnico, este CLAUDE.md y `specs/`.
 | Referencia histórica de las reglas del asistente (D76) | Context Proyecto para Claude / 00-instrucciones-asistente |
 | Qué Skill usar en cada tarea | Context Proyecto para Claude / 03-manual-skills |
 | Requisitos (RF-xx, RNF-xx) | Lista de requisitos |
+| Producto (visión, alcance, usuarios) | Memories-PRD, la versión más reciente |
 | Modelo físico vigente | memories-physical-v1.5.sql |
 | Guía del backend (estructura, archivos y cómo probar) | Context Proyecto para Claude / Guía del backend: estructura y pruebas |
+| Guía del frontend | Context Proyecto para Claude / Guía del frontend: estructura y pruebas |
+| Lo que falta para lanzar (despliegue, dominio, correo, temas legales) | Context Proyecto para Claude / Pendientes para el lanzamiento |
 
 - **No copies esos documentos al repositorio.** Un spec cita los IDs (RF-01,
   RN-67, D56) en lugar de repetir su texto.
@@ -34,8 +37,22 @@ solo hay README técnico, este CLAUDE.md y `specs/`.
   dilo y pregunta.
 - Si una tarea contradice una decisión o una regla registrada, avisa antes de
   seguir.
-- Al empezar cada tarea, lee en Drive las decisiones del 01 que aplican y la
-  spec en specs/. Compara contra el 01, no contra un resumen.
+- **Lee antes de responder o de actuar, sin esperar a que te lo pidan.** Al
+  empezar cada tarea, lee en Drive el 01, la spec en `specs/` y lo que la tarea
+  necesite según esta tabla. Compara contra el documento, no contra un resumen
+  ni contra lo que recuerdes de otra sesión.
+
+  | Si la tarea toca… | Lee además |
+  |---|---|
+  | Requisitos, alcance o trazabilidad | Lista de requisitos y PRD |
+  | Cuentas, permisos, álbumes, recuerdos o fotos | 05-reglas-de-negocio |
+  | Estructura, capas o pruebas | 04-arquitectura y Guía del backend |
+  | Tablas o migraciones | memories-physical-v1.5.sql |
+  | Despliegue, dominio, correo o temas legales | Pendientes para el lanzamiento |
+  | Una revisión del código o del proyecto | Todo lo anterior, la Guía del frontend y los PR abiertos de los dos repos (`gh pr list`), no solo `main` |
+
+- Al responder, di qué documentos leíste. Si no pudiste leer uno que la
+  respuesta necesita, dilo y marca como **[HIPÓTESIS]** lo que dependa de él.
 - **Guía del backend:** es la única versión (D14) y la usa todo el equipo para
   probar. Cuando un PR agregue, quite o cambie archivos, endpoints, servicios,
   variables de entorno o pasos para probar, actualiza la guía en el mismo PR
@@ -430,4 +447,11 @@ equipo avance ordenado y aprenda, no hacer el trabajo por él.
 Errores del agente que el equipo ya corrigió. Formato:
 `- AAAA-MM-DD · qué pasó → regla`.
 
-- (vacío)
+- 2026-12-07 · En una revisión del código contra los requisitos solo leyó la
+  Lista de requisitos y `main`: dio U3 del frontend por faltante (estaba en un
+  PR abierto) y propuso como ideas nuevas cosas ya decididas (D64, D66, D71,
+  D74, D78) → seguir la tabla de lectura de §1 y decir qué documentos se leyeron.
+- 2026-12-07 · Agregó la tabla de lectura de §1 sin revisar `/spec`, `/task`
+  ni el `reviewer`, que tenían listas propias más cortas (y el `reviewer` no
+  tenía acceso a Drive) → al cambiar una regla del CLAUDE.md, alinear
+  `.claude/commands/` y `.claude/agents/` en el mismo PR.
