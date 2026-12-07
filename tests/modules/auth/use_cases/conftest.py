@@ -10,6 +10,7 @@ from app.modules.auth.entities.user import AccountStatus, User
 from app.modules.auth.use_cases.authenticate import Authenticate
 from app.modules.auth.use_cases.change_password import ChangePassword
 from app.modules.auth.use_cases.change_username import ChangeUsername
+from app.modules.auth.use_cases.deactivate_account import DeactivateAccount
 from app.modules.auth.use_cases.log_in import LogIn
 from app.modules.auth.use_cases.log_out import LogOut
 from app.modules.auth.use_cases.password_reset_mailer import PasswordResetMailer
@@ -138,6 +139,11 @@ class AuthKit:
 
     def change_username(self) -> ChangeUsername:
         return ChangeUsername(self.users, self.unit_of_work)
+
+    def deactivate_account(self) -> DeactivateAccount:
+        return DeactivateAccount(
+            self.users, self.sessions, self.unit_of_work, self.hasher, self.clock
+        )
 
     def change_password(self) -> ChangePassword:
         return ChangePassword(
