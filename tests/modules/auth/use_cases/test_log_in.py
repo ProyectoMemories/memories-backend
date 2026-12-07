@@ -1,9 +1,13 @@
+from collections.abc import Callable
 from datetime import timedelta
 
 import pytest
 
-from app.modules.auth.entities.errors import EmailNotVerifiedError
-from app.modules.auth.entities.user import AccountStatus
+from app.modules.auth.entities.errors import (
+    AccountSuspendedError,
+    EmailNotVerifiedError,
+)
+from app.modules.auth.entities.user import AccountStatus, User
 from app.modules.auth.entities.user_session import ClientPlatform
 from app.modules.auth.use_cases.errors import InvalidCredentialsError
 from app.modules.auth.use_cases.log_in import LogInInput
@@ -71,3 +75,44 @@ def test_actualiza_un_hash_con_parametros_viejos(kit: AuthKit) -> None:
     kit.log_in().execute(_input())
 
     assert kit.users.get(user.id).password_hash == kit.hasher.hash(PASSWORD)  # type: ignore[union-attr]
+
+
+def _change_during_password_check(
+    kit: AuthKit, change: Callable[[User], object]
+) -> None:
+    """Simula que otra petición confirma `change` mientras se revisa el hash."""
+    original = kit.users.get_by_login
+
+    def stale_read(identifier: str) -> User | None:
+        user = original(identifier)
+        if user is not None:
+            change(kit.users.users[user.id])
+        return user
+
+    kit.users.get_by_login = stale_read  # type: ignore[method-assign]
+
+
+def test_una_suspension_en_medio_no_se_pisa(kit: AuthKit) -> None:  # U5b, RN-17
+    kit.add_user(AccountStatus.DEACTIVATED)
+    _change_during_password_check(kit, lambda stored: stored.suspend(kit.clock()))
+
+    with pytest.raises(AccountSuspendedError):
+        kit.log_in().execute(_input())
+
+    [stored] = kit.users.users.values()
+    assert stored.status is AccountStatus.SUSPENDED
+    assert kit.sessions.sessions == {}
+
+
+def test_un_cambio_de_contrasena_en_medio_no_deja_entrar(kit: AuthKit) -> None:
+    kit.add_user()
+
+    def change_password(stored: User) -> None:
+        stored.password_hash = kit.hasher.hash("otra frase distinta")
+
+    _change_during_password_check(kit, change_password)
+
+    with pytest.raises(InvalidCredentialsError):
+        kit.log_in().execute(_input())
+
+    assert kit.sessions.sessions == {}

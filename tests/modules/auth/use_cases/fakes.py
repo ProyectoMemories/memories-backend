@@ -47,7 +47,10 @@ class InMemoryUserGateway:
         return copy.deepcopy(user) if user else None
 
     def get_for_update(self, user_id: uuid.UUID) -> User | None:
-        return self.get(user_id)
+        # No llama a get(): las pruebas de carreras cambian get() por una
+        # lectura vieja y esta debe seguir leyendo lo último confirmado.
+        user = self.users.get(user_id)
+        return copy.deepcopy(user) if user else None
 
     def get_by_email(self, email: str) -> User | None:
         return self._find(lambda user: user.email.lower() == email.lower())
