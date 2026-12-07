@@ -40,5 +40,5 @@ commit.
 - [x] `PurgeDeletedAccounts` y `delete_pending_deletion_before` · tests del interactor y del gateway contra PostgreSQL
 - [x] Comando `python -m app.modules.auth.frameworks.purge_accounts` · test del comando
 - [x] Purga automática en la API cada `ACCOUNT_PURGE_INTERVAL_MINUTES` (en `.env.example`) · test de la tarea
-- [ ] README y guía del backend en Drive: endpoint, purga y cómo probarlos
-- [ ] Prueba manual en `/docs` y con el comando contra el Docker local
+- [x] README y guía del backend en Drive: endpoint, purga y cómo probarlos
+- [x] Prueba manual en `/docs` y con el comando contra el Docker local
