@@ -13,8 +13,8 @@
 - Decisiones: D13, D60, D69, D78, D81, D82, D83, D87, D88 (01-decisiones)
 - Estado: U1 **aprobada** por Victor el 2026-11-27 y entregada (PR #27). U2
   **aprobada** por Victor el 2026-11-29 y entregada (PR #28). U3
-  **aprobada** por Victor el 2026-12-07 y entregada (PR #32). U4 **en
-  revisión**.
+  **aprobada** por Victor el 2026-12-07 y entregada (PR #32). U4
+  **aprobada** por Victor el 2026-12-07.
 
 Entregas:
 
@@ -149,7 +149,8 @@ con tiempo para arrepentirme.
   **entonces** la cuenta no se toca.
 - **Dado** la cuenta pendiente de eliminación, **cuando** alguien intenta
   registrarse con su usuario o su correo, **entonces** recibe 409: siguen
-  siendo suyos hasta la purga.
+  siendo suyos hasta la purga. **Después de la purga** quedan libres: se
+  puede registrar una cuenta nueva con ellos.
 - **Dado** que no envío token, o uno vencido o de una sesión cerrada,
   **cuando** lo pido, **entonces** recibo 401.
 

@@ -320,8 +320,12 @@ app/modules/users/
   - se borran las sesiones, los consentimientos y las membresías;
   - se borran los álbumes de los que era dueño, con todo su contenido (RN-14, RN-26);
   - en álbumes ajenos, sus fotos, textos y recuerdos se quedan con el autor en `NULL`, que la app mostrará como "usuario eliminado" (RN-15).
-- **Cómo se corre:** con un comando, `docker compose exec api python -m app.modules.auth.frameworks.purge_accounts` (`frameworks/purge_accounts.py`). Arma el caso de uso con `Settings` y la base, lo corre una vez y escribe en el log cuántas cuentas borró, sin datos de nadie.
-- **Programarlo todos los días** depende del despliegue, que está [PENDIENTE] y anotado en "Pendientes para el lanzamiento". Hasta entonces se corre a mano. No se crea nada de despliegue (CLAUDE.md §14).
+- **Purga automática [PROPUESTA de Claude, 2026-12-07; D89 si se aprueba]:** la API, mientras corre, revisa cada `ACCOUNT_PURGE_INTERVAL_MINUTES` (60 por defecto; 0 la apaga, como en las pruebas) y corre `PurgeDeletedAccounts`. Es una tarea en segundo plano del propio proceso (`asyncio`), sin dependencias nuevas.
+  - Se eligió esto y no una tarea programada por cuenta a 30 días, que necesitaría una cola y un worker, cancelar la tarea si la persona se arrepiente, y se perdería si el servidor está apagado ese día.
+  - Una revisión periódica se pone al día sola al volver a arrancar.
+  - Si hay varios procesos de la API, el `DELETE` es idempotente: dos a la vez no hacen daño.
+- **Cómo se corre a mano:** con un comando, `docker compose exec api python -m app.modules.auth.frameworks.purge_accounts` (`frameworks/purge_accounts.py`). Arma el caso de uso con `Settings` y la base, lo corre una vez y escribe en el log cuántas cuentas borró, sin datos de nadie.
+- Con la purga automática no hace falta programar nada fuera de la API, así que no se crea nada de despliegue (CLAUDE.md §14).
 
 ### 8.3 Capas (`auth`)
 
@@ -349,5 +353,5 @@ app/modules/users/
 
 - **Fotos en el almacenamiento S3:** hoy no hay álbumes. Cuando llegue `albums`, la purga también tendrá que borrar los archivos de las fotos de sus álbumes, porque la base no los toca. Queda escrito para ese módulo.
 - **"Nadie ve sus recuerdos" mientras está pendiente (RN-14):** también se cumple cuando llegue `albums`: sus consultas tendrán que ocultar lo de una cuenta pendiente. Desactivar (RN-68) no lo oculta.
-- **Purga sin programar:** hasta que haya despliegue, una cuenta vencida sigue en la base, pero no puede entrar. Se corre a mano.
+- **Purga:** entre que vence y la siguiente revisión (como mucho una hora), la cuenta sigue en la base, pero no puede entrar.
 - **Guía del backend en Drive y README:** se actualizan en el mismo PR.
