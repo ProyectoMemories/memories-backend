@@ -42,3 +42,23 @@ commit.
 - [x] Purga automática en la API cada `ACCOUNT_PURGE_INTERVAL_MINUTES` (en `.env.example`) · test de la tarea
 - [x] README y guía del backend en Drive: endpoint, purga y cómo probarlos
 - [x] Prueba manual en `/docs` y con el comando contra el Docker local
+
+## U5a · Superusuarios desde un archivo local (`feat/users-superuser`, D28, D90)
+
+- [ ] `is_superuser` en `User` y en el mapeo; `create_superuser`, `promote_to_superuser` y `demote_superuser` · tests de la entidad
+- [ ] Reglas del registro como funciones compartidas, si hace falta, para validar cada entrada · las pruebas del registro siguen en verde
+- [ ] `SeedSuperusers` con `find_by_email` y `list_superusers` · tests del interactor y del gateway contra PostgreSQL
+- [ ] Lectura de `superusers.json`, comando `seed_superusers` y arranque de la API (`SUPERUSERS_FILE`) · tests del comando y del arranque
+- [ ] `superusers.example.json`, `.gitignore`, `docker-compose.yml` (montaje), `.env.example`, CI y README ("Superusuarios" y "Limpiar la base local")
+- [ ] Guía del backend en Drive y D90 en el 01; prueba manual con `docker compose down -v`
+
+## U5b · Lista de cuentas y suspensión (`/api/v1/admin/accounts`, RF-15, RN-02, RN-16, RN-17, D91)
+
+- [ ] `User.suspend` y `User.lift_suspension` · tests de la entidad
+- [ ] `require_superuser` (404 para quien no lo es) · tests de la API con una cuenta normal
+- [ ] `ListAccounts` y `UserGateway.list_accounts` (cursor y búsqueda) · tests contra PostgreSQL
+- [ ] `GET /api/v1/admin/accounts` · tests de la API (páginas, búsqueda, campos)
+- [ ] `SuspendAccount` con `revoke_all` y el correo en segundo plano; `LiftSuspension` · tests del interactor
+- [ ] `POST …/suspend` y `…/unsuspend` · tests de la API (401 de tokens viejos, 403 en el login, 409, idempotencia, Mailpit)
+- [ ] `is_superuser` en `GET /users/me` · test de la API
+- [ ] README y guía del backend en Drive; D91 en el 01; prueba manual en `/docs`
