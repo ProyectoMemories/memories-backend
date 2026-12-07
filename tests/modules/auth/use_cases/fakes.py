@@ -76,6 +76,9 @@ class InMemoryUserGateway:
             raise UsernameTakenError
         self.users[user.id] = copy.deepcopy(user)
 
+    def list_superusers(self) -> list[User]:
+        return [copy.deepcopy(u) for u in self.users.values() if u.is_superuser]
+
     def delete_pending_deletion_before(self, cutoff: datetime) -> int:
         expired = [
             user.id

@@ -181,3 +181,33 @@ def test_quien_puede_recuperar_la_contrasena(
     status: AccountStatus, can_recover: bool
 ) -> None:
     assert _user(status).can_recover_password is can_recover
+
+
+def test_una_cuenta_registrada_nunca_es_superusuario() -> None:  # D28
+    assert _user().is_superuser is False
+
+
+def test_el_superusuario_del_archivo_entra_activo_y_verificado() -> None:  # D90
+    user = User.create_superuser(
+        username="vic.admin",
+        email="vic@correo.com",
+        password_hash="hash",
+        first_name="Victor",
+        paternal_surname="Vergara",
+        maternal_surname=None,
+        birth_date=date(2000, 1, 31),
+        now=NOW,
+    )
+
+    assert user.is_superuser is True
+    assert user.status is AccountStatus.ACTIVE
+    assert user.email_verified_at == NOW
+
+
+def test_dar_y_quitar_el_rol_de_superusuario() -> None:  # D90
+    user = _user()
+
+    assert user.promote_to_superuser() is True
+    assert user.promote_to_superuser() is False
+    user.demote_superuser()
+    assert user.is_superuser is False

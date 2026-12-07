@@ -35,6 +35,8 @@ class User:
     maternal_surname: str | None
     birth_date: date
     status: AccountStatus
+    # Solo lo da el archivo de superusuarios (D28, D90), nunca el registro.
+    is_superuser: bool = False
     email_verified_at: datetime | None = None
     deletion_requested_at: datetime | None = None
     # La pone la base al crear la cuenta; cambia con cada contraseña nueva.
@@ -64,6 +66,44 @@ class User:
             birth_date=birth_date,
             status=AccountStatus.UNVERIFIED,
         )
+
+    @classmethod
+    def create_superuser(
+        cls,
+        *,
+        username: str,
+        email: str,
+        password_hash: str,
+        first_name: str,
+        paternal_surname: str,
+        maternal_surname: str | None,
+        birth_date: date,
+        now: datetime,
+    ) -> "User":
+        """Cuenta del archivo de superusuarios (D90): activa y ya verificada."""
+        user = cls.register(
+            username=username,
+            email=email,
+            password_hash=password_hash,
+            first_name=first_name,
+            paternal_surname=paternal_surname,
+            maternal_surname=maternal_surname,
+            birth_date=birth_date,
+        )
+        user.verify_email(now)
+        user.is_superuser = True
+        return user
+
+    def promote_to_superuser(self) -> bool:
+        """Da el rol (D90). Devuelve False si ya lo tenía."""
+        if self.is_superuser:
+            return False
+        self.is_superuser = True
+        return True
+
+    def demote_superuser(self) -> None:
+        """Quita el rol: ya no está en el archivo (D90)."""
+        self.is_superuser = False
 
     @property
     def is_active(self) -> bool:

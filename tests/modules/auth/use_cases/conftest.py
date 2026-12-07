@@ -20,6 +20,7 @@ from app.modules.auth.use_cases.register_user import RegisterUser
 from app.modules.auth.use_cases.request_password_reset import RequestPasswordReset
 from app.modules.auth.use_cases.resend_verification import ResendVerification
 from app.modules.auth.use_cases.reset_password import ResetPassword
+from app.modules.auth.use_cases.seed_superusers import SeedSuperusers
 from app.modules.auth.use_cases.token_issuer import TokenIssuer
 from app.modules.auth.use_cases.verification_mailer import VerificationMailer
 from app.modules.auth.use_cases.verify_email import VerifyEmail
@@ -158,6 +159,16 @@ class AuthKit:
             self.unit_of_work,
             self.hasher,
             PasswordPolicy({"password"}),
+            self.clock,
+        )
+
+    def seed_superusers(self) -> SeedSuperusers:
+        return SeedSuperusers(
+            self.users,
+            self.unit_of_work,
+            self.hasher,
+            PasswordPolicy({"password"}),
+            "2026-11-borrador",
             self.clock,
         )
 
