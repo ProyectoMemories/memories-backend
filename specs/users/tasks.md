@@ -29,5 +29,5 @@ commit.
 - [x] `User.deactivate()` · test de la entidad
 - [x] `DeactivateAccount` · tests del interactor con dobles
 - [x] `POST /api/v1/auth/account/deactivate` con límite de intentos y borrado de la cookie · tests de la API (tokens viejos, reactivar con el login, dos cuentas, 409 al registrarse)
-- [ ] README y guía del backend en Drive: endpoint nuevo y cómo probarlo
-- [ ] Prueba manual en `/docs` contra el Docker local
+- [x] README y guía del backend en Drive: endpoint nuevo y cómo probarlo
+- [x] Prueba manual en `/docs` contra el Docker local

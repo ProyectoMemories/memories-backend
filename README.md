@@ -324,6 +324,20 @@ Con **Authorize** puesto (como en "Ver mi perfil"):
    registro. La sexta vez en un minuto: **429**.
 5. **Dos cuentas:** edita con una y mira la otra: no cambia.
 
+### Desactivar mi cuenta
+
+Con **Authorize** puesto:
+
+1. `POST /api/v1/auth/account/deactivate` con
+   `{"current_password": "otra cosa"}`: **422** `current_password_incorrect` y
+   la cuenta sigue activa. La sexta vez en un minuto: **429**.
+2. Con tu contraseña real: **204**. Se cierran todas tus sesiones (D87,
+   RN-68): `GET /api/v1/users/me` con el mismo token da **401** y
+   `POST /api/v1/auth/refresh` con tu token de renovación también.
+3. `POST /api/v1/auth/login` con tu usuario o tu correo: **200**. La cuenta
+   vuelve a estar activa y `GET /api/v1/users/me` responde otra vez.
+4. **Dos cuentas:** desactiva una y la otra sigue con su sesión.
+
 ### Leer la política de privacidad
 
 `GET /api/v1/legal/privacy-policy` (sin **Authorize**): **200** con
