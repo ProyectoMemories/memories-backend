@@ -320,7 +320,7 @@ app/modules/users/
   - se borran las sesiones, los consentimientos y las membresías;
   - se borran los álbumes de los que era dueño, con todo su contenido (RN-14, RN-26);
   - en álbumes ajenos, sus fotos, textos y recuerdos se quedan con el autor en `NULL`, que la app mostrará como "usuario eliminado" (RN-15).
-- **Purga automática [PROPUESTA de Claude, 2026-12-07; D89 si se aprueba]:** la API, mientras corre, revisa cada `ACCOUNT_PURGE_INTERVAL_MINUTES` (60 por defecto; 0 la apaga, como en las pruebas) y corre `PurgeDeletedAccounts`. Es una tarea en segundo plano del propio proceso (`asyncio`), sin dependencias nuevas.
+- **Purga automática [DECIDIDO, D89]:** la API, mientras corre, revisa cada `ACCOUNT_PURGE_INTERVAL_MINUTES` (60 por defecto; 0 la apaga, como en las pruebas) y corre `PurgeDeletedAccounts`. Es una tarea en segundo plano del propio proceso (`asyncio`), sin dependencias nuevas.
   - Se eligió esto y no una tarea programada por cuenta a 30 días, que necesitaría una cola y un worker, cancelar la tarea si la persona se arrepiente, y se perdería si el servidor está apagado ese día.
   - Una revisión periódica se pone al día sola al volver a arrancar.
   - Si hay varios procesos de la API, el `DELETE` es idempotente: dos a la vez no hacen daño.

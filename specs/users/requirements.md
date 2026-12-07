@@ -10,7 +10,7 @@
   entrar), RN-14 (eliminar: 30 días para arrepentirse; después se borra
   todo), RN-15 (sus recuerdos en álbumes ajenos quedan como "usuario
   eliminado")
-- Decisiones: D13, D60, D69, D78, D81, D82, D83, D87, D88 (01-decisiones)
+- Decisiones: D13, D60, D69, D78, D81, D82, D83, D87, D88, D89 (01-decisiones)
 - Estado: U1 **aprobada** por Victor el 2026-11-27 y entregada (PR #27). U2
   **aprobada** por Victor el 2026-11-29 y entregada (PR #28). U3
   **aprobada** por Victor el 2026-12-07 y entregada (PR #32). U4
