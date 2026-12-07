@@ -45,11 +45,11 @@ commit.
 
 ## U5a · Superusuarios desde un archivo local (`feat/users-superuser`, D28, D90)
 
-- [ ] `is_superuser` en `User` y en el mapeo; `create_superuser`, `promote_to_superuser` y `demote_superuser` · tests de la entidad
-- [ ] Reglas del registro como funciones compartidas, si hace falta, para validar cada entrada · las pruebas del registro siguen en verde
-- [ ] `SeedSuperusers` con `find_by_email` y `list_superusers` · tests del interactor y del gateway contra PostgreSQL
-- [ ] Lectura de `superusers.json`, comando `seed_superusers` y arranque de la API (`SUPERUSERS_FILE`) · tests del comando y del arranque
-- [ ] `superusers.example.json`, `.gitignore`, `docker-compose.yml` (montaje), `.env.example`, CI y README ("Superusuarios" y "Limpiar la base local")
+- [x] `is_superuser` en `User` y en el mapeo; `create_superuser`, `promote_to_superuser` y `demote_superuser` · tests de la entidad
+- [x] Validar cada entrada con las reglas del registro: el formato con los tipos de `requests.py` (`superusers_file.py`) y la edad y la contraseña en el caso de uso · tests del lector y del interactor
+- [x] `SeedSuperusers` con `get_by_email` y `list_superusers` · tests del interactor y del gateway contra PostgreSQL
+- [x] Lectura de `superusers.json`, comando `seed_superusers` y arranque de la API (`SUPERUSERS_FILE`) · tests del comando y del arranque
+- [x] `superusers.example.json`, `.gitignore`, `docker-compose.yml` (montaje y `SUPERUSERS_FILE`), CI y README ("Superusuarios" y "Limpiar la base local")
 - [ ] Guía del backend en Drive y D90 en el 01; prueba manual con `docker compose down -v`
 
 ## U5b · Lista de cuentas y suspensión (`/api/v1/admin/accounts`, RF-15, RN-02, RN-16, RN-17, D91)

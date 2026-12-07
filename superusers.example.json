@@ -1,0 +1,11 @@
+[
+  {
+    "email": "tu@correo.com",
+    "username": "tu.usuario",
+    "password": "escribe-aqui-tu-contrasena",
+    "first_name": "Tu nombre",
+    "paternal_surname": "Tu apellido paterno",
+    "maternal_surname": null,
+    "birth_date": "2000-01-31"
+  }
+]

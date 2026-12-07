@@ -394,7 +394,7 @@ app/modules/users/
   - Superusuarios que no están en el archivo: `demote_superuser()`.
   - Todo en una sola transacción.
 - **Validar cada entrada:** se usan las mismas reglas que el registro, sacadas a funciones compartidas si hoy viven en el request de Pydantic (formato del usuario D40, correo, contraseña de 8 a 64, nombres, edad RN-08). Una entrada inválida se salta y va al log con el correo o el número de entrada y el motivo, nunca con la contraseña.
-- **Gateway:** `UserGateway` suma `find_by_email` (si no existe ya), `list_superusers()` y el campo `is_superuser` en la entidad y en el mapeo.
+- **Gateway:** `UserGateway` suma `list_superusers()` (usa el `get_by_email` que ya existe) y el campo `is_superuser` en la entidad y en el mapeo.
 - **Frameworks:**
   - `frameworks/superusers_file.py` lee y parsea el JSON. Un archivo roto o con otra forma va al log como error y no crea nada.
   - `frameworks/seed_superusers.py` es el comando (`docker compose exec api python -m app.modules.auth.frameworks.seed_superusers`), como `purge_accounts`.

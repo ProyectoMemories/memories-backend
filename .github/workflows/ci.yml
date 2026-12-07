@@ -102,8 +102,10 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
-      - name: Preparar .env de ejemplo
-        run: cp .env.example .env
+      - name: Preparar .env y superusers.json de ejemplo
+        run: |
+          cp .env.example .env
+          cp superusers.example.json superusers.json
       - name: Validar el archivo
         run: docker compose config --quiet
       - name: Levantar los servicios y esperar sus healthchecks

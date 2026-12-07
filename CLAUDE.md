@@ -163,6 +163,7 @@ CLAUDE.md / CLAUDE.local.md   memoria del proyecto / personal (local, en .gitign
 .mcp.json                     Context7 (D67); la key va en la variable CONTEXT7_API_KEY
 README.md                     cómo levantar y probar el proyecto (D55)
 Dockerfile · docker-compose.yml   imagen de la API y entorno local
+superusers.example.json       plantilla de superusers.json, que cada integrante crea y no se sube (D90)
 .github/                      CI y plantilla de PR
 specs/<feature>/              requirements.md, design.md, tasks.md
 alembic.ini · alembic/versions/   migraciones (0001 = modelo v1.5)
@@ -187,7 +188,8 @@ app/
 ```
 
 - No crees carpetas ni archivos de primer nivel sin preguntar.
-- Nunca subas `.env`, `CLAUDE.local.md` ni `.claude/settings.local.json`.
+- Nunca subas `.env`, `superusers.json`, `CLAUDE.local.md` ni
+  `.claude/settings.local.json`.
 - Nombres de archivos, carpetas, tablas, clases y variables **en inglés**, sin
   tildes (D31). Comentarios, specs, commits y mensajes para la persona, **en
   español**.
