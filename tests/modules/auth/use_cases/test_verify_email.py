@@ -1,9 +1,10 @@
+import copy
 import uuid
 from datetime import timedelta
 
 import pytest
 
-from app.modules.auth.entities.user import AccountStatus
+from app.modules.auth.entities.user import AccountStatus, User
 from app.modules.auth.use_cases.errors import ExpiredLinkError, InvalidLinkError
 from app.modules.auth.use_cases.ports import TokenPurpose
 from tests.modules.auth.use_cases.conftest import AuthKit
@@ -49,3 +50,20 @@ def test_enlace_invalido(kit: AuthKit, token: str) -> None:
 def test_enlace_de_una_cuenta_que_ya_no_existe(kit: AuthKit) -> None:
     with pytest.raises(InvalidLinkError):
         kit.verify_email().execute(_link(kit, uuid.uuid4()))
+
+
+def test_una_suspension_en_medio_no_se_pisa(kit: AuthKit) -> None:  # U5b
+    user = kit.add_user(AccountStatus.UNVERIFIED)
+    token = _link(kit, user.id)
+    stale = copy.deepcopy(kit.users.users[user.id])
+    kit.users.users[user.id].suspend(kit.clock())
+
+    # Lo que habría leído una petición sin bloqueo antes de la suspensión.
+    def stale_read(user_id: uuid.UUID) -> User | None:
+        return copy.deepcopy(stale)
+
+    kit.users.get = stale_read  # type: ignore[method-assign]
+
+    kit.verify_email().execute(token)
+
+    assert kit.users.users[user.id].status is AccountStatus.SUSPENDED

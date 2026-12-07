@@ -7,7 +7,9 @@ from enum import StrEnum
 
 from app.modules.auth.entities.errors import (
     AccountNotActiveError,
+    AccountPendingDeletionError,
     AccountSuspendedError,
+    CannotSuspendSuperuserError,
     DeletionPeriodOverError,
     EmailNotVerifiedError,
 )
@@ -39,8 +41,11 @@ class User:
     is_superuser: bool = False
     email_verified_at: datetime | None = None
     deletion_requested_at: datetime | None = None
+    suspended_at: datetime | None = None
     # La pone la base al crear la cuenta; cambia con cada contraseña nueva.
     password_changed_at: datetime | None = None
+    # La pone la base al crear la cuenta.
+    created_at: datetime | None = None
 
     @classmethod
     def register(
@@ -152,6 +157,30 @@ class User:
             raise AccountNotActiveError
         self.status = AccountStatus.PENDING_DELETION
         self.deletion_requested_at = now
+
+    def suspend(self, now: datetime) -> bool:
+        """Suspende (RN-16, RN-17). Devuelve False si ya estaba suspendida."""
+        if self.is_superuser:
+            raise CannotSuspendSuperuserError
+        if self.status is AccountStatus.SUSPENDED:
+            return False
+        if self.status is AccountStatus.PENDING_DELETION:
+            # La base no admite los dos estados, y la purga la va a borrar.
+            raise AccountPendingDeletionError
+        self.status = AccountStatus.SUSPENDED
+        self.suspended_at = now
+        return True
+
+    def lift_suspension(self) -> bool:
+        """Vuelve a activa, o a sin verificar si nunca verificó (RN-16).
+        Devuelve False si no estaba suspendida."""
+        if self.status is not AccountStatus.SUSPENDED:
+            return False
+        self.status = (
+            AccountStatus.ACTIVE if self.email_verified_at else AccountStatus.UNVERIFIED
+        )
+        self.suspended_at = None
+        return True
 
     def change_username(self, username: str) -> None:
         """Usuario nuevo (RN-09). Que sea único lo impone la base."""

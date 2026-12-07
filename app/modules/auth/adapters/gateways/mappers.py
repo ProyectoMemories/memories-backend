@@ -24,7 +24,9 @@ def user_to_entity(record: UserRecord) -> User:
         is_superuser=record.is_superuser,
         email_verified_at=record.email_verified_at,
         deletion_requested_at=record.deletion_requested_at,
+        suspended_at=record.suspended_at,
         password_changed_at=record.password_changed_at,
+        created_at=record.created_at,
     )
 
 
@@ -42,6 +44,7 @@ def new_user_record(user: User) -> UserRecord:
         is_superuser=user.is_superuser,
         email_verified_at=user.email_verified_at,
         deletion_requested_at=user.deletion_requested_at,
+        suspended_at=user.suspended_at,
     )
 
 
@@ -53,6 +56,7 @@ def copy_user_changes(user: User, record: UserRecord) -> None:
     record.is_superuser = user.is_superuser
     record.email_verified_at = user.email_verified_at
     record.deletion_requested_at = user.deletion_requested_at
+    record.suspended_at = user.suspended_at
     if user.password_changed_at is not None:
         record.password_changed_at = user.password_changed_at
 

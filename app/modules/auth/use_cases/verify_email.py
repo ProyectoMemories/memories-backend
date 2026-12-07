@@ -34,7 +34,8 @@ class VerifyEmail:
         except TokenInvalidError as error:
             raise InvalidLinkError from error
 
-        user = self._users.get(user_id)
+        # Con bloqueo: una suspensión que llegue en medio no se pisa (U5b).
+        user = self._users.get_for_update(user_id)
         if user is None:
             # Firma válida pero la cuenta ya no existe (por ejemplo, se eliminó).
             raise InvalidLinkError

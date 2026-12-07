@@ -47,7 +47,10 @@ class InMemoryUserGateway:
         return copy.deepcopy(user) if user else None
 
     def get_for_update(self, user_id: uuid.UUID) -> User | None:
-        return self.get(user_id)
+        # No llama a get(): las pruebas de carreras cambian get() por una
+        # lectura vieja y esta debe seguir leyendo lo último confirmado.
+        user = self.users.get(user_id)
+        return copy.deepcopy(user) if user else None
 
     def get_by_email(self, email: str) -> User | None:
         return self._find(lambda user: user.email.lower() == email.lower())
@@ -75,6 +78,22 @@ class InMemoryUserGateway:
         if taken:
             raise UsernameTakenError
         self.users[user.id] = copy.deepcopy(user)
+
+    def list_accounts(
+        self, search: str | None, limit: int, before: uuid.UUID | None
+    ) -> list[User]:
+        found = sorted(self.users.values(), key=lambda u: u.id, reverse=True)
+        if before is not None:
+            found = [u for u in found if u.id < before]
+        if search:
+            text = search.lower()
+            found = [
+                u
+                for u in found
+                if u.username.lower().startswith(text)
+                or u.email.lower().startswith(text)
+            ]
+        return [copy.deepcopy(u) for u in found[:limit]]
 
     def list_superusers(self) -> list[User]:
         return [copy.deepcopy(u) for u in self.users.values() if u.is_superuser]

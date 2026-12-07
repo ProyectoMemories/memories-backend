@@ -4,7 +4,9 @@ import pytest
 
 from app.modules.auth.entities.errors import (
     AccountNotActiveError,
+    AccountPendingDeletionError,
     AccountSuspendedError,
+    CannotSuspendSuperuserError,
     DeletionPeriodOverError,
     EmailNotVerifiedError,
 )
@@ -211,3 +213,41 @@ def test_dar_y_quitar_el_rol_de_superusuario() -> None:  # D90
     assert user.promote_to_superuser() is False
     user.demote_superuser()
     assert user.is_superuser is False
+
+
+@pytest.mark.parametrize(
+    "status",
+    [AccountStatus.UNVERIFIED, AccountStatus.ACTIVE, AccountStatus.DEACTIVATED],
+)
+def test_suspender_una_cuenta_normal(status: AccountStatus) -> None:  # RN-16
+    user = _user(status)
+
+    assert user.suspend(NOW) is True
+    assert user.status is AccountStatus.SUSPENDED
+    assert user.suspended_at == NOW
+    assert user.suspend(NOW) is False  # ya estaba
+
+
+def test_no_se_suspende_a_un_superusuario_ni_a_una_pendiente_de_eliminacion() -> None:
+    admin = _user(is_superuser=True)
+    pending = _user(AccountStatus.PENDING_DELETION, deletion_requested_at=NOW)
+
+    with pytest.raises(CannotSuspendSuperuserError):
+        admin.suspend(NOW)
+    with pytest.raises(AccountPendingDeletionError):
+        pending.suspend(NOW)
+
+
+def test_levantar_la_suspension_vuelve_a_activa_o_sin_verificar() -> None:
+    verified = _user(email_verified_at=NOW)
+    never_verified = _user(AccountStatus.UNVERIFIED)
+    verified.suspend(NOW)
+    never_verified.suspend(NOW)
+
+    assert verified.lift_suspension() is True
+    assert never_verified.lift_suspension() is True
+
+    assert verified.status is AccountStatus.ACTIVE
+    assert never_verified.status is AccountStatus.UNVERIFIED
+    assert verified.suspended_at is None
+    assert verified.lift_suspension() is False  # ya no estaba suspendida

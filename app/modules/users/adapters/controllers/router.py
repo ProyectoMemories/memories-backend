@@ -21,7 +21,7 @@ _UNAUTHORIZED = {
 def get_my_profile(user: CurrentUser, use_cases: UseCases) -> ProfileResponse:
     """Datos de quien inició sesión (HU-01). El id sale del token (RNF-02)."""
     profile = use_cases.get_my_profile().execute(user.id)
-    return present_profile(profile)
+    return present_profile(profile, is_superuser=user.is_superuser)
 
 
 @router.patch(
@@ -39,4 +39,4 @@ def update_my_profile(
 ) -> ProfileResponse:
     """Cambia el nombre y los apellidos de quien inició sesión (HU-02, D83)."""
     profile = use_cases.update_my_profile().execute(user.id, body.to_changes())
-    return present_profile(profile)
+    return present_profile(profile, is_superuser=user.is_superuser)

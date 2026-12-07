@@ -35,3 +35,13 @@ class AccountNotActiveError(ConflictError):
     # activa (DeactivateAccount responde 401), así que no llega a la API.
     code = "account_not_active"
     message = "Esta acción necesita una cuenta activa."
+
+
+class CannotSuspendSuperuserError(ConflictError):
+    code = "cannot_suspend_superuser"
+    message = "No se puede suspender a un superusuario: el rol se quita en el archivo."
+
+
+class AccountPendingDeletionError(ConflictError):
+    code = "account_pending_deletion"
+    message = "La cuenta está pendiente de eliminación: no se puede suspender."

@@ -54,11 +54,11 @@ commit.
 
 ## U5b · Lista de cuentas y suspensión (`/api/v1/admin/accounts`, RF-15, RN-02, RN-16, RN-17, D91)
 
-- [ ] `User.suspend` y `User.lift_suspension` · tests de la entidad
-- [ ] `require_superuser` (404 para quien no lo es) · tests de la API con una cuenta normal
-- [ ] `ListAccounts` y `UserGateway.list_accounts` (cursor y búsqueda) · tests contra PostgreSQL
-- [ ] `GET /api/v1/admin/accounts` · tests de la API (páginas, búsqueda, campos)
-- [ ] `SuspendAccount` con `revoke_all` y el correo en segundo plano; `LiftSuspension` · tests del interactor
-- [ ] `POST …/suspend` y `…/unsuspend` · tests de la API (401 de tokens viejos, 403 en el login, 409, idempotencia, Mailpit)
-- [ ] `is_superuser` en `GET /users/me` · test de la API
-- [ ] README y guía del backend en Drive; D91 en el 01; prueba manual en `/docs`
+- [x] `User.suspend` y `User.lift_suspension` · tests de la entidad
+- [x] `require_superuser` (404 para quien no lo es) · tests de la API con una cuenta normal
+- [x] `ListAccounts` y `UserGateway.list_accounts` (cursor y búsqueda) · tests contra PostgreSQL
+- [x] `GET /api/v1/admin/accounts` · tests de la API (páginas, búsqueda, campos)
+- [x] `SuspendAccount` con `revoke_all` y el correo en segundo plano; `LiftSuspension` · tests del interactor
+- [x] `POST …/suspend` y `…/unsuspend` · tests de la API (401 de tokens viejos, 403 en el login, 409, idempotencia, Mailpit)
+- [x] `is_superuser` en `GET /users/me` · test de la API
+- [x] README y guía del backend en Drive; D91 en el 01; prueba manual en `/docs`

@@ -16,6 +16,7 @@ from fastapi import BackgroundTasks, Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from app.modules.auth.adapters.controllers.admin_controller import admin_router
 from app.modules.auth.adapters.controllers.legal_controller import legal_router
 from app.modules.auth.adapters.controllers.router import router as auth_router
 from app.modules.auth.frameworks.account_purge import purge_periodically
@@ -86,6 +87,7 @@ def create_app(
     _add_health(app)
     app.include_router(auth_router)
     app.include_router(legal_router)
+    app.include_router(admin_router)
     app.include_router(users_router)
     return app
 

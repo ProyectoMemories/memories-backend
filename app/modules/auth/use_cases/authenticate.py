@@ -28,6 +28,8 @@ class AuthenticatedUser:
     id: uuid.UUID
     username: str
     email: str
+    # Leído de la base en cada petición (RN-67): quitar el rol corta al instante.
+    is_superuser: bool = False
 
 
 class Authenticate:
@@ -55,7 +57,12 @@ class Authenticate:
         user = self._users.get(user_id)
         if user is None or not user.is_active:
             raise NotAuthenticatedError
-        return AuthenticatedUser(id=user.id, username=user.username, email=user.email)
+        return AuthenticatedUser(
+            id=user.id,
+            username=user.username,
+            email=user.email,
+            is_superuser=user.is_superuser,
+        )
 
     def _read(self, access_token: str) -> tuple[uuid.UUID, uuid.UUID]:
         try:
