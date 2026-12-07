@@ -340,8 +340,9 @@ la app Flutter.
 
 1. Inicia sesión como Android, pulsa **Authorize** y pega tu `access_token`.
 2. `GET /api/v1/users/me`: **200** con `id`, `username`, `email`,
-   `first_name`, `paternal_surname` y `maternal_surname` (`null` si no lo
-   escribiste). No trae la fecha de nacimiento ni el estado de la cuenta.
+   `first_name`, `paternal_surname`, `maternal_surname` (`null` si no lo
+   escribiste) e `is_superuser`. No trae la fecha de nacimiento ni el estado
+   de la cuenta.
 3. Pulsa **Authorize** → **Logout** y repite: **401** `not_authenticated`.
    Lo mismo pasa si cierras la sesión con `POST /api/v1/auth/logout`.
 4. **Dos cuentas:** crea otra, entra con ella y repite. Cada una ve solo sus
@@ -406,6 +407,29 @@ Con **Authorize** puesto:
    Debe decir `Purga de cuentas eliminadas: 1 borradas`. Después el login
    responde como a una cuenta que no existe y el usuario y el correo quedan
    libres para registrarse de nuevo.
+
+### Administrar cuentas (superusuario)
+
+Entra con una cuenta de tu `superusers.json` (D90) y pulsa **Authorize**.
+Crea también una cuenta normal de prueba.
+
+1. `GET /api/v1/users/me`: `is_superuser` es `true`.
+2. `GET /api/v1/admin/accounts`: **200** con las cuentas, de la más nueva a la
+   más antigua, y `next_cursor`. Solo datos de la cuenta, nada de álbumes ni
+   fotos (RN-02). `q` busca por el comienzo del usuario o del correo;
+   `limit` va de 1 a 100; para la página siguiente pasa `next_cursor` en
+   `cursor`.
+3. `POST /api/v1/admin/accounts/{id}/suspend` con el `id` de la cuenta de
+   prueba: **204**. Su sesión se cierra (su token da **401**), su login
+   responde **403** `account_suspended` (RN-17) y en Mailpit
+   (http://localhost:8025) llega "Tu cuenta de Memories fue suspendida"
+   (RN-16). Repetirlo responde **204** sin otro correo.
+4. `POST /api/v1/admin/accounts/{id}/unsuspend`: **204**, sin correo. La
+   cuenta vuelve a entrar.
+5. Con tu propio `id`: **409** `cannot_suspend_superuser`. Una cuenta
+   pendiente de eliminación: **409** `account_pending_deletion`.
+6. **Con la cuenta normal:** las tres rutas responden **404** `not_found`
+   (D91): para quien no es superusuario, no existen.
 
 ### Leer la política de privacidad
 

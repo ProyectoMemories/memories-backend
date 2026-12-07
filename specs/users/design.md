@@ -31,14 +31,16 @@ cambiar desde la app" (registrada el 2026-11-29, D81).
   "email": "victor@ejemplo.pe",
   "first_name": "Victor",
   "paternal_surname": "Vergara",
-  "maternal_surname": null
+  "maternal_surname": null,
+  "is_superuser": false
 }
 ```
 
 - Solo lee el perfil de quien hace la petición: el id sale del token
   (`CurrentUser` de `auth`), nunca de la URL ni del cuerpo. Así no hay forma de
   pedir el de otra cuenta (RNF-02).
-- No devuelve `birth_date`, `password_hash`, `status` ni `is_superuser`.
+- No devuelve `birth_date`, `password_hash` ni `status`. Desde U5b devuelve
+  `is_superuser` (§9.3).
 - Si la cuenta desapareció entre la autenticación y la lectura (carrera con una
   eliminación), responde 401 `not_authenticated`, como si la sesión ya no
   valiera.
