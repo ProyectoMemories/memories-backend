@@ -50,7 +50,7 @@ commit.
 - [x] `SeedSuperusers` con `get_by_email` y `list_superusers` · tests del interactor y del gateway contra PostgreSQL
 - [x] Lectura de `superusers.json`, comando `seed_superusers` y arranque de la API (`SUPERUSERS_FILE`) · tests del comando y del arranque
 - [x] `superusers.example.json`, `.gitignore`, `docker-compose.yml` (montaje y `SUPERUSERS_FILE`), CI y README ("Superusuarios" y "Limpiar la base local")
-- [ ] Guía del backend en Drive y D90 en el 01; prueba manual con `docker compose down -v`
+- [x] Guía del backend en Drive y D90 en el 01; prueba manual con `docker compose down -v`
 
 ## U5b · Lista de cuentas y suspensión (`/api/v1/admin/accounts`, RF-15, RN-02, RN-16, RN-17, D91)
 

@@ -107,3 +107,16 @@ def test_sin_degradar_nadie_pierde_el_rol(kit: AuthKit) -> None:
 
     assert result.demoted == []
     assert kit.users.list_superusers()[0].username == "vic.admin"
+
+
+def test_una_cuenta_sin_verificar_con_ese_correo_no_recibe_el_rol(
+    kit: AuthKit,
+) -> None:
+    ana = kit.add_user(status=AccountStatus.UNVERIFIED)
+
+    result = kit.seed_superusers().execute([replace(ENTRY, email=ana.email)])
+
+    saved = kit.users.get(ana.id)
+    assert saved is not None
+    assert saved.is_superuser is False
+    assert result.skipped == [("vic.admin", "la cuenta existe sin verificar")]

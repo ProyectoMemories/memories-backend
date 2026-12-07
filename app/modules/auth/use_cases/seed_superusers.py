@@ -83,13 +83,19 @@ class SeedSuperusers:
 
     def _apply(self, entry: SuperuserEntry, now: datetime, result: SeedResult) -> None:
         existing = self._users.get_by_email(entry.email)
+        if existing is not None and existing.is_unverified:
+            # Pudo registrarla otra persona con ese correo y su contraseña: con
+            # el rol, quedaría superusuario al verificarla.
+            result.skipped.append((entry.username, "la cuenta existe sin verificar"))
+            return
         if existing is not None:
             # Su contraseña y sus datos no se tocan: solo el rol.
             if existing.promote_to_superuser():
                 self._users.save(existing)
                 result.promoted.append(existing.username)
             return
-        # Se revisa antes: un choque en la base desharía todo lo anterior.
+        # Se revisa antes: un choque en la base desharía todo lo anterior. Un
+        # usuario válido no lleva "@", así que esto solo encuentra usuarios.
         if self._users.get_by_login(entry.username) is not None:
             result.skipped.append((entry.username, "el usuario ya es de otra cuenta"))
             return

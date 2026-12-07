@@ -388,17 +388,21 @@ app/modules/users/
   - En `docker-compose.yml` vale `/srv/superusers.json`, y el archivo se monta de solo lectura con `create_host_path: false`.
   - Si el archivo falta, `docker compose up` falla diciendo qué ruta no existe. El README dice que se cree copiando el ejemplo.
   - En las pruebas vale vacío.
-- **Caso de uso** `use_cases/seed_superusers.py`: `SeedSuperusers(users, hasher, unit_of_work, clock, policy_version).execute(entries) -> SeedResult` (creadas, promovidas, degradadas, saltadas).
+- **Caso de uso** `use_cases/seed_superusers.py`: `SeedSuperusers(users, unit_of_work, hasher, password_policy, privacy_policy_version, clock).execute(entries, demote_missing=True) -> SeedResult` (creadas, promovidas, degradadas y saltadas, por usuario).
   - Entrada nueva: `User.create_superuser(...)` (activa, verificada ahora, `is_superuser`) más el consentimiento de la política vigente.
-  - Correo existente: `promote_to_superuser()` sin tocar la contraseña.
-  - Superusuarios que no están en el archivo: `demote_superuser()`.
+  - Correo existente y verificado: `promote_to_superuser()` sin tocar la contraseña. Sin verificar: se salta (la pudo registrar otra persona con ese correo).
+  - Usuario de otra cuenta: se salta antes de escribir, porque un choque en la base desharía la transacción entera.
+  - Superusuarios que no están en el archivo: `demote_superuser()`, salvo con `demote_missing=False`, que se usa cuando el archivo trae entradas ilegibles.
   - Todo en una sola transacción.
-- **Validar cada entrada:** se usan las mismas reglas que el registro, sacadas a funciones compartidas si hoy viven en el request de Pydantic (formato del usuario D40, correo, contraseña de 8 a 64, nombres, edad RN-08). Una entrada inválida se salta y va al log con el correo o el número de entrada y el motivo, nunca con la contraseña.
+- **Validar cada entrada:** las mismas reglas que el registro.
+  - El formato (usuario D40, correo, nombres, campos de más) lo revisa `adapters/controllers/superusers_file.py` con los tipos de `requests.py`.
+  - La edad (RN-08) y la contraseña (de 8 a 64, no común) las revisa el caso de uso.
+  - Una entrada inválida va al log como "entrada N (usuario)" con el motivo. El usuario solo aparece si tiene forma válida, y nunca se copian los valores escritos, así que la contraseña no llega al log.
 - **Gateway:** `UserGateway` suma `list_superusers()` (usa el `get_by_email` que ya existe) y el campo `is_superuser` en la entidad y en el mapeo.
 - **Frameworks:**
-  - `frameworks/superusers_file.py` lee y parsea el JSON. Un archivo roto o con otra forma va al log como error y no crea nada.
+  - `frameworks/superuser_seed.py` lee el archivo (acepta BOM), lo aplica y escribe el log. Un archivo roto, o un choque al guardar, va al log sin traceback y no cambia nada. El motor de la base usa `hide_parameters`, así que un error de SQL tampoco copia valores al log.
   - `frameworks/seed_superusers.py` es el comando (`docker compose exec api python -m app.modules.auth.frameworks.seed_superusers`), como `purge_accounts`.
-  - En el arranque de la API, junto a la purga: si las tablas todavía no existen (base recién creada, sin migrar), el log lo dice y la API sigue. Por eso el README pide migrar y después correr el comando.
+  - En el arranque de la API, antes de la purga: si las tablas todavía no existen (`42P01`) (base recién creada, sin migrar), el log lo dice y la API sigue. Por eso el README pide migrar y después correr el comando.
 - **Limpiar la base local (README):**
 
   ```powershell
@@ -465,7 +469,8 @@ app/modules/users/
   - promueve sin cambiar la contraseña y degrada a quien no está;
   - salta entradas inválidas o con un usuario ajeno sin poner la contraseña en el log;
   - correrlo dos veces no cambia nada;
-  - con el archivo roto o vacío no pasa nada.
+  - con el archivo roto, que falta o que no es una lista, no pasa nada (una lista vacía `[]` sí quita el rol a todos);
+  - una cuenta sin verificar con ese correo no recibe el rol.
 - **API:**
   - una cuenta normal recibe 404 en las tres rutas (RNF-02);
   - la lista: páginas sin repetir, la búsqueda escapa `%` y `_`, y no salen campos de más;

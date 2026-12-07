@@ -12,12 +12,23 @@ from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.main import create_app
+from app.modules.auth.entities.errors import UsernameTakenError
 from app.modules.auth.frameworks import seed_superusers, superuser_seed
 from app.modules.auth.frameworks.superuser_seed import seed_from_file
 from app.shared.frameworks.database import create_sessionmaker
 from tests.conftest import FakeEmailSender, make_settings
 
 VERSION = "2026-11-borrador"
+
+
+class _DbError(Exception):
+    """Como el error de psycopg: trae el código de PostgreSQL."""
+
+    def __init__(self, sqlstate: str) -> None:
+        super().__init__(sqlstate)
+        self.sqlstate = sqlstate
+
+
 ENTRY = {
     "email": "vic@correo.com",
     "username": "vic.admin",
@@ -110,7 +121,7 @@ def test_sin_tablas_solo_avisa(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     def no_tables(*args: object, **kwargs: object) -> None:
-        raise ProgrammingError("SELECT", {}, Exception("relation does not exist"))
+        raise ProgrammingError("SELECT", {}, _DbError("42P01"))
 
     monkeypatch.setattr(superuser_seed.SeedSuperusers, "execute", no_tables)
 
@@ -118,6 +129,37 @@ def test_sin_tablas_solo_avisa(
         assert seed_from_file(sessions, _file(tmp_path, [ENTRY]), VERSION) is None
 
     assert "alembic upgrade head" in caplog.text
+
+
+def test_un_choque_al_guardar_no_aplica_nada_ni_deja_traceback(
+    sessions: sessionmaker[Session],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    def conflict(*args: object, **kwargs: object) -> None:
+        raise UsernameTakenError
+
+    monkeypatch.setattr(superuser_seed.SeedSuperusers, "execute", conflict)
+
+    with caplog.at_level(logging.ERROR, logger="app"):
+        assert seed_from_file(sessions, _file(tmp_path, [ENTRY]), VERSION) is None
+
+    assert "no se aplicó nada (UsernameTakenError)" in caplog.text
+    assert "Traceback" not in caplog.text
+
+
+def test_lee_un_archivo_guardado_con_bom(
+    db_client: TestClient,
+    sessions: sessionmaker[Session],
+    migrated_db: str,
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "superusers.json"
+    path.write_text(json.dumps([ENTRY]), encoding="utf-8-sig")
+
+    assert seed_from_file(sessions, path, VERSION) is not None
+    assert _accounts(migrated_db) == [("vic.admin", True, "active")]
 
 
 def test_el_comando_aplica_el_archivo(

@@ -51,3 +51,11 @@ def test_un_campo_de_mas_como_is_superuser_es_un_error() -> None:
 def test_un_archivo_roto_o_que_no_es_lista_no_se_usa(text: str) -> None:
     with pytest.raises(SuperusersFileError):
         parse_superusers(text)
+
+
+def test_un_usuario_raro_no_se_copia_al_log() -> None:
+    raro = {**VALID, "username": "mi clave secreta"}
+
+    _, errors = parse_superusers(json.dumps([raro]))
+
+    assert errors[0][0] == "entrada 1"

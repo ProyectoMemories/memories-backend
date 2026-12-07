@@ -173,8 +173,10 @@ de nuevo sin escribir SQL ni subir contraseñas al repo.
   - activa, con el correo ya verificado y `is_superuser`;
   - con la política vigente aceptada (RN-50);
   - con la contraseña guardada solo como hash.
-- **Dado** que el correo ya existe, **cuando** corre, **entonces** esa cuenta
-  pasa a superusuario, sin tocar su contraseña ni sus datos.
+- **Dado** que el correo ya existe en una cuenta verificada, **cuando** corre,
+  **entonces** esa cuenta pasa a superusuario, sin tocar su contraseña ni sus
+  datos. Si la cuenta está sin verificar, se salta: pudo registrarla otra
+  persona con ese correo y su propia contraseña.
 - **Dado** un superusuario que ya no está en el archivo, **cuando** corre,
   **entonces** pierde el rol: el archivo dice quién es superusuario.
 - **Dado** una entrada con un dato inválido (formato del usuario o del correo,
@@ -182,6 +184,12 @@ de nuevo sin escribir SQL ni subir contraseñas al repo.
   usa otra cuenta, **cuando** corre, **entonces** esa entrada se salta y el
   log dice cuál es y por qué, sin la contraseña. Las demás siguen y la API
   arranca igual.
+- **Dado** que alguna entrada no se puede leer (falta un campo, una fecha mal
+  escrita), **cuando** corre, **entonces** esa vez nadie pierde el rol: la
+  entrada rota podría ser de alguien que lo tiene.
+- **Dado** que el archivo falta, no es JSON o no es una lista, **cuando** corre,
+  **entonces** no cambia nada y el log lo dice. Una lista vacía `[]` sí es
+  válida: nadie queda como superusuario.
 - **Dado** que `SUPERUSERS_FILE` está vacío (las pruebas), **cuando** arranca
   la API, **entonces** no se lee ningún archivo ni se toca ningún rol.
 - **Dado** que registro una cuenta desde la app, **cuando** se crea,

@@ -7,7 +7,7 @@ El log dice qué pasó por nombre de usuario; nunca escribe contraseñas.
 import logging
 from pathlib import Path
 
-from sqlalchemy.exc import ProgrammingError
+from sqlalchemy.exc import ProgrammingError, SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.modules.auth.adapters.controllers.superusers_file import (
@@ -23,8 +23,11 @@ from app.modules.auth.entities.password_policy import PasswordPolicy
 from app.modules.auth.use_cases.seed_superusers import SeedResult, SeedSuperusers
 from app.shared.adapters.sql_unit_of_work import SqlUnitOfWork
 from app.shared.entities.clock import Clock, utc_now
+from app.shared.entities.errors import ConflictError
 
 logger = logging.getLogger(__name__)
+
+_UNDEFINED_TABLE = "42P01"
 
 
 def seed_from_file(
@@ -36,7 +39,8 @@ def seed_from_file(
     """Crea o actualiza los superusuarios. Devuelve None si no pudo leer el
     archivo o la base todavía no tiene tablas; en ese caso no cambia nada."""
     try:
-        entries, errors = parse_superusers(path.read_text(encoding="utf-8"))
+        # utf-8-sig: el Bloc de notas o PowerShell pueden guardar con BOM.
+        entries, errors = parse_superusers(path.read_text(encoding="utf-8-sig"))
     except (OSError, SuperusersFileError) as error:
         logger.error("Superusuarios: no se pudo usar %s: %s", path, error)
         return None
@@ -53,10 +57,20 @@ def seed_from_file(
                 clock,
             )
             result = seed.execute(entries, demote_missing=not errors)
-    except ProgrammingError:
+    except ProgrammingError as error:
+        if getattr(error.orig, "sqlstate", None) != _UNDEFINED_TABLE:
+            raise
         logger.warning(
             "Superusuarios: la base no tiene tablas. Corre `alembic upgrade head`"
             " y después el comando seed_superusers."
+        )
+        return None
+    except (ConflictError, SQLAlchemyError) as error:
+        # Sin traceback: se cambió algo a la vez (otro arranque, un registro).
+        # Nada quedó a medias porque no hubo commit.
+        logger.error(
+            "Superusuarios: no se aplicó nada (%s). Vuelve a correr el comando.",
+            type(error).__name__,
         )
         return None
     _log(result, errors)

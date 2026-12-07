@@ -6,6 +6,7 @@ en el log.
 """
 
 import json
+import re
 from datetime import date
 from typing import Annotated, Any
 
@@ -14,6 +15,10 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, ValidationError
 from app.modules.auth.adapters.controllers.requests import Username
 from app.modules.auth.use_cases.seed_superusers import SuperuserEntry
 from app.shared.adapters.request_fields import Name
+
+# Solo un usuario con forma válida se copia al log; si no, podría ser cualquier
+# cosa (hasta una contraseña en el campo equivocado).
+_SAFE_USERNAME = re.compile(r"^[A-Za-z0-9._]{1,30}$")
 
 
 class SuperusersFileError(Exception):
@@ -68,7 +73,8 @@ def _to_entry(entry: _FileEntry) -> SuperuserEntry:
 
 def _label(number: int, item: Any) -> str:
     username = item.get("username") if isinstance(item, dict) else None
-    return f"entrada {number}" + (f" ({username})" if isinstance(username, str) else "")
+    shown = isinstance(username, str) and _SAFE_USERNAME.match(username)
+    return f"entrada {number}" + (f" ({username})" if shown else "")
 
 
 def _reasons(error: ValidationError) -> str:
