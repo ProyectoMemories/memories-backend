@@ -10,8 +10,8 @@
   entrar)
 - Decisiones: D13, D60, D69, D78, D81, D82, D83, D87 (01-decisiones)
 - Estado: U1 **aprobada** por Victor el 2026-11-27 y entregada (PR #27). U2
-  **aprobada** por Victor el 2026-11-29 y entregada (PR #28). U3 **en
-  revisión**.
+  **aprobada** por Victor el 2026-11-29 y entregada (PR #28). U3
+  **aprobada** por Victor el 2026-12-07.
 
 Entregas:
 

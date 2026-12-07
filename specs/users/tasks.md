@@ -25,7 +25,7 @@ commit.
 
 ## U3 · Desactivar mi cuenta (`POST /api/v1/auth/account/deactivate`, RF-25, RN-68)
 
-- [ ] `ensure_current_password` y "Cambiar contraseña" usándolo · las pruebas de cambiar contraseña siguen en verde
+- [x] `ensure_current_password` y "Cambiar contraseña" usándolo · las pruebas de cambiar contraseña siguen en verde
 - [ ] `User.deactivate()` · test de la entidad
 - [ ] `DeactivateAccount` · tests del interactor con dobles
 - [ ] `POST /api/v1/auth/account/deactivate` con límite de intentos y borrado de la cookie · tests de la API (tokens viejos, reactivar con el login, dos cuentas, 409 al registrarse)
