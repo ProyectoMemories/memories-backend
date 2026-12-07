@@ -237,6 +237,8 @@ def test_lista_las_cuentas_por_paginas_y_busca_por_prefijo(session: Session) -> 
         "luis.paz"
     ]
     assert gateway.list_accounts("%", 10, None) == []
+    # Sin escaparla, una "\\" al final haría fallar el LIKE en PostgreSQL.
+    assert gateway.list_accounts("ana\\", 10, None) == []
 
 
 def test_guarda_la_suspension(session: Session) -> None:

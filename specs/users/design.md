@@ -455,13 +455,15 @@ app/modules/users/
   - `User.suspend(now)`: pone `suspended` y `suspended_at` (`ck_app_user_suspended`). Falla con un superusuario o una cuenta pendiente de eliminación, y devuelve `False` si ya estaba suspendida.
   - `User.lift_suspension()`: vuelve a `active`, o a `unverified` si no hay `email_verified_at`, y limpia `suspended_at`.
 - **Casos de uso:**
-  - `ListAccounts(users).execute(query, limit, cursor)` lee con `UserGateway.list_accounts`, que devuelve `limit + 1` filas para saber si hay otra página.
+  - `ListAccounts(users).execute(ListAccountsInput(search, limit, cursor))` devuelve `AccountPage(items, next_cursor)`; lee con `UserGateway.list_accounts`, que devuelve `limit + 1` filas para saber si hay otra página.
   - `SuspendAccount(users, sessions, unit_of_work, clock, mailer)`: `get_for_update`, suspende, `revoke_all`, y después del commit encola el correo (D74, como el de reenvío).
   - `LiftSuspension(users, unit_of_work)`.
 - **Quién puede:** la dependencia `require_superuser` usa `CurrentUser` y lee `is_superuser` de la base en cada petición (RN-67), no del token. Si alguien pierde el rol, deja de entrar en la siguiente petición.
 - **Correo de suspensión:** asunto "Tu cuenta de Memories fue suspendida"; dice que no podrá iniciar sesión mientras dure. No hay correo de contacto oficial todavía ("Pendientes para el lanzamiento"), así que no lo promete.
 - **`GET /users/me` suma `is_superuser`.** La app lo necesita para mostrar la sección de cuentas solo a quien puede; quien decide sigue siendo la API. Cambia lo que decía §2 ("no devuelve `is_superuser`").
 - **Sin cambios en la base:** `is_superuser`, `suspended` y `suspended_at` ya están en la `0001`.
+- **Carreras con la suspensión:** `LogIn` revisa la contraseña sin bloqueo (el hash tarda) y después relee la fila con `get_for_update`; si el hash cambió en medio, responde `invalid_credentials`. `VerifyEmail` lee con `get_for_update`. Así un login de una cuenta desactivada o una verificación que llegue mientras la suspenden no deja la cuenta activa (RN-17).
+- **Correo en segundo plano:** D74 nombra forgot y resend; el de suspensión usa el mismo enviador diferido para que un correo caído no deshaga la suspensión.
 
 ### 9.4 Pruebas
 

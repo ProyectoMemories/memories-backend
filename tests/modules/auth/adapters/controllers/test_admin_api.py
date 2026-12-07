@@ -62,11 +62,12 @@ def test_quien_no_es_superusuario_recibe_404_en_todo(
         _post(db_client, ana, admin_id, "unsuspend"),
         # Aun con un id mal escrito: no se revela que la ruta existe.
         _post(db_client, ana, "no-es-un-id", "suspend"),
+        _post(db_client, ana, "no-es-un-id", "unsuspend"),
     ]
 
     assert [(r.status_code, r.json()["code"]) for r in responses] == [
         (404, "not_found")
-    ] * 4
+    ] * 5
 
 
 def test_sin_sesion_responde_401(db_client: TestClient) -> None:
@@ -176,6 +177,26 @@ def test_no_suspende_a_un_superusuario(
     )
 
 
+def test_no_suspende_una_cuenta_pendiente_de_eliminacion(
+    db_client: TestClient, outbox: FakeEmailSender, admin: dict[str, str]
+) -> None:
+    ana = register_and_log_in(db_client, outbox, "ana.rios", "Ana")
+    ana_id = _account_id(db_client, ana)
+    delete = db_client.post(
+        "/api/v1/auth/account/delete",
+        headers=bearer(ana),
+        json={"current_password": PASSWORD},
+    )
+    assert delete.status_code == 204
+
+    response = _post(db_client, admin, ana_id, "suspend")
+
+    assert (response.status_code, response.json()["code"]) == (
+        409,
+        "account_pending_deletion",
+    )
+
+
 def test_cuenta_que_no_existe(db_client: TestClient, admin: dict[str, str]) -> None:
     response = _post(
         db_client, admin, "0192f0c4-0000-7000-8000-000000000000", "suspend"
@@ -188,3 +209,5 @@ def test_me_dice_si_soy_superusuario(
     db_client: TestClient, admin: dict[str, str]
 ) -> None:
     assert db_client.get(ME, headers=bearer(admin)).json()["is_superuser"] is True
+    edited = db_client.patch(ME, headers=bearer(admin), json={"first_name": "Victor"})
+    assert edited.json()["is_superuser"] is True
