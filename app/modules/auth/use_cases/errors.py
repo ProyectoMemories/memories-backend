@@ -3,6 +3,7 @@
 from app.shared.entities.errors import (
     BusinessRuleError,
     InvalidRequestError,
+    NotFoundError,
     UnauthorizedError,
 )
 
@@ -43,3 +44,9 @@ class CurrentPasswordIncorrectError(BusinessRuleError):
     # 422 y no 401: la sesión está bien; la app trata un 401 como sesión perdida.
     code = "current_password_incorrect"
     message = "Tu contraseña actual no es correcta."
+
+
+class AccountNotFoundError(NotFoundError):
+    # También para quien no es superusuario: no se revela que la ruta existe (D91).
+    code = "not_found"
+    message = "No encontramos lo que buscas."
