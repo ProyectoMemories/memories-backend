@@ -13,10 +13,17 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.main import create_app
 from app.modules.auth.entities.errors import UsernameTakenError
-from app.modules.auth.frameworks import seed_superusers, superuser_seed
+from app.modules.auth.frameworks import seed_superusers
 from app.modules.auth.frameworks.superuser_seed import seed_from_file
+from app.modules.auth.use_cases.seed_superusers import SeedSuperusers
 from app.shared.frameworks.database import create_sessionmaker
-from tests.conftest import FakeEmailSender, make_settings
+from tests.conftest import (
+    PRIVACY_POLICY_VERSION,
+    SECRET_KEY,
+    WEB_APP_ORIGIN,
+    FakeEmailSender,
+    make_settings,
+)
 
 VERSION = "2026-11-borrador"
 
@@ -123,7 +130,7 @@ def test_sin_tablas_solo_avisa(
     def no_tables(*args: object, **kwargs: object) -> None:
         raise ProgrammingError("SELECT", {}, _DbError("42P01"))
 
-    monkeypatch.setattr(superuser_seed.SeedSuperusers, "execute", no_tables)
+    monkeypatch.setattr(SeedSuperusers, "execute", no_tables)
 
     with caplog.at_level(logging.WARNING, logger="app"):
         assert seed_from_file(sessions, _file(tmp_path, [ENTRY]), VERSION) is None
@@ -140,7 +147,7 @@ def test_un_choque_al_guardar_no_aplica_nada_ni_deja_traceback(
     def conflict(*args: object, **kwargs: object) -> None:
         raise UsernameTakenError
 
-    monkeypatch.setattr(superuser_seed.SeedSuperusers, "execute", conflict)
+    monkeypatch.setattr(SeedSuperusers, "execute", conflict)
 
     with caplog.at_level(logging.ERROR, logger="app"):
         assert seed_from_file(sessions, _file(tmp_path, [ENTRY]), VERSION) is None
@@ -169,7 +176,11 @@ def test_el_comando_aplica_el_archivo(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    # En el CI no hay .env: el comando lee todo de las variables de entorno.
     monkeypatch.setenv("DATABASE_URL", database_url)
+    monkeypatch.setenv("WEB_APP_ORIGIN", WEB_APP_ORIGIN)
+    monkeypatch.setenv("SECRET_KEY", SECRET_KEY)
+    monkeypatch.setenv("PRIVACY_POLICY_VERSION", PRIVACY_POLICY_VERSION)
     monkeypatch.setenv("SUPERUSERS_FILE", str(_file(tmp_path, [ENTRY])))
 
     assert seed_superusers.main() == 0
