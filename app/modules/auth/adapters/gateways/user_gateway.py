@@ -73,6 +73,23 @@ class SqlUserGateway:
         with self._conflicts_as_business_errors():
             self._session.flush()
 
+    def list_accounts(
+        self, search: str | None, limit: int, before: uuid.UUID | None
+    ) -> list[User]:
+        # Por id y no con OFFSET: una cuenta nueva no corre las páginas.
+        query = select(UserRecord).order_by(UserRecord.id.desc()).limit(limit)
+        if before is not None:
+            query = query.where(UserRecord.id < before)
+        if search:
+            prefix = _escape_like(search.lower()) + "%"
+            query = query.where(
+                or_(
+                    func.lower(UserRecord.username).like(prefix, escape="\\"),
+                    func.lower(UserRecord.email).like(prefix, escape="\\"),
+                )
+            )
+        return [mappers.user_to_entity(r) for r in self._session.scalars(query)]
+
     def list_superusers(self) -> list[User]:
         records = self._session.scalars(
             select(UserRecord).where(UserRecord.is_superuser.is_(True))
@@ -112,6 +129,11 @@ class SqlUserGateway:
             select(UserRecord).where(condition)
         ).one_or_none()
         return mappers.user_to_entity(record) if record else None
+
+
+def _escape_like(text: str) -> str:
+    """Un "%" o "_" escrito en la búsqueda se busca tal cual."""
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 def _conflict_for(error: IntegrityError) -> ConflictError | None:

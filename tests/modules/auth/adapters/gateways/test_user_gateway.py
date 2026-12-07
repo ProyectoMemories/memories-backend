@@ -54,6 +54,8 @@ def test_guarda_y_lee_la_entidad_completa(session: Session) -> None:
     # password_changed_at lo pone la base al crear la cuenta (DEFAULT now()).
     assert saved.password_changed_at is not None
     user.password_changed_at = saved.password_changed_at
+    assert saved.created_at is not None  # también la pone la base
+    user.created_at = saved.created_at
     assert saved == user
     assert gateway.get_by_email("ANA@correo.com") == user
     assert gateway.get_by_login("Ana.Rios") == user
@@ -213,3 +215,44 @@ def test_guarda_el_rol_de_superusuario_y_los_lista(session: Session) -> None:  #
     saved_admin = gateway.get(admin.id)
     assert saved_admin is not None
     assert saved_admin.is_superuser is False
+
+
+def test_lista_las_cuentas_por_paginas_y_busca_por_prefijo(session: Session) -> None:
+    gateway = SqlUserGateway(session)
+    for name in ("ana.rios", "ana_paz", "luis.paz"):
+        _add(gateway, _user(name, f"{name}@correo.com"))
+
+    first = gateway.list_accounts(None, 2, None)
+    rest = gateway.list_accounts(None, 2, first[-1].id)
+
+    # De la más nueva a la más antigua, sin repetir.
+    assert [u.username for u in first + rest] == ["luis.paz", "ana_paz", "ana.rios"]
+    assert [u.username for u in gateway.list_accounts("ANA", 10, None)] == [
+        "ana_paz",
+        "ana.rios",
+    ]
+    # "_" se busca tal cual, no como comodín.
+    assert [u.username for u in gateway.list_accounts("ana_", 10, None)] == ["ana_paz"]
+    assert [u.username for u in gateway.list_accounts("luis.paz@", 10, None)] == [
+        "luis.paz"
+    ]
+    assert gateway.list_accounts("%", 10, None) == []
+
+
+def test_guarda_la_suspension(session: Session) -> None:
+    gateway = SqlUserGateway(session)
+    user = _user()
+    user.status = AccountStatus.ACTIVE
+    user.email_verified_at = NOW
+    _add(gateway, user)
+
+    user.suspend(NOW)
+    gateway.save(user)
+    saved = gateway.get(user.id)
+    assert saved is not None and saved.suspended_at == NOW
+
+    user.lift_suspension()
+    gateway.save(user)
+    saved = gateway.get(user.id)
+    assert saved is not None
+    assert (saved.status, saved.suspended_at) == (AccountStatus.ACTIVE, None)

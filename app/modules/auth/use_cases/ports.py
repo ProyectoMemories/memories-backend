@@ -50,6 +50,16 @@ class UserGateway(Protocol):
         """Lanza UsernameTakenError si el usuario nuevo ya lo usa otra cuenta."""
         ...
 
+    def list_accounts(
+        self, search: str | None, limit: int, before: uuid.UUID | None
+    ) -> list[User]:
+        """De la más nueva a la más antigua (por id, UUIDv7), hasta `limit`.
+
+        `search` filtra por usuario o correo que empieza con ese texto, sin
+        importar mayúsculas; `before` sigue después de esa cuenta.
+        """
+        ...
+
     def list_superusers(self) -> list[User]:
         """Las cuentas con el rol de superusuario (D90)."""
         ...
