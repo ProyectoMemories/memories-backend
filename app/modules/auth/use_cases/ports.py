@@ -50,6 +50,14 @@ class UserGateway(Protocol):
         """Lanza UsernameTakenError si el usuario nuevo ya lo usa otra cuenta."""
         ...
 
+    def delete_pending_deletion_before(self, cutoff: datetime) -> int:
+        """Borra las cuentas pendientes de eliminación pedida hasta `cutoff`.
+
+        Devuelve cuántas. Lo demás (sesiones, álbumes, autoría) lo resuelve la
+        base con sus claves foráneas (RN-14, RN-15).
+        """
+        ...
+
 
 class SessionGateway(Protocol):
     def add(self, user_session: UserSession) -> None: ...

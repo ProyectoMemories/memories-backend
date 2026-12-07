@@ -37,6 +37,8 @@ def make_settings(database_url: str = DATABASE_URL) -> Settings:
         # Explícito: si el .env trae REDIS_URL, las pruebas igual cuentan en
         # memoria y no se pisan entre ellas en el Redis real.
         redis_url=None,
+        # La purga automática no corre en las pruebas: se prueba aparte.
+        account_purge_interval_minutes=0,
     )
 
 

@@ -1,16 +1,19 @@
 # Spec: users — Requisitos
 
 - Módulo: `users` (y `auth` para el nombre de usuario, que es credencial: D81)
-- Requisitos: RF-04 (ver y editar el perfil), RF-25 (desactivar la cuenta;
-  Lista de requisitos)
+- Requisitos: RF-04 (ver y editar el perfil), RF-25 (desactivar la cuenta),
+  RF-26 (eliminar la cuenta; Lista de requisitos)
 - Reglas vigentes: RN-07 (datos del perfil), RN-08 (edad mínima), RN-09
   (usuario único y que se puede cambiar), RN-10 (formato del usuario), RN-71
   (la fecha de nacimiento no se cambia), RN-12 (estados de la cuenta), RN-67
   (sesiones), RN-68 (desactivar: lo subido sigue visible y se reactiva al
-  entrar)
-- Decisiones: D13, D60, D69, D78, D81, D82, D83, D87 (01-decisiones)
+  entrar), RN-14 (eliminar: 30 días para arrepentirse; después se borra
+  todo), RN-15 (sus recuerdos en álbumes ajenos quedan como "usuario
+  eliminado")
+- Decisiones: D13, D60, D69, D78, D81, D82, D83, D87, D88, D89 (01-decisiones)
 - Estado: U1 **aprobada** por Victor el 2026-11-27 y entregada (PR #27). U2
   **aprobada** por Victor el 2026-11-29 y entregada (PR #28). U3
+  **aprobada** por Victor el 2026-12-07 y entregada (PR #32). U4
   **aprobada** por Victor el 2026-12-07.
 
 Entregas:
@@ -21,8 +24,9 @@ Entregas:
   (`users`) y el nombre de usuario (`auth`). El correo y la fecha de
   nacimiento no se cambian.
 - **U3 · Desactivar mi cuenta** (RF-25, RN-68): con la contraseña actual.
-- Después, en esta misma spec: eliminarla (RF-26, U4) y las funciones del
-  superusuario (RF-15, U5).
+- **U4 · Eliminar mi cuenta** (RF-26, RN-14, RN-15): con la contraseña
+  actual y 30 días para arrepentirse.
+- Después, en esta misma spec: las funciones del superusuario (RF-15, U5).
 
 ---
 
@@ -116,6 +120,37 @@ sin perderla.
   cuenta está desactivada, **entonces** sigue visible para sus miembros
   (RN-68). Hoy no hay álbumes: se cumple sin hacer nada y queda escrito para
   el módulo `albums`.
+- **Dado** que no envío token, o uno vencido o de una sesión cerrada,
+  **cuando** lo pido, **entonces** recibo 401.
+
+## HU-05 Eliminar mi cuenta (RF-26, RN-14, RN-15, U4)
+
+Como persona con sesión iniciada, quiero eliminar mi cuenta y todo lo mío,
+con tiempo para arrepentirme.
+
+- **Dado** que inicié sesión, **cuando** pido eliminarla con mi contraseña
+  actual, **entonces** la cuenta pasa a "pendiente de eliminación" (RN-12)
+  con la fecha del pedido y se cierran todas mis sesiones, también esta.
+- **Dado** la contraseña incorrecta, **cuando** lo pido, **entonces** recibo
+  422 `current_password_incorrect` y no cambia nada. Vacía, 422 de formato.
+  Muchas seguidas: 429.
+- **Dado** que pasaron menos de 30 días, **cuando** inicio sesión, **entonces**
+  entro y la eliminación se cancela: la cuenta vuelve a "activa" (RN-14; ya
+  lo hace el login).
+- **Dado** que pasaron 30 días o más, **cuando** intento iniciar sesión,
+  **entonces** recibo lo mismo que con una cuenta que no existe (ya lo hace
+  el login).
+- **Dado** que pasaron 30 días o más, **cuando** corre la purga, **entonces**
+  se borra la cuenta, sus sesiones, sus consentimientos y los álbumes de los
+  que era dueño con todo su contenido; sus recuerdos, fotos y textos en
+  álbumes de otras personas se quedan, con el autor vacío ("usuario
+  eliminado", RN-15). Lo hace la base con sus claves foráneas.
+- **Dado** que pasaron menos de 30 días, **cuando** corre la purga,
+  **entonces** la cuenta no se toca.
+- **Dado** la cuenta pendiente de eliminación, **cuando** alguien intenta
+  registrarse con su usuario o su correo, **entonces** recibe 409: siguen
+  siendo suyos hasta la purga. **Después de la purga** quedan libres: se
+  puede registrar una cuenta nueva con ellos.
 - **Dado** que no envío token, o uno vencido o de una sesión cerrada,
   **cuando** lo pido, **entonces** recibo 401.
 

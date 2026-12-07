@@ -338,6 +338,34 @@ Con **Authorize** puesto:
    vuelve a estar activa y `GET /api/v1/users/me` responde otra vez.
 4. **Dos cuentas:** desactiva una y la otra sigue con su sesión.
 
+### Eliminar mi cuenta
+
+Con **Authorize** puesto:
+
+1. `POST /api/v1/auth/account/delete` con `{"current_password": "otra cosa"}`:
+   **422** `current_password_incorrect` y no cambia nada. La sexta vez en un
+   minuto: **429**.
+2. Con tu contraseña real: **204**. La cuenta queda pendiente de eliminación y
+   se cierran todas tus sesiones (RN-14, D88): `GET /api/v1/users/me` con el
+   mismo token da **401**.
+3. `POST /api/v1/auth/login` antes de 30 días: **200**. La eliminación se
+   cancela y la cuenta vuelve a estar activa.
+4. **La purga (D89):** la API borra sola, cada `ACCOUNT_PURGE_INTERVAL_MINUTES`
+   (60 por defecto, y también al arrancar), las cuentas pendientes de 30 días o
+   más. Para probarla sin esperar, pide la eliminación de una cuenta de prueba
+   y luego:
+
+   ```powershell
+   # La pasa a hace 31 días (solo en tu base local)
+   docker compose exec db psql -U memories -d memories -c "UPDATE app_user SET deletion_requested_at = now() - interval '31 days' WHERE username = 'tu.usuario'"
+   # Corre la purga una vez, a mano
+   docker compose exec api python -m app.modules.auth.frameworks.purge_accounts
+   ```
+
+   Debe decir `Purga de cuentas eliminadas: 1 borradas`. Después el login
+   responde como a una cuenta que no existe y el usuario y el correo quedan
+   libres para registrarse de nuevo.
+
 ### Leer la política de privacidad
 
 `GET /api/v1/legal/privacy-policy` (sin **Authorize**): **200** con

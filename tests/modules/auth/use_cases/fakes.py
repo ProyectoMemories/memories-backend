@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 from app.modules.auth.entities.errors import EmailTakenError, UsernameTakenError
 from app.modules.auth.entities.privacy_consent import PrivacyConsent
-from app.modules.auth.entities.user import User
+from app.modules.auth.entities.user import AccountStatus, User
 from app.modules.auth.entities.user_session import UserSession
 from app.modules.auth.use_cases.ports import (
     TokenExpiredError,
@@ -75,6 +75,18 @@ class InMemoryUserGateway:
         if taken:
             raise UsernameTakenError
         self.users[user.id] = copy.deepcopy(user)
+
+    def delete_pending_deletion_before(self, cutoff: datetime) -> int:
+        expired = [
+            user.id
+            for user in self.users.values()
+            if user.status is AccountStatus.PENDING_DELETION
+            and user.deletion_requested_at is not None
+            and user.deletion_requested_at <= cutoff
+        ]
+        for user_id in expired:
+            del self.users[user_id]
+        return len(expired)
 
     def _find(self, matches: Callable[[User], bool]) -> User | None:
         found = next((user for user in self.users.values() if matches(user)), None)

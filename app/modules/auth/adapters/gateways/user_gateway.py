@@ -3,8 +3,11 @@
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import datetime
+from typing import Any, cast
 
-from sqlalchemy import ColumnElement, func, or_, select
+from sqlalchemy import ColumnElement, delete, func, or_, select
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -12,7 +15,7 @@ from app.modules.auth.adapters.gateways import mappers
 from app.modules.auth.adapters.gateways.orm_models import UserRecord
 from app.modules.auth.entities.errors import EmailTakenError, UsernameTakenError
 from app.modules.auth.entities.privacy_consent import PrivacyConsent
-from app.modules.auth.entities.user import User
+from app.modules.auth.entities.user import AccountStatus, User
 from app.shared.entities.errors import ConflictError
 
 _UNIQUE_VIOLATION = "23505"
@@ -69,6 +72,20 @@ class SqlUserGateway:
         # confirmar, para responder username_taken.
         with self._conflicts_as_business_errors():
             self._session.flush()
+
+    def delete_pending_deletion_before(self, cutoff: datetime) -> int:
+        # Un solo DELETE que usa el índice ix_app_user_pending_deletion; las
+        # claves foráneas de la 0001 borran o desligan lo demás.
+        result = self._session.execute(
+            delete(UserRecord)
+            .where(
+                UserRecord.status == AccountStatus.PENDING_DELETION,
+                UserRecord.deletion_requested_at <= cutoff,
+            )
+            .execution_options(synchronize_session=False)
+        )
+        # Un DELETE devuelve un CursorResult, que es el que trae rowcount.
+        return cast(CursorResult[Any], result).rowcount
 
     @contextmanager
     def _conflicts_as_business_errors(self) -> Iterator[None]:

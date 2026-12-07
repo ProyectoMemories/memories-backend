@@ -26,6 +26,8 @@ services:
       SMTP_PORT: "1025"
       # Límite de intentos compartido por todos los procesos (D77).
       REDIS_URL: "redis://:${REDIS_PASSWORD:?Falta REDIS_PASSWORD en .env}@redis:6379/0"
+      # Purga de cuentas eliminadas hace 30 días o más (D89).
+      ACCOUNT_PURGE_INTERVAL_MINUTES: "${ACCOUNT_PURGE_INTERVAL_MINUTES:-60}"
       # En Windows los cambios de una carpeta montada no avisan al contenedor;
       # con esto el recargador revisa los archivos cada cierto tiempo.
       WATCHFILES_FORCE_POLLING: "true"

@@ -5,7 +5,10 @@ fábrica (`create_app`) para que las pruebas armen la app con su propia
 configuración. Uvicorn la llama con `--factory`.
 """
 
-from collections.abc import Iterator
+import asyncio
+import logging
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager, suppress
 from typing import Literal
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Request
@@ -14,6 +17,7 @@ from pydantic import BaseModel
 
 from app.modules.auth.adapters.controllers.legal_controller import legal_router
 from app.modules.auth.adapters.controllers.router import router as auth_router
+from app.modules.auth.frameworks.account_purge import purge_periodically
 from app.modules.auth.frameworks.composition import AuthModule
 from app.modules.users.adapters.controllers.router import router as users_router
 from app.modules.users.frameworks.composition import UsersModule
@@ -53,11 +57,13 @@ def create_app(
     settings: Settings | None = None, email_sender: EmailSender | None = None
 ) -> FastAPI:
     settings = settings or get_settings()
+    _configure_app_logging()
     email_sender = email_sender or SmtpEmailSender(
         settings.smtp_host, settings.smtp_port, settings.email_from
     )
 
     app = FastAPI(
+        lifespan=_account_purge_lifespan,
         title="Memories API",
         version="0.1.0",
         # scope="function": la sesión se cierra antes de enviar la respuesta,
@@ -87,6 +93,36 @@ def _build_rate_limiter(settings: Settings) -> RateLimit:
         return in_memory
     client = connect_redis(settings.redis_url.get_secret_value())
     return RedisRateLimiter(client, fallback=in_memory)
+
+
+def _configure_app_logging() -> None:
+    """Muestra los avisos INFO de la app (por ejemplo, cuántas cuentas borró la
+    purga, D89). Uvicorn solo configura sus propios loggers; sin esto, los de
+    `app.*` quedan en WARNING y no se ve que la purga corre."""
+    app_logger = logging.getLogger("app")
+    if app_logger.handlers:
+        return
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter("%(levelname)s:     %(message)s"))
+    app_logger.addHandler(handler)
+    app_logger.setLevel(logging.INFO)
+
+
+@asynccontextmanager
+async def _account_purge_lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Mientras la API corre, purga las cuentas eliminadas cada cierto tiempo
+    (D89). Con ACCOUNT_PURGE_INTERVAL_MINUTES=0 no corre."""
+    interval = app.state.settings.account_purge_interval_minutes
+    if interval == 0:
+        yield
+        return
+    task = asyncio.create_task(purge_periodically(app.state.sessionmaker, interval))
+    try:
+        yield
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
 
 
 def _add_cors(app: FastAPI, settings: Settings) -> None:

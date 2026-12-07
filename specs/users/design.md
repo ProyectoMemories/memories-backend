@@ -290,3 +290,69 @@ app/modules/users/
 - **Web:** la cookie de renovación se borra en la respuesta. Si quedara en otro navegador, `/refresh` da 401 porque la sesión está revocada.
 - **Contenido en álbumes ajenos (RN-68):** hoy no hay álbumes. Cuando llegue `albums`, sus consultas no deben filtrar por el estado del autor.
 - **Guía del backend en Drive y README:** se actualizan en el mismo PR.
+
+## 8. U4 · Eliminar mi cuenta (RF-26, RN-14, RN-15, D88)
+
+### 8.1 Contrato
+
+`POST /api/v1/auth/account/delete` · `HTTPBearer` · módulo `auth`
+
+```json
+{"current_password": "…"}
+```
+
+| Respuesta | Cuándo | Cuerpo |
+|---|---|---|
+| 204 | Pendiente de eliminación; todas las sesiones cerradas | — (en web borra la cookie de renovación) |
+| 401 | Sin token, vencido o de una sesión cerrada (también el doble toque) | `not_authenticated` o `access_token_expired` |
+| 422 | Contraseña actual incorrecta; vacía, error de formato | `current_password_incorrect` o `validation_error` |
+| 429 | Más de los intentos permitidos por minuto (`limit_by_ip("account_delete")`) | `too_many_requests` con `Retry-After` |
+
+- **Igual que desactivar (D87), por las mismas razones:** se pide la contraseña actual, va en `auth` y cierra todas las sesiones. Queda como D88 en el 01.
+- **Sin cambios en la base:** `pending_deletion`, `deletion_requested_at` y `ck_app_user_deletion` ya están en la `0001`. También el índice `ix_app_user_pending_deletion`, pensado para la purga.
+- **Arrepentirse:** iniciar sesión dentro de los 30 días cancela la eliminación (`User.admit_login`, ya existe). Pasados los 30 días, el login responde como a una cuenta inexistente (`DeletionPeriodOverError`, ya existe).
+
+### 8.2 La purga
+
+- **Caso de uso:** `use_cases/purge_deleted_accounts.py`: `PurgeDeletedAccounts(users, unit_of_work, clock).execute() -> int` borra las cuentas pendientes con `deletion_requested_at` de hace 30 días o más (`DELETION_GRACE_PERIOD`, RN-14) y devuelve cuántas.
+- **Gateway:** `UserGateway.delete_pending_deletion_before(cutoff) -> int` hace un solo `DELETE` filtrado por estado y fecha, que usa el índice parcial.
+- **Lo demás lo hace la base,** con las claves foráneas de la `0001`:
+  - se borran las sesiones, los consentimientos y las membresías;
+  - se borran los álbumes de los que era dueño, con todo su contenido (RN-14, RN-26);
+  - en álbumes ajenos, sus fotos, textos y recuerdos se quedan con el autor en `NULL`, que la app mostrará como "usuario eliminado" (RN-15).
+- **Purga automática [DECIDIDO, D89]:** la API, mientras corre, revisa cada `ACCOUNT_PURGE_INTERVAL_MINUTES` (60 por defecto; 0 la apaga, como en las pruebas) y corre `PurgeDeletedAccounts`. Es una tarea en segundo plano del propio proceso (`asyncio`), sin dependencias nuevas.
+  - Se eligió esto y no una tarea programada por cuenta a 30 días, que necesitaría una cola y un worker, cancelar la tarea si la persona se arrepiente, y se perdería si el servidor está apagado ese día.
+  - Una revisión periódica se pone al día sola al volver a arrancar.
+  - Si hay varios procesos de la API, el `DELETE` es idempotente: dos a la vez no hacen daño.
+- **Cómo se corre a mano:** con un comando, `docker compose exec api python -m app.modules.auth.frameworks.purge_accounts` (`frameworks/purge_accounts.py`). Arma el caso de uso con `Settings` y la base, lo corre una vez y escribe en el log cuántas cuentas borró, sin datos de nadie.
+- Con la purga automática no hace falta programar nada fuera de la API, así que no se crea nada de despliegue (CLAUDE.md §14).
+
+### 8.3 Capas (`auth`)
+
+- `entities/user.py`: `User.request_deletion(now)` pasa la cuenta a pendiente y guarda la fecha. Solo funciona sobre una cuenta activa; si no, `AccountNotActiveError`.
+- `use_cases/delete_account.py`: `DeleteAccount(users, sessions, unit_of_work, hasher, clock)`. Igual que `DeactivateAccount`: lee con bloqueo; si la cuenta ya no está activa responde 401 (doble toque); revisa la contraseña (`ensure_current_password`), pide la eliminación, guarda, cierra todas las sesiones y confirma.
+- `adapters/controllers/account_controller.py`: `POST /account/delete` con `CurrentPasswordRequest` (el mismo cuerpo que desactivar), el límite de intentos y `delete_refresh_cookie`.
+- `adapters/gateways/user_gateway.py`: `delete_pending_deletion_before`.
+- `frameworks/use_case_factory.py` y `dependencies.py`: `delete_account()`.
+- `frameworks/account_purge.py`: `purge_once` (una corrida con su propia sesión; solo registra el número) y `purge_periodically` (al arrancar y cada intervalo; un fallo se registra y se reintenta). `frameworks/purge_accounts.py`: el comando. `app/main.py`: el *lifespan* que arranca y cancela la tarea, y el log INFO de `app.*`, para que `docker compose logs api` muestre cada corrida.
+
+### 8.4 Pruebas
+
+- **Entidad:** `request_deletion` guarda el estado y la fecha; sobre una cuenta que no está activa, el error.
+- **Interactores, con dobles:**
+  - `DeleteAccount`: con la contraseña correcta, pendiente y sesiones cerradas; con la incorrecta no cambia nada; el doble toque da 401; iniciar sesión antes de 30 días la cancela y después de 30 días no deja entrar.
+  - `PurgeDeletedAccounts`: borra las de 30 días o más, no toca las de menos ni las activas.
+- **API, contra PostgreSQL:**
+  - 204, y después los tokens dan 401;
+  - el login cancela la eliminación;
+  - contraseña incorrecta o vacía → 422; sin sesión → 401; límite → 429;
+  - **dos cuentas** (RNF-02);
+  - 409 al registrarse con su usuario.
+- **Gateway, contra PostgreSQL:** la purga borra la cuenta, sus sesiones y sus consentimientos, y deja las demás.
+
+### 8.5 Riesgos
+
+- **Fotos en el almacenamiento S3:** hoy no hay álbumes. Cuando llegue `albums`, la purga también tendrá que borrar los archivos de las fotos de sus álbumes, porque la base no los toca. Queda escrito para ese módulo.
+- **"Nadie ve sus recuerdos" mientras está pendiente (RN-14):** también se cumple cuando llegue `albums`: sus consultas tendrán que ocultar lo de una cuenta pendiente. Desactivar (RN-68) no lo oculta.
+- **Purga:** entre que vence y la siguiente revisión (como mucho una hora), la cuenta sigue en la base, pero no puede entrar.
+- **Guía del backend en Drive y README:** se actualizan en el mismo PR.

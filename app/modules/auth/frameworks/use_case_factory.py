@@ -10,6 +10,7 @@ from app.modules.auth.use_cases.authenticate import Authenticate
 from app.modules.auth.use_cases.change_password import ChangePassword
 from app.modules.auth.use_cases.change_username import ChangeUsername
 from app.modules.auth.use_cases.deactivate_account import DeactivateAccount
+from app.modules.auth.use_cases.delete_account import DeleteAccount
 from app.modules.auth.use_cases.get_privacy_policy import GetPrivacyPolicy
 from app.modules.auth.use_cases.log_in import LogIn
 from app.modules.auth.use_cases.log_out import LogOut
@@ -140,6 +141,16 @@ class AuthUseCaseFactory:
     def deactivate_account(self) -> DeactivateAccount:
         module = self._module
         return DeactivateAccount(
+            self._users,
+            self._sessions,
+            self._unit_of_work,
+            module.hasher,
+            module.clock,
+        )
+
+    def delete_account(self) -> DeleteAccount:
+        module = self._module
+        return DeleteAccount(
             self._users,
             self._sessions,
             self._unit_of_work,
