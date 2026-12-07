@@ -451,3 +451,7 @@ Errores del agente que el equipo ya corrigió. Formato:
   Lista de requisitos y `main`: dio U3 del frontend por faltante (estaba en un
   PR abierto) y propuso como ideas nuevas cosas ya decididas (D64, D66, D71,
   D74, D78) → seguir la tabla de lectura de §1 y decir qué documentos se leyeron.
+- 2026-12-07 · Agregó la tabla de lectura de §1 sin revisar `/spec`, `/task`
+  ni el `reviewer`, que tenían listas propias más cortas (y el `reviewer` no
+  tenía acceso a Drive) → al cambiar una regla del CLAUDE.md, alinear
+  `.claude/commands/` y `.claude/agents/` en el mismo PR.
