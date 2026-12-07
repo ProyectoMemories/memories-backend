@@ -236,3 +236,56 @@ app/modules/users/
 - **Usuario cambiado y enlaces viejos**: los enlaces de verificación y de
   contraseña usan el id, no el usuario; siguen valiendo.
 - **Guía del backend en Drive y README**: se actualizan en el mismo PR.
+
+## 7. U3 · Desactivar mi cuenta (RF-25, RN-68)
+
+### 7.1 Contrato
+
+`POST /api/v1/auth/account/deactivate` · `HTTPBearer` · módulo `auth`
+
+```json
+{"current_password": "…"}
+```
+
+| Respuesta | Cuándo | Cuerpo |
+|---|---|---|
+| 204 | Desactivada; todas las sesiones cerradas | — (en web borra la cookie de renovación) |
+| 401 | Sin token, vencido o de una sesión cerrada | `not_authenticated` o `access_token_expired` |
+| 422 | Contraseña actual incorrecta o vacía | `current_password_incorrect` |
+| 429 | Más de los intentos permitidos por minuto (`limit_by_ip("account_deactivate")`) | `too_many_requests` con `Retry-After` |
+
+- **Por qué en `auth` y no en `users`:** el estado de la cuenta decide si se puede entrar (RN-12, RN-17) y desactivar cierra las sesiones (RN-67), que son de `auth`. Es la misma razón por la que el usuario es de `auth` (D81). `users` sigue siendo dueño del perfil.
+- **Se pide la contraseña actual:** decidido por Victor el 2026-12-07 (D87). Así alguien con el teléfono desbloqueado no puede desactivar la cuenta de otro. Igual es reversible: iniciar sesión la reactiva.
+- **422 y no 401 con la contraseña mal:** como en "Cambiar contraseña", la app trata un 401 como sesión perdida.
+- **Sin cambios en la base:** el estado `deactivated` ya está en `account_status` (RN-12) y la migración `0001` no cambia. No hace falta guardar la fecha: RN-68 no pide plazo.
+
+### 7.2 Capas (`auth`)
+
+- `entities/user.py`: `User.deactivate()`. Solo una cuenta activa se desactiva; las demás no llegan aquí, porque `Authenticate` exige una cuenta activa. Si llegara otra, `AccountNotActiveError` (error de programación, 409). La reactivación ya existe en `admit_login` (RN-68).
+- `use_cases/password_check.py` (nuevo): `ensure_current_password(hasher, user, password)` lanza `CurrentPasswordIncorrectError`. Lo usan "Cambiar contraseña" y "Desactivar": es el bloque repetido que señaló la revisión de Clean Code (DRY, CLAUDE.md §7). "Cambiar contraseña" no cambia de comportamiento.
+- `use_cases/deactivate_account.py`: `DeactivateAccount(users, sessions, unit_of_work, hasher, clock)`. Lee con bloqueo, revisa la contraseña, desactiva, guarda, cierra todas las sesiones (`revoke_all`) y confirma.
+- `adapters/controllers/account_controller.py`: `POST /account/deactivate`, con `DeactivateAccountRequest` (`current_password`, `extra="forbid"`) y `delete_refresh_cookie` en la respuesta, como el logout.
+- `frameworks/use_case_factory.py` y `dependencies.py`: `deactivate_account()`.
+
+### 7.3 Pruebas
+
+- **Entidad:** `deactivate()` deja la cuenta desactivada; `admit_login` la reactiva (ya probado).
+- **Interactor, con dobles:**
+  - contraseña correcta: desactiva, cierra todas las sesiones y confirma;
+  - contraseña incorrecta: no cambia nada ni confirma;
+  - cuenta inexistente: 401.
+- **API, contra PostgreSQL:**
+  - 204, y después el token de acceso y el de renovación dan 401;
+  - el login la reactiva y se puede usar la app;
+  - contraseña incorrecta → 422 y la cuenta sigue activa;
+  - sin token → 401; límite → 429;
+  - **dos cuentas:** desactivar A no toca las sesiones de B (RNF-02);
+  - registrarse con el usuario o el correo de una cuenta desactivada → 409.
+- "Cambiar contraseña" sigue en verde con `ensure_current_password`.
+
+### 7.4 Riesgos
+
+- **Sesiones abiertas en otros dispositivos:** `revoke_all` las cierra y `Authenticate` ya exige una cuenta activa, así que un token de acceso de antes deja de servir en la siguiente petición.
+- **Web:** la cookie de renovación se borra en la respuesta. Si quedara en otro navegador, `/refresh` da 401 porque la sesión está revocada.
+- **Contenido en álbumes ajenos (RN-68):** hoy no hay álbumes. Cuando llegue `albums`, sus consultas no deben filtrar por el estado del autor.
+- **Guía del backend en Drive y README:** se actualizan en el mismo PR.
