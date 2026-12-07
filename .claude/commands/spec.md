@@ -6,7 +6,8 @@ Feature: **$ARGUMENTS**
 
 Skill: `product-management:write-spec`. Fase: Requisitos.
 
-1. Lee en Drive lo que la feature necesita: 01-decisiones, 04-arquitectura, 05-reglas-de-negocio y la Lista de requisitos.
+1. Lee en Drive lo que indica la tabla de lectura de §1 del CLAUDE.md. Una spec siempre toca requisitos:
+   incluye la Lista de requisitos y el PRD.
 2. Si `specs/$ARGUMENTS/` existe, compárala con Drive y propone los cambios.
    Si no existe, créala con `requirements.md`, `design.md` y `tasks.md` según
    la sección 6 del CLAUDE.md. Pon `Estado: borrador` en `requirements.md`.
