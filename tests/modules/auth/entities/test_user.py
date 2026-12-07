@@ -102,6 +102,34 @@ def test_solo_se_desactiva_una_cuenta_activa(status: AccountStatus) -> None:
     assert user.status is status
 
 
+def test_pedir_la_eliminacion_guarda_el_estado_y_la_fecha() -> None:  # RN-14
+    user = _user()
+
+    user.request_deletion(NOW)
+
+    assert user.status is AccountStatus.PENDING_DELETION
+    assert user.deletion_requested_at == NOW
+    assert not user.is_active
+
+
+@pytest.mark.parametrize(
+    "status",
+    [
+        AccountStatus.UNVERIFIED,
+        AccountStatus.DEACTIVATED,
+        AccountStatus.PENDING_DELETION,
+        AccountStatus.SUSPENDED,
+    ],
+)
+def test_solo_se_pide_eliminar_una_cuenta_activa(status: AccountStatus) -> None:
+    user = _user(status)
+
+    with pytest.raises(AccountNotActiveError):
+        user.request_deletion(NOW)
+
+    assert user.status is status
+
+
 def test_entrar_dentro_de_30_dias_cancela_la_eliminacion() -> None:
     user = _user(
         AccountStatus.PENDING_DELETION, deletion_requested_at=NOW - timedelta(days=29)

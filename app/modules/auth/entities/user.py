@@ -106,6 +106,13 @@ class User:
             raise AccountNotActiveError
         self.status = AccountStatus.DEACTIVATED
 
+    def request_deletion(self, now: datetime) -> None:
+        """Pide eliminar la cuenta (RN-14): 30 días para arrepentirse."""
+        if not self.is_active:
+            raise AccountNotActiveError
+        self.status = AccountStatus.PENDING_DELETION
+        self.deletion_requested_at = now
+
     def change_username(self, username: str) -> None:
         """Usuario nuevo (RN-09). Que sea único lo impone la base."""
         self.username = username

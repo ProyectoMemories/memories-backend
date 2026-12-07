@@ -34,7 +34,7 @@ commit.
 
 ## U4 · Eliminar mi cuenta (`POST /api/v1/auth/account/delete` y la purga, RF-26, RN-14, RN-15, D88)
 
-- [ ] `User.request_deletion(now)` · test de la entidad
+- [x] `User.request_deletion(now)` · test de la entidad
 - [ ] `DeleteAccount` · tests del interactor con dobles (también cancelar con el login y los 30 días)
 - [ ] `POST /api/v1/auth/account/delete` con límite de intentos y borrado de la cookie · tests de la API
 - [ ] `PurgeDeletedAccounts` y `delete_pending_deletion_before` · tests del interactor y del gateway contra PostgreSQL
