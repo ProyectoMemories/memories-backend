@@ -50,6 +50,10 @@ class Settings(DatabaseSettings):
     # debe salir si alguien imprime la configuración.
     redis_url: SecretStr | None = None
 
+    # Cada cuántos minutos la API borra las cuentas que pidieron eliminarse
+    # hace 30 días o más (RN-14, D89). 0 la apaga (las pruebas lo usan).
+    account_purge_interval_minutes: int = Field(default=60, ge=0)
+
     @field_validator("web_app_origin")
     @classmethod
     def _single_explicit_origin(cls, value: str) -> str:
