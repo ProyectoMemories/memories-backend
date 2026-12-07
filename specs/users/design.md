@@ -356,3 +356,131 @@ app/modules/users/
 - **"Nadie ve sus recuerdos" mientras está pendiente (RN-14):** también se cumple cuando llegue `albums`: sus consultas tendrán que ocultar lo de una cuenta pendiente. Desactivar (RN-68) no lo oculta.
 - **Purga:** entre que vence y la siguiente revisión (como mucho una hora), la cuenta sigue en la base, pero no puede entrar.
 - **Guía del backend en Drive y README:** se actualizan en el mismo PR.
+
+## 9. U5 · Superusuario (RF-15, D28)
+
+### 9.1 Decisiones nuevas (registradas en el 01 el 2026-12-07)
+
+| # | Decisión | Por qué |
+|---|---|---|
+| D90 | Los superusuarios se definen en `superusers.json`, un archivo local junto al `.env` que no se sube (está en el `.gitignore`; el repo trae `superusers.example.json`). La API crea o actualiza esas cuentas al arrancar y con el comando `seed_superusers`. El archivo manda: quien no está pierde el rol. Completa D28. | Victor quiere limpiar la base y tener su cuenta de nuevo sin SQL, y que no haya contraseñas ni correos personales en el repo (D28: "sin credenciales en el repositorio"). Cada integrante agrega su entrada en su propio archivo. |
+| D91 | Las funciones del superusuario (U5b) van en `auth`, bajo `/api/v1/admin/accounts`. A quien no es superusuario le responden 404, como si no existieran. | El estado de la cuenta y las sesiones son de `auth` (D81, D87). El 404 sigue a D60: no se revela que hay rutas de administración. |
+
+### 9.2 U5a · El archivo de superusuarios
+
+**Formato** (`superusers.example.json`, mismos campos y reglas que el registro):
+
+```json
+[
+  {
+    "email": "ana@ejemplo.pe",
+    "username": "ana.admin",
+    "password": "escribe-aqui-tu-contrasena",
+    "first_name": "Ana",
+    "paternal_surname": "Ríos",
+    "maternal_surname": null,
+    "birth_date": "2000-01-31"
+  }
+]
+```
+
+- **Configuración:** `SUPERUSERS_FILE` (ruta; vacío lo apaga).
+  - En `docker-compose.yml` vale `/srv/superusers.json`, y el archivo se monta de solo lectura con `create_host_path: false`.
+  - Si el archivo falta, `docker compose up` falla diciendo qué ruta no existe. El README dice que se cree copiando el ejemplo.
+  - En las pruebas vale vacío.
+- **Caso de uso** `use_cases/seed_superusers.py`: `SeedSuperusers(users, unit_of_work, hasher, password_policy, privacy_policy_version, clock).execute(entries, demote_missing=True) -> SeedResult` (creadas, promovidas, degradadas y saltadas, por usuario).
+  - Entrada nueva: `User.create_superuser(...)` (activa, verificada ahora, `is_superuser`) más el consentimiento de la política vigente.
+  - Correo existente y verificado: `promote_to_superuser()` sin tocar la contraseña. Sin verificar: se salta (la pudo registrar otra persona con ese correo).
+  - Usuario de otra cuenta: se salta antes de escribir, porque un choque en la base desharía la transacción entera.
+  - Superusuarios que no están en el archivo: `demote_superuser()`, salvo con `demote_missing=False`, que se usa cuando el archivo trae entradas ilegibles.
+  - Todo en una sola transacción.
+- **Validar cada entrada:** las mismas reglas que el registro.
+  - El formato (usuario D40, correo, nombres, campos de más) lo revisa `adapters/controllers/superusers_file.py` con los tipos de `requests.py`.
+  - La edad (RN-08) y la contraseña (de 8 a 64, no común) las revisa el caso de uso.
+  - Una entrada inválida va al log como "entrada N (usuario)" con el motivo. El usuario solo aparece si tiene forma válida, y nunca se copian los valores escritos, así que la contraseña no llega al log.
+- **Gateway:** `UserGateway` suma `list_superusers()` (usa el `get_by_email` que ya existe) y el campo `is_superuser` en la entidad y en el mapeo.
+- **Frameworks:**
+  - `frameworks/superuser_seed.py` lee el archivo (acepta BOM), lo aplica y escribe el log. Un archivo roto, o un choque al guardar, va al log sin traceback y no cambia nada. El motor de la base usa `hide_parameters`, así que un error de SQL tampoco copia valores al log.
+  - `frameworks/seed_superusers.py` es el comando (`docker compose exec api python -m app.modules.auth.frameworks.seed_superusers`), como `purge_accounts`.
+  - En el arranque de la API, antes de la purga: si las tablas todavía no existen (`42P01`) (base recién creada, sin migrar), el log lo dice y la API sigue. Por eso el README pide migrar y después correr el comando.
+- **Limpiar la base local (README):**
+
+  ```powershell
+  docker compose down -v                    # borra la base, MinIO, Mailpit y Redis locales
+  docker compose up -d --build
+  docker compose exec api alembic upgrade head
+  docker compose exec api python -m app.modules.auth.frameworks.seed_superusers
+  ```
+
+- **CI:** el job `docker-compose` copia `superusers.example.json` a `superusers.json`, como ya hace con el `.env`.
+
+### 9.3 U5b · Lista y suspensión
+
+`GET /api/v1/admin/accounts?q=&limit=20&cursor=` · `HTTPBearer` · superusuario
+
+```json
+{
+  "items": [
+    {
+      "id": "0192f0c4-…",
+      "username": "ana.rios",
+      "email": "ana.rios@correo.com",
+      "first_name": "Ana",
+      "paternal_surname": "Ríos",
+      "maternal_surname": null,
+      "status": "active",
+      "is_superuser": false,
+      "created_at": "2026-12-07T15:04:05Z"
+    }
+  ],
+  "next_cursor": "0192f0c3-…"
+}
+```
+
+- **Orden y páginas:** por `id` descendente (UUIDv7: de la más nueva a la más antigua). `cursor` es el último id de la página anterior (`id < cursor`). `limit` va de 1 a 100 (por defecto 20). `next_cursor` es `null` en la última página. Sin `OFFSET`: no se repiten ni se saltan cuentas si se registran nuevas.
+- **Búsqueda:** `q` (hasta 254 caracteres) busca con `lower(username) LIKE lower(q) || '%'` o lo mismo con el correo. Se escapan `%` y `_`.
+
+`POST /api/v1/admin/accounts/{id}/suspend` y `.../unsuspend` · sin cuerpo
+
+| Respuesta | Cuándo | Cuerpo |
+|---|---|---|
+| 204 | Hecho, o ya estaba así | — |
+| 401 | Sin sesión válida | `not_authenticated` o `access_token_expired` |
+| 404 | No soy superusuario o el id no existe | `not_found` |
+| 409 | La cuenta es superusuario, o está pendiente de eliminación (solo al suspender) | `cannot_suspend_superuser` o `account_pending_deletion` |
+
+- **Entidad:**
+  - `User.suspend(now)`: pone `suspended` y `suspended_at` (`ck_app_user_suspended`). Falla con un superusuario o una cuenta pendiente de eliminación, y devuelve `False` si ya estaba suspendida.
+  - `User.lift_suspension()`: vuelve a `active`, o a `unverified` si no hay `email_verified_at`, y limpia `suspended_at`.
+- **Casos de uso:**
+  - `ListAccounts(users).execute(query, limit, cursor)` lee con `UserGateway.list_accounts`, que devuelve `limit + 1` filas para saber si hay otra página.
+  - `SuspendAccount(users, sessions, unit_of_work, clock, mailer)`: `get_for_update`, suspende, `revoke_all`, y después del commit encola el correo (D74, como el de reenvío).
+  - `LiftSuspension(users, unit_of_work)`.
+- **Quién puede:** la dependencia `require_superuser` usa `CurrentUser` y lee `is_superuser` de la base en cada petición (RN-67), no del token. Si alguien pierde el rol, deja de entrar en la siguiente petición.
+- **Correo de suspensión:** asunto "Tu cuenta de Memories fue suspendida"; dice que no podrá iniciar sesión mientras dure. No hay correo de contacto oficial todavía ("Pendientes para el lanzamiento"), así que no lo promete.
+- **`GET /users/me` suma `is_superuser`.** La app lo necesita para mostrar la sección de cuentas solo a quien puede; quien decide sigue siendo la API. Cambia lo que decía §2 ("no devuelve `is_superuser`").
+- **Sin cambios en la base:** `is_superuser`, `suspended` y `suspended_at` ya están en la `0001`.
+
+### 9.4 Pruebas
+
+- **Entidad:** suspender (cada estado de origen, superusuario, pendiente de eliminación, ya suspendida) y levantar (verificada o no).
+- **Seed** con dobles y contra PostgreSQL:
+  - crea con la política y el correo verificado;
+  - promueve sin cambiar la contraseña y degrada a quien no está;
+  - salta entradas inválidas o con un usuario ajeno sin poner la contraseña en el log;
+  - correrlo dos veces no cambia nada;
+  - con el archivo roto, que falta o que no es una lista, no pasa nada (una lista vacía `[]` sí quita el rol a todos);
+  - una cuenta sin verificar con ese correo no recibe el rol.
+- **API:**
+  - una cuenta normal recibe 404 en las tres rutas (RNF-02);
+  - la lista: páginas sin repetir, la búsqueda escapa `%` y `_`, y no salen campos de más;
+  - suspender: tokens viejos dan 401, el login da 403 `account_suspended`, sale el correo en Mailpit, y suspender un superusuario da 409;
+  - levantar: vuelve a entrar;
+  - `GET /users/me` con `is_superuser`.
+- **Comando y arranque:** con un archivo temporal; sin tablas, solo deja un aviso en el log.
+
+### 9.5 Riesgos
+
+- **Contraseña en texto plano en un archivo local.** Mitigación: el archivo no se sube (`.gitignore`, y la revisión del PR lo comprueba) y solo se monta en el contenedor de solo lectura. Para producción hará falta otra fuente (un secreto del proveedor), y queda en "Pendientes para el lanzamiento".
+- **El archivo manda.** Si alguien borra su entrada, pierde el rol en el siguiente arranque. Está a propósito y va en el README.
+- **Búsqueda por prefijo sin índice `text_pattern_ops`.** Alcanza para el MVP. Si la lista crece, se agrega el índice en una migración nueva.

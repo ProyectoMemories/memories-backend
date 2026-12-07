@@ -127,6 +127,38 @@ TEST_REDIS_URL=redis://:cambiame123@127.0.0.1:6380/0
 sirve en tu PC; si quieres una propia:
 `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
 
+**Crea también tu `superusers.json` (D90).** Es obligatorio: sin él,
+`docker compose up` falla con "bind source path does not exist". Va junto al
+`.env` y tampoco se sube a GitHub (está en el `.gitignore`).
+
+```powershell
+Copy-Item superusers.example.json superusers.json
+notepad superusers.json
+```
+
+Pon tus datos: correo, usuario, contraseña, nombres y fecha de nacimiento
+(`AAAA-MM-DD`). Esa cuenta será superusuario. Puede haber varias cuentas en
+la lista, cada una entre `{ }` y separadas por comas. La contraseña cumple las
+mismas reglas que en el registro: de 8 a 64 caracteres y que no sea una
+contraseña común.
+
+- La API crea esas cuentas al arrancar, activas y con el correo verificado.
+  Si el correo ya existe, esa cuenta pasa a superusuario y su contraseña no
+  cambia.
+- Si ese correo está en una cuenta **sin verificar**, se salta: pudo
+  registrarla otra persona. Verifícala o bórrala y vuelve a correr el comando.
+- El archivo manda: quien sale de la lista pierde el rol en el siguiente
+  arranque. Si cambias el correo de una entrada, es otra cuenta: la anterior
+  pierde el rol.
+- En Linux, el archivo tiene que poder leerlo el usuario del contenedor: no le
+  pongas `chmod 600`.
+- Registrarse desde la app nunca da superusuario. Este archivo es la única
+  forma.
+- Si cambias el archivo, reinicia la API (`docker compose restart api`) o
+  corre `docker compose exec api python -m app.modules.auth.frameworks.seed_superusers`.
+  `docker compose logs api | Select-String "Superusuarios"` dice qué hizo, sin
+  mostrar contraseñas.
+
 ### 6. Levanta Docker
 
 Con Docker Desktop abierto:
@@ -151,6 +183,15 @@ docker compose exec db psql -U memories -d memories -c "\dt"
 
 Debes ver `0001 (head)` y **17 tablas** (las 16 del modelo más
 `alembic_version`).
+
+La primera vez, la API arrancó antes de que existieran las tablas, así que
+crea ahora los superusuarios de tu `superusers.json`:
+
+```powershell
+docker compose exec api python -m app.modules.auth.frameworks.seed_superusers
+```
+
+Debe decir `Superusuarios: 1 creados, ...` (uno por cada cuenta del archivo).
 
 ### 8. Corre el lint y las pruebas
 
@@ -439,6 +480,21 @@ docker compose exec api alembic upgrade head
 
 Esto borra las tablas y los datos de prueba de tu base local y la vuelve a
 crear con el esquema nuevo.
+
+### Limpiar la base local y empezar de cero
+
+Borra todas las cuentas, sesiones y datos de prueba de **tu** Docker local
+(también MinIO, Mailpit y Redis). Después quedan solo los superusuarios de tu
+`superusers.json`:
+
+```powershell
+docker compose down -v
+docker compose up -d --build
+docker compose exec api alembic upgrade head
+docker compose exec api python -m app.modules.auth.frameworks.seed_superusers
+```
+
+No afecta a nadie más: cada integrante tiene su propia base.
 
 Nunca hagas merge ni commits en `main` desde tu PC: `main` solo se actualiza
 con Pull. Para trabajar, crea tu rama (ver [Cómo contribuir](#cómo-contribuir)).

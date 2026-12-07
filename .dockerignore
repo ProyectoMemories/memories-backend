@@ -3,6 +3,7 @@
 .github
 .venv
 .env
+superusers*.json
 .pytest_cache
 .ruff_cache
 __pycache__

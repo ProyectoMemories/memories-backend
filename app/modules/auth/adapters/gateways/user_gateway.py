@@ -73,6 +73,12 @@ class SqlUserGateway:
         with self._conflicts_as_business_errors():
             self._session.flush()
 
+    def list_superusers(self) -> list[User]:
+        records = self._session.scalars(
+            select(UserRecord).where(UserRecord.is_superuser.is_(True))
+        )
+        return [mappers.user_to_entity(record) for record in records]
+
     def delete_pending_deletion_before(self, cutoff: datetime) -> int:
         # Un solo DELETE que usa el índice ix_app_user_pending_deletion; las
         # claves foráneas de la 0001 borran o desligan lo demás.

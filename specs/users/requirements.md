@@ -2,19 +2,23 @@
 
 - Módulo: `users` (y `auth` para el nombre de usuario, que es credencial: D81)
 - Requisitos: RF-04 (ver y editar el perfil), RF-25 (desactivar la cuenta),
-  RF-26 (eliminar la cuenta; Lista de requisitos)
+  RF-26 (eliminar la cuenta), RF-15 (gestión de cuentas del superusuario) y
+  la parte del superusuario de RF-02 (Lista de requisitos)
 - Reglas vigentes: RN-07 (datos del perfil), RN-08 (edad mínima), RN-09
   (usuario único y que se puede cambiar), RN-10 (formato del usuario), RN-71
   (la fecha de nacimiento no se cambia), RN-12 (estados de la cuenta), RN-67
   (sesiones), RN-68 (desactivar: lo subido sigue visible y se reactiva al
   entrar), RN-14 (eliminar: 30 días para arrepentirse; después se borra
   todo), RN-15 (sus recuerdos en álbumes ajenos quedan como "usuario
-  eliminado")
-- Decisiones: D13, D60, D69, D78, D81, D82, D83, D87, D88, D89 (01-decisiones)
+  eliminado"), RN-01 y RN-02 (el superusuario ve la lista de cuentas y
+  suspende; no ve contenido), RN-16 y RN-17 (suspensión)
+- Decisiones: D13, D28, D60, D65, D69, D74, D78, D81, D82, D83, D87, D88, D89;
+D90, D91
 - Estado: U1 **aprobada** por Victor el 2026-11-27 y entregada (PR #27). U2
   **aprobada** por Victor el 2026-11-29 y entregada (PR #28). U3
   **aprobada** por Victor el 2026-12-07 y entregada (PR #32). U4
-  **aprobada** por Victor el 2026-12-07.
+  **aprobada** por Victor el 2026-12-07 y entregada (PR #35). U5 **aprobada**
+  por Victor el 2026-12-07.
 
 Entregas:
 
@@ -26,7 +30,9 @@ Entregas:
 - **U3 · Desactivar mi cuenta** (RF-25, RN-68): con la contraseña actual.
 - **U4 · Eliminar mi cuenta** (RF-26, RN-14, RN-15): con la contraseña
   actual y 30 días para arrepentirse.
-- Después, en esta misma spec: las funciones del superusuario (RF-15, U5).
+- **U5 · Superusuario** (RF-15, D28): las cuentas de superusuario salen de un
+  archivo local que no se sube al repo (U5a), y el superusuario ve la lista de
+  cuentas y suspende o levanta la suspensión (U5b).
 
 ---
 
@@ -153,6 +159,96 @@ con tiempo para arrepentirme.
   puede registrar una cuenta nueva con ellos.
 - **Dado** que no envío token, o uno vencido o de una sesión cerrada,
   **cuando** lo pido, **entonces** recibo 401.
+
+## HU-06 Crear los superusuarios desde un archivo local (D28, D90, U5a)
+
+Como integrante del equipo, quiero que mi cuenta de superusuario se cree sola
+desde un archivo que solo está en mi PC, para poder limpiar la base y tenerla
+de nuevo sin escribir SQL ni subir contraseñas al repo.
+
+- **Dado** el archivo `superusers.json` junto al `.env` (está en el
+  `.gitignore`; el repo solo trae `superusers.example.json`), **cuando**
+  arranca la API o corro el comando `seed_superusers`, **entonces** se crea
+  cada cuenta del archivo que no existe:
+  - activa, con el correo ya verificado y `is_superuser`;
+  - con la política vigente aceptada (RN-50);
+  - con la contraseña guardada solo como hash.
+- **Dado** que el correo ya existe en una cuenta verificada, **cuando** corre,
+  **entonces** esa cuenta pasa a superusuario, sin tocar su contraseña ni sus
+  datos. Si la cuenta está sin verificar, se salta: pudo registrarla otra
+  persona con ese correo y su propia contraseña.
+- **Dado** un superusuario que ya no está en el archivo, **cuando** corre,
+  **entonces** pierde el rol: el archivo dice quién es superusuario.
+- **Dado** una entrada con un dato inválido (formato del usuario o del correo,
+  contraseña de menos de 8 o más de 64, menor de 14), o con un usuario que ya
+  usa otra cuenta, **cuando** corre, **entonces** esa entrada se salta y el
+  log dice cuál es y por qué, sin la contraseña. Las demás siguen y la API
+  arranca igual.
+- **Dado** que alguna entrada no se puede leer (falta un campo, una fecha mal
+  escrita), **cuando** corre, **entonces** esa vez nadie pierde el rol: la
+  entrada rota podría ser de alguien que lo tiene.
+- **Dado** que el archivo falta, no es JSON o no es una lista, **cuando** corre,
+  **entonces** no cambia nada y el log lo dice. Una lista vacía `[]` sí es
+  válida: nadie queda como superusuario.
+- **Dado** que `SUPERUSERS_FILE` está vacío (las pruebas), **cuando** arranca
+  la API, **entonces** no se lee ningún archivo ni se toca ningún rol.
+- **Dado** que registro una cuenta desde la app, **cuando** se crea,
+  **entonces** nunca es superusuario (D28, D65: el registro rechaza
+  `is_superuser`). El archivo es la única forma de crear uno.
+- **Dado** que quiero empezar de cero, **cuando** sigo "Limpiar la base local"
+  del README (`docker compose down -v`, levantar, migrar y correr
+  `seed_superusers`), **entonces** queda la base vacía con solo las cuentas
+  del archivo.
+
+## HU-07 Ver la lista de cuentas (RF-15, RN-02, U5b)
+
+Como superusuario, quiero ver las cuentas para encontrar una y saber en qué
+estado está.
+
+- **Dado** que soy superusuario, **cuando** pido la lista, **entonces** recibo
+  las cuentas de la más nueva a la más antigua, de a 20 por página (hasta
+  100). Cada una trae id, usuario, correo, nombre, apellidos, estado (RN-12),
+  si es superusuario y la fecha de creación. Nada de fecha de nacimiento,
+  contraseña, sesiones ni contenido (RN-02).
+- **Dado** un texto de búsqueda, **cuando** pido la lista, **entonces** solo
+  vienen las cuentas cuyo usuario o correo empieza con ese texto, sin
+  importar mayúsculas.
+- **Dado** que hay más cuentas, **cuando** pido la página siguiente con el
+  `next_cursor` que me dio la anterior, **entonces** sigue donde quedó, sin
+  repetir ni saltar cuentas.
+- **Dado** que no soy superusuario, **cuando** la pido, **entonces** recibo
+  404, como si la ruta no existiera (D60, D91). Sin sesión: 401.
+
+## HU-08 Suspender una cuenta y levantar la suspensión (RF-15, RN-16, RN-17, U5b)
+
+Como superusuario, quiero suspender una cuenta que hace mal uso y levantar la
+suspensión cuando corresponda.
+
+- **Dado** una cuenta normal (sin verificar, activa o desactivada), **cuando**
+  la suspendo, **entonces**:
+  - pasa a "suspendida" con la fecha (`suspended_at`);
+  - se cierran todas sus sesiones (RN-17);
+  - recibe un correo que le avisa, que sale en segundo plano (RN-16, D74).
+- **Dado** una cuenta suspendida, **cuando** intenta iniciar sesión o recuperar
+  la contraseña, **entonces** no puede (RN-17; ya lo hacen el login y la
+  recuperación).
+- **Dado** una cuenta suspendida, **cuando** levanto la suspensión,
+  **entonces** vuelve a "activa", o a "sin verificar" si nunca verificó el
+  correo. No recibe correo (RN-16). Entra con su contraseña de siempre.
+- **Dado** un superusuario (otro o yo), **cuando** intento suspenderlo,
+  **entonces** recibo 409 `cannot_suspend_superuser`: el rol se quita en el
+  archivo (HU-06).
+- **Dado** una cuenta pendiente de eliminación, **cuando** intento
+  suspenderla, **entonces** recibo 409 `account_pending_deletion`: la purga
+  la va a borrar y la base no deja tener los dos estados a la vez.
+- **Dado** que la cuenta ya está suspendida (o ya no lo está), **cuando**
+  repito la acción, **entonces** recibo 204 sin cambios ni correo nuevo
+  (idempotente).
+- **Dado** un id que no existe, **cuando** suspendo o levanto, **entonces**
+  recibo 404. Si no soy superusuario, también 404 (D60).
+- **Dado** una cuenta suspendida, **cuando** los miembros de sus álbumes los
+  abren, **entonces** siguen viendo sus recuerdos (RN-16). Se cumple cuando
+  llegue `albums`: la suspensión no borra nada.
 
 ## Reglas para las entregas siguientes
 

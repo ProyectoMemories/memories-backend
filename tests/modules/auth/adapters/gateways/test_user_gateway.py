@@ -184,3 +184,32 @@ def test_tras_la_purga_su_usuario_y_su_correo_quedan_libres(session: Session) ->
     _add(gateway, _user())
 
     assert gateway.get_by_login("ana.rios") is not None
+
+
+def test_guarda_el_rol_de_superusuario_y_los_lista(session: Session) -> None:  # D90
+    gateway = SqlUserGateway(session)
+    admin = User.create_superuser(
+        username="vic.admin",
+        email="vic@correo.com",
+        password_hash="hash",
+        first_name="Victor",
+        paternal_surname="Vergara",
+        maternal_surname=None,
+        birth_date=date(2000, 1, 31),
+        now=NOW,
+    )
+    _add(gateway, admin)
+    ana = _user()
+    _add(gateway, ana)
+
+    assert [u.username for u in gateway.list_superusers()] == ["vic.admin"]
+
+    ana.promote_to_superuser()
+    gateway.save(ana)
+    admin.demote_superuser()
+    gateway.save(admin)
+
+    assert [u.username for u in gateway.list_superusers()] == ["ana.rios"]
+    saved_admin = gateway.get(admin.id)
+    assert saved_admin is not None
+    assert saved_admin.is_superuser is False

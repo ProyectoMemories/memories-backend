@@ -39,6 +39,8 @@ def make_settings(database_url: str = DATABASE_URL) -> Settings:
         redis_url=None,
         # La purga automática no corre en las pruebas: se prueba aparte.
         account_purge_interval_minutes=0,
+        # Ni el archivo local de superusuarios (D90): se prueba aparte.
+        superusers_file="",
     )
 
 

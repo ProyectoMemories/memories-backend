@@ -50,6 +50,10 @@ class UserGateway(Protocol):
         """Lanza UsernameTakenError si el usuario nuevo ya lo usa otra cuenta."""
         ...
 
+    def list_superusers(self) -> list[User]:
+        """Las cuentas con el rol de superusuario (D90)."""
+        ...
+
     def delete_pending_deletion_before(self, cutoff: datetime) -> int:
         """Borra las cuentas pendientes de eliminación pedida hasta `cutoff`.
 

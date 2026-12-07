@@ -1,6 +1,8 @@
 # Entorno
 .env
 .env.local
+# Superusuarios de cada integrante, con su contraseña (D90): no se sube
+superusers.json
 CLAUDE.local.md
 .claude/settings.local.json
 
