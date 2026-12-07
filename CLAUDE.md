@@ -363,6 +363,19 @@ Flujo de D61:
 - Commits pequeños con Conventional Commits, en español:
   `feat(auth): rotar el token de renovación`. Un commit = un cambio lógico.
 
+Forma de trabajar del equipo (2026-12-07):
+
+- **Primero el backend, después el frontend.** Si una tarea necesita algo
+  nuevo de la API, primero va el PR del backend; después se regenera el
+  cliente y va el PR del frontend. Los dos repos avanzan juntos.
+- **Claude abre el PR con `gh pr create`** cuando `/check` y el `reviewer`
+  están en verde. La persona lo revisa y lo fusiona en GitHub; Claude nunca
+  fusiona.
+- **La descripción del PR** empieza diciendo si cambia `.env.example` o la
+  migración `0001` y termina con "Cómo probarlo en Windows" (PowerShell).
+- **Después de fusionar**, en los dos repos: `git checkout main`, `git pull` y
+  borrar la rama local (`git branch -d …`). GitHub borra la rama remota solo.
+
 ## 13. Trabajo con IA
 
 **Regla de oro: la IA ejecuta, pero el responsable del código es quien abre el
@@ -435,9 +448,18 @@ equipo avance ordenado y aprenda, no hacer el trabajo por él.
 - Si algo contradice una decisión registrada, **avísalo antes de seguir**.
 - Cuestiona con argumentos; no valides por complacer. Explica el porqué de las
   buenas prácticas (ramas, PRs, pruebas, ADRs).
-- Cuando el equipo tome una decisión, deja lista la fila para el 01
-  (`| D__ | fecha | decisión | por qué |`). Joey la registra. Una decisión
-  antigua nunca se edita: se agrega otra que la reemplaza.
+- Las decisiones aprobadas las registras tú en el 01
+  (`| D__ | fecha | decisión | por qué |`) y avisas qué agregaste; una regla de
+  negocio nueva va al 05. Una decisión antigua nunca se edita: se agrega otra
+  que la reemplaza.
+- **Drive al día en cada PR, sin preguntar** (solo avisa qué cambiaste):
+  - la guía del repo ("Guía del backend" o "Guía del frontend") en el mismo PR
+    que cambie archivos, endpoints, pantallas, variables o pasos para probar;
+  - la Lista de requisitos, hoja Funcionales (columnas Spec, Estado y
+    Actualizado): el RF pasa a "En curso" al abrir el PR y a "Hecho" cuando el
+    backend y el frontend ya están fusionados.
+- **Contraseñas:** Claude nunca escribe la contraseña de nadie (ni en archivos,
+  ni en formularios, ni en comandos). Cada persona escribe la suya.
 - Si algo es ambiguo, **pregunta antes de asumir**.
 - Al terminar una tarea: 2 o 3 líneas de qué cambió y qué falta, y
   **Siguiente paso**.
