@@ -37,7 +37,7 @@ commit.
 - [x] `User.request_deletion(now)` · test de la entidad
 - [x] `DeleteAccount` · tests del interactor con dobles (también cancelar con el login y los 30 días)
 - [x] `POST /api/v1/auth/account/delete` con límite de intentos y borrado de la cookie · tests de la API
-- [ ] `PurgeDeletedAccounts` y `delete_pending_deletion_before` · tests del interactor y del gateway contra PostgreSQL
+- [x] `PurgeDeletedAccounts` y `delete_pending_deletion_before` · tests del interactor y del gateway contra PostgreSQL
 - [ ] Comando `python -m app.modules.auth.frameworks.purge_accounts` · test del comando
 - [ ] Purga automática en la API cada `ACCOUNT_PURGE_INTERVAL_MINUTES` (en `.env.example`) · test de la tarea
 - [ ] README y guía del backend en Drive: endpoint, purga y cómo probarlos

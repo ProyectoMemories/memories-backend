@@ -4,7 +4,7 @@ from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta, timezone
 
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
 from app.modules.auth.adapters.gateways.user_gateway import SqlUserGateway
@@ -136,3 +136,50 @@ def test_save_cambia_las_mayusculas_del_propio_usuario(session: Session) -> None
     saved = gateway.get(ana.id)
     assert saved is not None
     assert saved.username == "Ana.Rios"
+
+
+def _pending(user: User, requested_at: datetime) -> User:
+    user.verify_email(NOW)
+    user.request_deletion(requested_at)
+    return user
+
+
+def test_purga_solo_las_vencidas_y_borra_lo_suyo(session: Session) -> None:
+    """RN-14: las pedidas hasta el corte se borran con su consentimiento."""
+    gateway = SqlUserGateway(session)
+    cutoff = NOW
+    ana = _user()
+    luis = _user("luis.paz", "luis@correo.com")
+    carla = _user("carla.sol", "carla@correo.com")
+    for user in (ana, luis, carla):
+        _add(gateway, user)
+    gateway.save(_pending(ana, cutoff - timedelta(seconds=1)))
+    gateway.save(_pending(luis, cutoff + timedelta(seconds=1)))
+    carla.verify_email(NOW)
+    gateway.save(carla)
+    session.flush()
+
+    assert gateway.delete_pending_deletion_before(cutoff) == 1
+
+    session.expire_all()
+    assert gateway.get(ana.id) is None
+    assert gateway.get(luis.id) is not None
+    assert gateway.get(carla.id) is not None
+    consents = session.execute(
+        text("SELECT count(*) FROM privacy_consent WHERE user_id = :id"),
+        {"id": ana.id},
+    ).scalar_one()
+    assert consents == 0
+
+
+def test_tras_la_purga_su_usuario_y_su_correo_quedan_libres(session: Session) -> None:
+    gateway = SqlUserGateway(session)
+    ana = _user()
+    _add(gateway, ana)
+    gateway.save(_pending(ana, NOW - timedelta(days=31)))
+    session.flush()
+    gateway.delete_pending_deletion_before(NOW - timedelta(days=30))
+
+    _add(gateway, _user())
+
+    assert gateway.get_by_login("ana.rios") is not None
