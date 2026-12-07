@@ -27,6 +27,7 @@ Skill: `engineering:code-review`.
    - Cada regla nueva tiene su test; los tests prueban comportamiento, no
      detalles internos.
    - Nada fuera del MVP ni contrario a una decisión del 01.
+   - La guía del repo en Drive y la Lista de requisitos están al día con la rama.
 4. Responde en español con este formato:
    - **Bloqueantes** (archivo:línea, por qué)
    - **Importantes**
