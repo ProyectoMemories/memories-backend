@@ -8,7 +8,7 @@ commit.
 - [x] Estructura del módulo `users` y contratos de import-linter (capas, entidades puras, casos de uso sin HTTP ni SQL, frontera con `auth`) · `lint-imports` en verde
 - [x] `Profile` (entidad) y `GetMyProfile` con el puerto `ProfileGateway` · tests del interactor con un doble
 - [x] `ProfileRecord` y `SqlProfileGateway` sobre `app_user` · test contra PostgreSQL
-- [x] Controller `GET /api/v1/users/me` con `CurrentUser`, presenter y composición en `main.py` · tests de la API (registrarse con su usuario después de la purga está en `tests/modules/auth/frameworks`), incluido "dos cuentas, cada una ve solo lo suyo"
+- [x] Controller `GET /api/v1/users/me` con `CurrentUser`, presenter y composición en `main.py` · tests de la API, incluido "dos cuentas, cada una ve solo lo suyo"
 - [x] README y guía del backend en Drive: endpoint nuevo y cómo probarlo
 - [x] Prueba manual en `/docs` contra el Docker local
 
@@ -36,7 +36,7 @@ commit.
 
 - [x] `User.request_deletion(now)` · test de la entidad
 - [x] `DeleteAccount` · tests del interactor con dobles (también cancelar con el login y los 30 días)
-- [x] `POST /api/v1/auth/account/delete` con límite de intentos y borrado de la cookie · tests de la API
+- [x] `POST /api/v1/auth/account/delete` con límite de intentos y borrado de la cookie · tests de la API (registrarse con su usuario después de la purga está en `tests/modules/auth/frameworks`)
 - [x] `PurgeDeletedAccounts` y `delete_pending_deletion_before` · tests del interactor y del gateway contra PostgreSQL
 - [x] Comando `python -m app.modules.auth.frameworks.purge_accounts` · test del comando
 - [x] Purga automática en la API cada `ACCOUNT_PURGE_INTERVAL_MINUTES` (en `.env.example`) · test de la tarea

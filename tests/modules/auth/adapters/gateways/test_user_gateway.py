@@ -153,7 +153,8 @@ def test_purga_solo_las_vencidas_y_borra_lo_suyo(session: Session) -> None:
     carla = _user("carla.sol", "carla@correo.com")
     for user in (ana, luis, carla):
         _add(gateway, user)
-    gateway.save(_pending(ana, cutoff - timedelta(seconds=1)))
+    # Justo en el corte también se borra: el <= es el mismo límite de admit_login.
+    gateway.save(_pending(ana, cutoff))
     gateway.save(_pending(luis, cutoff + timedelta(seconds=1)))
     carla.verify_email(NOW)
     gateway.save(carla)

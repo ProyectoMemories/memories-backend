@@ -6,6 +6,7 @@ configuración. Uvicorn la llama con `--factory`.
 """
 
 import asyncio
+import logging
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, suppress
 from typing import Literal
@@ -56,6 +57,7 @@ def create_app(
     settings: Settings | None = None, email_sender: EmailSender | None = None
 ) -> FastAPI:
     settings = settings or get_settings()
+    _configure_app_logging()
     email_sender = email_sender or SmtpEmailSender(
         settings.smtp_host, settings.smtp_port, settings.email_from
     )
@@ -91,6 +93,19 @@ def _build_rate_limiter(settings: Settings) -> RateLimit:
         return in_memory
     client = connect_redis(settings.redis_url.get_secret_value())
     return RedisRateLimiter(client, fallback=in_memory)
+
+
+def _configure_app_logging() -> None:
+    """Muestra los avisos INFO de la app (por ejemplo, cuántas cuentas borró la
+    purga, D89). Uvicorn solo configura sus propios loggers; sin esto, los de
+    `app.*` quedan en WARNING y no se ve que la purga corre."""
+    app_logger = logging.getLogger("app")
+    if app_logger.handlers:
+        return
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter("%(levelname)s:     %(message)s"))
+    app_logger.addHandler(handler)
+    app_logger.setLevel(logging.INFO)
 
 
 @asynccontextmanager

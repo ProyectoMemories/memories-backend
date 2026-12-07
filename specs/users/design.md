@@ -331,9 +331,10 @@ app/modules/users/
 
 - `entities/user.py`: `User.request_deletion(now)` pasa la cuenta a pendiente y guarda la fecha. Solo funciona sobre una cuenta activa; si no, `AccountNotActiveError`.
 - `use_cases/delete_account.py`: `DeleteAccount(users, sessions, unit_of_work, hasher, clock)`. Igual que `DeactivateAccount`: lee con bloqueo; si la cuenta ya no está activa responde 401 (doble toque); revisa la contraseña (`ensure_current_password`), pide la eliminación, guarda, cierra todas las sesiones y confirma.
-- `adapters/controllers/account_controller.py`: `POST /account/delete` con `DeleteAccountRequest`, el límite de intentos y `delete_refresh_cookie`.
+- `adapters/controllers/account_controller.py`: `POST /account/delete` con `CurrentPasswordRequest` (el mismo cuerpo que desactivar), el límite de intentos y `delete_refresh_cookie`.
 - `adapters/gateways/user_gateway.py`: `delete_pending_deletion_before`.
-- `frameworks/use_case_factory.py` y `dependencies.py`: `delete_account()`. `frameworks/purge_accounts.py`: el comando.
+- `frameworks/use_case_factory.py` y `dependencies.py`: `delete_account()`.
+- `frameworks/account_purge.py`: `purge_once` (una corrida con su propia sesión; solo registra el número) y `purge_periodically` (al arrancar y cada intervalo; un fallo se registra y se reintenta). `frameworks/purge_accounts.py`: el comando. `app/main.py`: el *lifespan* que arranca y cancela la tarea, y el log INFO de `app.*`, para que `docker compose logs api` muestre cada corrida.
 
 ### 8.4 Pruebas
 

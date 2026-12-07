@@ -1,14 +1,16 @@
 """Purga de cuentas eliminadas contra PostgreSQL (U4, RN-14, RN-15, D89)."""
 
 import asyncio
+import logging
 from collections.abc import Iterator
+from contextlib import suppress
 
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.modules.auth.frameworks import purge_accounts
+from app.modules.auth.frameworks import account_purge, purge_accounts
 from app.modules.auth.frameworks.account_purge import purge_once, purge_periodically
 from app.shared.frameworks.database import create_sessionmaker
 from tests.conftest import FakeEmailSender
@@ -108,3 +110,38 @@ def test_el_comando_corre_la_purga(
     assert purge_accounts.main() == 1
 
     assert _usernames(migrated_db) == []
+
+
+def test_un_fallo_no_detiene_la_purga_periodica(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """La base caída en una vuelta se registra y la siguiente vuelta corre."""
+    rounds: list[str] = []
+
+    def flaky_purge(sessions: object) -> int:
+        rounds.append("vuelta")
+        if len(rounds) == 1:
+            raise RuntimeError("base caída")
+        return 0
+
+    monkeypatch.setattr(account_purge, "purge_once", flaky_purge)
+
+    async def run() -> None:
+        # Intervalo 0: las vueltas siguen sin esperar, para la prueba.
+        task = asyncio.create_task(
+            account_purge.purge_periodically(object(), interval_minutes=0)  # type: ignore[arg-type]
+        )
+        for _ in range(100):
+            await asyncio.sleep(0.01)
+            if len(rounds) >= 2:
+                break
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
+        assert task.cancelled()
+
+    with caplog.at_level(logging.ERROR, logger="app"):
+        asyncio.run(run())
+
+    assert len(rounds) >= 2
+    assert "La purga de cuentas eliminadas falló" in caplog.text
