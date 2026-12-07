@@ -15,8 +15,13 @@ from app.modules.auth.use_cases.change_password import ChangePassword
 from app.modules.auth.use_cases.change_username import ChangeUsername
 from app.modules.auth.use_cases.deactivate_account import DeactivateAccount
 from app.modules.auth.use_cases.delete_account import DeleteAccount
-from app.modules.auth.use_cases.errors import NotAuthenticatedError
+from app.modules.auth.use_cases.errors import (
+    AccountNotFoundError,
+    NotAuthenticatedError,
+)
 from app.modules.auth.use_cases.get_privacy_policy import GetPrivacyPolicy
+from app.modules.auth.use_cases.lift_suspension import LiftSuspension
+from app.modules.auth.use_cases.list_accounts import ListAccounts
 from app.modules.auth.use_cases.log_in import LogIn
 from app.modules.auth.use_cases.log_out import LogOut
 from app.modules.auth.use_cases.refresh_session import RefreshSession
@@ -24,6 +29,7 @@ from app.modules.auth.use_cases.register_user import RegisterUser
 from app.modules.auth.use_cases.request_password_reset import RequestPasswordReset
 from app.modules.auth.use_cases.resend_verification import ResendVerification
 from app.modules.auth.use_cases.reset_password import ResetPassword
+from app.modules.auth.use_cases.suspend_account import SuspendAccount
 from app.modules.auth.use_cases.verify_email import VerifyEmail
 
 
@@ -44,6 +50,9 @@ class AuthUseCases(Protocol):
     def deactivate_account(self) -> DeactivateAccount: ...
     def delete_account(self) -> DeleteAccount: ...
     def get_privacy_policy(self) -> GetPrivacyPolicy: ...
+    def list_accounts(self) -> ListAccounts: ...
+    def suspend_account(self) -> SuspendAccount: ...
+    def lift_suspension(self) -> LiftSuspension: ...
 
 
 def get_auth_use_cases(request: Request) -> AuthUseCases:
@@ -68,3 +77,16 @@ def get_current_user(
 
 
 CurrentUser = Annotated[AuthenticatedUser, Depends(get_current_user)]
+
+
+def require_superuser(user: CurrentUser) -> AuthenticatedUser:
+    """Solo el superusuario (RN-02).
+
+    A los demás, 404: para ellos la ruta no existe (D60, D91).
+    """
+    if not user.is_superuser:
+        raise AccountNotFoundError
+    return user
+
+
+Superuser = Annotated[AuthenticatedUser, Depends(require_superuser)]

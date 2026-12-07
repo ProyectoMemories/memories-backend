@@ -28,7 +28,7 @@ def test_devuelve_mis_datos_y_nada_mas(
 
     assert response.status_code == 200
     body = response.json()
-    # Sin fecha de nacimiento, hash, estado ni superusuario (privacidad).
+    # Sin fecha de nacimiento, hash ni estado (privacidad).
     assert set(body) == {
         "id",
         "username",
@@ -36,7 +36,9 @@ def test_devuelve_mis_datos_y_nada_mas(
         "first_name",
         "paternal_surname",
         "maternal_surname",
+        "is_superuser",
     }
+    assert body["is_superuser"] is False
     assert body["username"] == "ana.rios"
     assert body["email"] == "ana.rios@correo.com"
     assert (body["first_name"], body["paternal_surname"], body["maternal_surname"]) == (
