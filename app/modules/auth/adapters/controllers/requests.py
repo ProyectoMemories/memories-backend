@@ -106,7 +106,9 @@ class ChangePasswordRequest(BaseModel):
     new_password: Annotated[str, Field(max_length=1024)]
 
 
-class DeactivateAccountRequest(BaseModel):
+class CurrentPasswordRequest(BaseModel):
+    """Solo la contraseña actual: desactivar (D87) y eliminar (D88) la cuenta."""
+
     model_config = ConfigDict(extra="forbid")
 
     # Igual que en Cambiar contraseña: vacía es error de formato (422).
