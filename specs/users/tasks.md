@@ -31,3 +31,13 @@ commit.
 - [x] `POST /api/v1/auth/account/deactivate` con límite de intentos y borrado de la cookie · tests de la API (tokens viejos, reactivar con el login, dos cuentas, 409 al registrarse)
 - [x] README y guía del backend en Drive: endpoint nuevo y cómo probarlo
 - [x] Prueba manual en `/docs` contra el Docker local
+
+## U4 · Eliminar mi cuenta (`POST /api/v1/auth/account/delete` y la purga, RF-26, RN-14, RN-15, D88)
+
+- [ ] `User.request_deletion(now)` · test de la entidad
+- [ ] `DeleteAccount` · tests del interactor con dobles (también cancelar con el login y los 30 días)
+- [ ] `POST /api/v1/auth/account/delete` con límite de intentos y borrado de la cookie · tests de la API
+- [ ] `PurgeDeletedAccounts` y `delete_pending_deletion_before` · tests del interactor y del gateway contra PostgreSQL
+- [ ] Comando `python -m app.modules.auth.frameworks.purge_accounts` · test del comando
+- [ ] README y guía del backend en Drive: endpoint, purga y cómo probarlos
+- [ ] Prueba manual en `/docs` y con el comando contra el Docker local
