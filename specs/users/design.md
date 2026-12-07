@@ -261,7 +261,8 @@ app/modules/users/
 
 ### 7.2 Capas (`auth`)
 
-- `entities/user.py`: `User.deactivate()`. Solo una cuenta activa se desactiva; las demás no llegan aquí, porque `Authenticate` exige una cuenta activa. Si llegara otra, `AccountNotActiveError` (error de programación, 409). La reactivación ya existe en `admit_login` (RN-68).
+- `entities/user.py`: `User.deactivate()`. Solo una cuenta activa se desactiva; si no, `AccountNotActiveError` (guarda de la entidad). La reactivación ya existe en `admit_login` (RN-68).
+- Doble toque: dos peticiones pueden pasar `Authenticate` antes de que la primera confirme. La segunda espera el bloqueo de `get_for_update`, encuentra la cuenta desactivada y responde **401**, como una sesión cerrada, que es lo que la app ya maneja.
 - `use_cases/password_check.py` (nuevo): `ensure_current_password(hasher, user, password)` lanza `CurrentPasswordIncorrectError`. Lo usan "Cambiar contraseña" y "Desactivar": es el bloque repetido que señaló la revisión de Clean Code (DRY, CLAUDE.md §7). "Cambiar contraseña" no cambia de comportamiento.
 - `use_cases/deactivate_account.py`: `DeactivateAccount(users, sessions, unit_of_work, hasher, clock)`. Lee con bloqueo, revisa la contraseña, desactiva, guarda, cierra todas las sesiones (`revoke_all`) y confirma.
 - `adapters/controllers/account_controller.py`: `POST /account/deactivate`, con `DeactivateAccountRequest` (`current_password`, `extra="forbid"`) y `delete_refresh_cookie` en la respuesta, como el logout.

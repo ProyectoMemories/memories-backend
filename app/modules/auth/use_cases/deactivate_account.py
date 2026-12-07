@@ -42,7 +42,9 @@ class DeactivateAccount:
     def execute(self, data: DeactivateAccountInput) -> None:
         """Pide la contraseña actual (D87); cierra todas las sesiones, también esta."""
         user = self._users.get_for_update(data.user_id)
-        if user is None:
+        # Con un doble toque, la segunda petición espera el bloqueo y encuentra
+        # la cuenta ya desactivada y sin sesiones: es una sesión cerrada (401).
+        if user is None or not user.is_active:
             raise NotAuthenticatedError
         ensure_current_password(self._hasher, user, data.current_password)
         user.deactivate()

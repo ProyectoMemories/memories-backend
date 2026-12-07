@@ -39,6 +39,7 @@ def test_desactiva_y_corta_los_tokens_de_antes(
     db_client: TestClient, outbox: FakeEmailSender
 ) -> None:
     ana = register_and_log_in(db_client, outbox, "ana.rios", "Ana")
+    other_device = _login(db_client, "ana.rios").json()
 
     response = _deactivate(db_client, ana)
 
@@ -47,8 +48,10 @@ def test_desactiva_y_corta_los_tokens_de_antes(
     cookie = response.headers.get("set-cookie", "")
     assert cookie.startswith(f"{REFRESH_COOKIE}=")
     assert "Max-Age=0" in cookie
-    assert db_client.get(ME, headers=bearer(ana)).status_code == 401
-    assert _refresh(db_client, ana).status_code == 401
+    # Todas las sesiones, también la del otro dispositivo.
+    for tokens in (ana, other_device):
+        assert db_client.get(ME, headers=bearer(tokens)).status_code == 401
+        assert _refresh(db_client, tokens).status_code == 401
 
 
 def test_iniciar_sesion_la_reactiva(
@@ -84,7 +87,9 @@ def test_contrasena_vacia_responde_422(
 ) -> None:
     ana = register_and_log_in(db_client, outbox, "ana.rios", "Ana")
 
-    assert _deactivate(db_client, ana, "").status_code == 422
+    response = _deactivate(db_client, ana, "")
+
+    assert (response.status_code, response.json()["code"]) == (422, "validation_error")
     assert db_client.get(ME, headers=bearer(ana)).status_code == 200
 
 

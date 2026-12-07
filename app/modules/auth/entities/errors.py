@@ -31,7 +31,7 @@ class DeletionPeriodOverError(Exception):
 
 
 class AccountNotActiveError(ConflictError):
-    # No debería llegar: Authenticate solo deja pasar cuentas activas. Si
-    # llega, es un error de programación y no se cambia nada.
+    # Guarda de la entidad: los casos de uso revisan antes que la cuenta siga
+    # activa (DeactivateAccount responde 401), así que no llega a la API.
     code = "account_not_active"
     message = "Esta acción necesita una cuenta activa."

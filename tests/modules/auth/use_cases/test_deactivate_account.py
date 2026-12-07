@@ -56,6 +56,14 @@ def test_cuenta_que_ya_no_existe(kit: AuthKit) -> None:
         kit.deactivate_account().execute(DeactivateAccountInput(uuid.uuid4(), PASSWORD))
 
 
+def test_doble_toque_la_segunda_es_sesion_cerrada(kit: AuthKit) -> None:
+    user = kit.add_user()
+    kit.deactivate_account().execute(DeactivateAccountInput(user.id, PASSWORD))
+
+    with pytest.raises(NotAuthenticatedError):
+        kit.deactivate_account().execute(DeactivateAccountInput(user.id, PASSWORD))
+
+
 def test_iniciar_sesion_la_reactiva(kit: AuthKit) -> None:  # RN-68
     user = kit.add_user()
     kit.deactivate_account().execute(DeactivateAccountInput(user.id, PASSWORD))
