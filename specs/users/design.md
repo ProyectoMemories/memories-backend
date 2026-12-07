@@ -251,7 +251,7 @@ app/modules/users/
 |---|---|---|
 | 204 | Desactivada; todas las sesiones cerradas | — (en web borra la cookie de renovación) |
 | 401 | Sin token, vencido o de una sesión cerrada | `not_authenticated` o `access_token_expired` |
-| 422 | Contraseña actual incorrecta o vacía | `current_password_incorrect` |
+| 422 | Contraseña actual incorrecta; vacía, error de formato del campo | `current_password_incorrect` o `validation_error` |
 | 429 | Más de los intentos permitidos por minuto (`limit_by_ip("account_deactivate")`) | `too_many_requests` con `Retry-After` |
 
 - **Por qué en `auth` y no en `users`:** el estado de la cuenta decide si se puede entrar (RN-12, RN-17) y desactivar cierra las sesiones (RN-67), que son de `auth`. Es la misma razón por la que el usuario es de `auth` (D81). `users` sigue siendo dueño del perfil.

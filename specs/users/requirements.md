@@ -100,8 +100,9 @@ sin perderla.
 - **Dado** que inicié sesión, **cuando** pido desactivarla con mi contraseña
   actual, **entonces** la cuenta pasa a "desactivada" (RN-12) y se cierran
   todas mis sesiones, también esta: ningún dispositivo sigue dentro.
-- **Dado** la contraseña incorrecta o vacía, **cuando** lo pido, **entonces**
-  recibo 422 `current_password_incorrect` y la cuenta sigue activa.
+- **Dado** la contraseña incorrecta, **cuando** lo pido, **entonces** recibo
+  422 `current_password_incorrect` y la cuenta sigue activa. Vacía, 422 de
+  formato (como en "Cambiar contraseña").
 - **Dado** que pruebo muchas contraseñas seguidas, **cuando** paso el límite
   de intentos, **entonces** recibo 429.
 - **Dado** mi cuenta desactivada, **cuando** inicio sesión con mi correo o mi
