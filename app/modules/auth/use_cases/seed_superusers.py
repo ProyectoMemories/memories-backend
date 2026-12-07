@@ -57,19 +57,29 @@ class SeedSuperusers:
         self._privacy_policy_version = privacy_policy_version
         self._clock = clock
 
-    def execute(self, entries: Sequence[SuperuserEntry]) -> SeedResult:
+    def execute(
+        self, entries: Sequence[SuperuserEntry], *, demote_missing: bool = True
+    ) -> SeedResult:
+        """Con `demote_missing=False` nadie pierde el rol: se usa cuando el
+        archivo trae entradas ilegibles, que podrían ser de alguien que lo tiene."""
         now = self._clock()
         result = SeedResult()
         for entry in entries:
             self._apply(entry, now, result)
+        if demote_missing:
+            self._demote_missing(entries, result)
+        self._unit_of_work.commit()
+        return result
+
+    def _demote_missing(
+        self, entries: Sequence[SuperuserEntry], result: SeedResult
+    ) -> None:
         listed = {entry.email.lower() for entry in entries}
         for user in self._users.list_superusers():
             if user.email.lower() not in listed:
                 user.demote_superuser()
                 self._users.save(user)
                 result.demoted.append(user.username)
-        self._unit_of_work.commit()
-        return result
 
     def _apply(self, entry: SuperuserEntry, now: datetime, result: SeedResult) -> None:
         existing = self._users.get_by_email(entry.email)

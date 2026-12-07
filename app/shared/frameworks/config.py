@@ -54,6 +54,9 @@ class Settings(DatabaseSettings):
     # hace 30 días o más (RN-14, D89). 0 la apaga (las pruebas lo usan).
     account_purge_interval_minutes: int = Field(default=60, ge=0)
 
+    # Archivo local de superusuarios (D90). Vacío: no se lee ninguno.
+    superusers_file: str = ""
+
     @field_validator("web_app_origin")
     @classmethod
     def _single_explicit_origin(cls, value: str) -> str:

@@ -98,3 +98,12 @@ def test_sin_entradas_quita_el_rol_a_todos(kit: AuthKit) -> None:
     result = kit.seed_superusers().execute([])
 
     assert result.demoted == ["vic.admin"]
+
+
+def test_sin_degradar_nadie_pierde_el_rol(kit: AuthKit) -> None:
+    kit.seed_superusers().execute([ENTRY])
+
+    result = kit.seed_superusers().execute([], demote_missing=False)
+
+    assert result.demoted == []
+    assert kit.users.list_superusers()[0].username == "vic.admin"

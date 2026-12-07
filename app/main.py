@@ -9,6 +9,7 @@ import asyncio
 import logging
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, suppress
+from pathlib import Path
 from typing import Literal
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Request
@@ -19,6 +20,7 @@ from app.modules.auth.adapters.controllers.legal_controller import legal_router
 from app.modules.auth.adapters.controllers.router import router as auth_router
 from app.modules.auth.frameworks.account_purge import purge_periodically
 from app.modules.auth.frameworks.composition import AuthModule
+from app.modules.auth.frameworks.superuser_seed import seed_from_file
 from app.modules.users.adapters.controllers.router import router as users_router
 from app.modules.users.frameworks.composition import UsersModule
 from app.shared.adapters.deferred_email_sender import DeferredEmailSender
@@ -29,6 +31,8 @@ from app.shared.adapters.smtp_email_sender import SmtpEmailSender
 from app.shared.frameworks.config import Settings, get_settings
 from app.shared.frameworks.database import create_sessionmaker
 from app.shared.use_cases.ports import EmailSender
+
+logger = logging.getLogger(__name__)
 
 
 class HealthResponse(BaseModel):
@@ -63,7 +67,7 @@ def create_app(
     )
 
     app = FastAPI(
-        lifespan=_account_purge_lifespan,
+        lifespan=_background_lifespan,
         title="Memories API",
         version="0.1.0",
         # scope="function": la sesión se cierra antes de enviar la respuesta,
@@ -109,9 +113,34 @@ def _configure_app_logging() -> None:
 
 
 @asynccontextmanager
-async def _account_purge_lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Mientras la API corre, purga las cuentas eliminadas cada cierto tiempo
-    (D89). Con ACCOUNT_PURGE_INTERVAL_MINUTES=0 no corre."""
+async def _background_lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Al arrancar aplica el archivo de superusuarios (D90); mientras la API
+    corre, purga las cuentas eliminadas cada cierto tiempo (D89)."""
+    await _seed_superusers(app)
+    async with _account_purge(app):
+        yield
+
+
+async def _seed_superusers(app: FastAPI) -> None:
+    """Con SUPERUSERS_FILE vacío (las pruebas) no hace nada. Un fallo se
+    registra y la API arranca igual."""
+    settings = app.state.settings
+    if not settings.superusers_file:
+        return
+    try:
+        await asyncio.to_thread(
+            seed_from_file,
+            app.state.sessionmaker,
+            Path(settings.superusers_file),
+            settings.privacy_policy_version,
+        )
+    except Exception:
+        logger.exception("Superusuarios: no se pudo aplicar el archivo")
+
+
+@asynccontextmanager
+async def _account_purge(app: FastAPI) -> AsyncIterator[None]:
+    """Con ACCOUNT_PURGE_INTERVAL_MINUTES=0 no corre."""
     interval = app.state.settings.account_purge_interval_minutes
     if interval == 0:
         yield
