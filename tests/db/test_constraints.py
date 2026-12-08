@@ -1,4 +1,4 @@
-"""Restricciones clave del modelo físico v1.5.
+"""Restricciones clave del modelo físico v1.6.
 
 Cada prueba confirma que la base rechaza un dato inválido con la restricción
 exacta del modelo, o que un borrado hace lo que dicen las reglas de negocio.
@@ -76,6 +76,23 @@ def test_cuenta_suspendida_exige_fecha_de_suspension(
         "ck_app_user_suspended",
         "UPDATE app_user SET status = 'suspended', email_verified_at = now() "
         "WHERE id = %s",
+        (user_id,),
+    )
+
+
+def test_cuenta_activa_exige_correo_verificado_pero_suspendida_no(
+    conn: psycopg.Connection,
+) -> None:
+    # v1.6, D92: una cuenta sin verificar se puede suspender.
+    user_id = new_user(conn)
+    assert_violates(
+        conn,
+        "ck_app_user_verified",
+        "UPDATE app_user SET status = 'active' WHERE id = %s",
+        (user_id,),
+    )
+    conn.execute(
+        "UPDATE app_user SET status = 'suspended', suspended_at = now() WHERE id = %s",
         (user_id,),
     )
 

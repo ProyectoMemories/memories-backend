@@ -26,7 +26,7 @@ solo hay README técnico, este CLAUDE.md y `specs/`.
 | Qué Skill usar en cada tarea | Context Proyecto para Claude / 03-manual-skills |
 | Requisitos (RF-xx, RNF-xx) | Lista de requisitos |
 | Producto (visión, alcance, usuarios) | Memories-PRD, la versión más reciente |
-| Modelo físico vigente | memories-physical-v1.5.sql |
+| Modelo físico vigente | memories-physical-v1.6.sql |
 | Guía del backend (estructura, archivos y cómo probar) | Context Proyecto para Claude / Guía del backend: estructura y pruebas |
 | Guía del frontend | Context Proyecto para Claude / Guía del frontend: estructura y pruebas |
 | Lo que falta para lanzar (despliegue, dominio, correo, temas legales) | Context Proyecto para Claude / Pendientes para el lanzamiento |
@@ -47,7 +47,7 @@ solo hay README técnico, este CLAUDE.md y `specs/`.
   | Requisitos, alcance o trazabilidad | Lista de requisitos y PRD |
   | Cuentas, permisos, álbumes, recuerdos o fotos | 05-reglas-de-negocio |
   | Estructura, capas o pruebas | 04-arquitectura y Guía del backend |
-  | Tablas o migraciones | memories-physical-v1.5.sql |
+  | Tablas o migraciones | memories-physical-v1.6.sql |
   | Despliegue, dominio, correo o temas legales | Pendientes para el lanzamiento |
   | Una revisión del código o del proyecto | Todo lo anterior, la Guía del frontend y los PR abiertos de los dos repos (`gh pr list`), no solo `main` |
 
@@ -166,7 +166,7 @@ Dockerfile · docker-compose.yml   imagen de la API y entorno local
 superusers.example.json       plantilla de superusers.json, que cada integrante crea y no se sube (D90)
 .github/                      CI y plantilla de PR
 specs/<feature>/              requirements.md, design.md, tasks.md
-alembic.ini · alembic/versions/   migraciones (0001 = modelo v1.5)
+alembic.ini · alembic/versions/   migraciones (0001 = modelo v1.6)
 tests/                        espejo de app/
 app/
 ├── main.py                   raíz de composición (ver §7)
@@ -208,7 +208,7 @@ Specify (`requirements.md`: **qué**, no cómo) → Plan (`design.md`) → Tasks
    `specs/<feature>/`. Si no existe, créala y **detente** para que la revisemos.
 2. **requirements.md**: historias de usuario y criterios de aceptación
    verificables (Dado / Cuando / Entonces). Cita los RF, RN y D de Drive.
-3. **design.md**: contratos de la API, tablas que usa (del modelo v1.5), capas
+3. **design.md**: contratos de la API, tablas que usa (del modelo v1.6), capas
    que se tocan y riesgos. Una decisión de arquitectura nueva no se decide en el
    spec: se propone al equipo y, si se aprueba, se registra en el 01 de Drive.
 4. **tasks.md**: tareas pequeñas, ordenadas por dependencia, cada una con su
@@ -282,7 +282,7 @@ de afuera. `import-linter` lo revisa en el CI (`lint-imports`, contratos en
 
 ## 8. Base de datos
 
-- El esquema sale de **memories-physical-v1.5.sql** (D53, D56, D64). La
+- El esquema sale de **memories-physical-v1.6.sql** (D53, D56, D64). La
   migración `0001` se escribe **a mano** desde ese archivo: autogenerate no
   reproduce los triggers, `ON DELETE SET NULL (columna)` ni todos los CHECK.
 - **Hasta el primer despliegue con datos reales** (D64), un cambio de esquema

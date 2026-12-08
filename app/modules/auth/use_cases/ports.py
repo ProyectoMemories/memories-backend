@@ -5,12 +5,13 @@ conocen estas interfaces, nunca SQLAlchemy, PyJWT ni pwdlib.
 """
 
 import uuid
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Protocol
 
 from app.modules.auth.entities.privacy_consent import PrivacyConsent
-from app.modules.auth.entities.user import User
+from app.modules.auth.entities.user import AccountStatus, User
 from app.modules.auth.entities.user_session import UserSession
 
 
@@ -27,6 +28,17 @@ class TokenExpiredError(Exception):
 
 class TokenInvalidError(Exception):
     """El token está alterado, mal formado o no es del tipo esperado."""
+
+
+@dataclass(frozen=True)
+class AccountFilter:
+    """Qué cuentas lista el superusuario (HU-07 de users, D92)."""
+
+    # Usuario o correo que empieza con este texto, sin importar mayúsculas.
+    search: str | None = None
+    status: AccountStatus | None = None
+    # True: solo superusuarios; False: solo cuentas normales; None: todas.
+    is_superuser: bool | None = None
 
 
 class UserGateway(Protocol):
@@ -51,12 +63,11 @@ class UserGateway(Protocol):
         ...
 
     def list_accounts(
-        self, search: str | None, limit: int, before: uuid.UUID | None
+        self, filters: AccountFilter, limit: int, before: uuid.UUID | None
     ) -> list[User]:
         """De la más nueva a la más antigua (por id, UUIDv7), hasta `limit`.
 
-        `search` filtra por usuario o correo que empieza con ese texto, sin
-        importar mayúsculas; `before` sigue después de esa cuenta.
+        Solo las que cumplen `filters`; `before` sigue después de esa cuenta.
         """
         ...
 

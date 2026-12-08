@@ -16,6 +16,7 @@ from app.modules.auth.adapters.gateways.orm_models import UserRecord
 from app.modules.auth.entities.errors import EmailTakenError, UsernameTakenError
 from app.modules.auth.entities.privacy_consent import PrivacyConsent
 from app.modules.auth.entities.user import AccountStatus, User
+from app.modules.auth.use_cases.ports import AccountFilter
 from app.shared.entities.errors import ConflictError
 
 _UNIQUE_VIOLATION = "23505"
@@ -74,14 +75,18 @@ class SqlUserGateway:
             self._session.flush()
 
     def list_accounts(
-        self, search: str | None, limit: int, before: uuid.UUID | None
+        self, filters: AccountFilter, limit: int, before: uuid.UUID | None
     ) -> list[User]:
         # Por id y no con OFFSET: una cuenta nueva no corre las páginas.
         query = select(UserRecord).order_by(UserRecord.id.desc()).limit(limit)
         if before is not None:
             query = query.where(UserRecord.id < before)
-        if search:
-            prefix = _escape_like(search.lower()) + "%"
+        if filters.status is not None:
+            query = query.where(UserRecord.status == filters.status)
+        if filters.is_superuser is not None:
+            query = query.where(UserRecord.is_superuser.is_(filters.is_superuser))
+        if filters.search:
+            prefix = _escape_like(filters.search.lower()) + "%"
             query = query.where(
                 or_(
                     func.lower(UserRecord.username).like(prefix, escape="\\"),

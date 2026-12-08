@@ -10,6 +10,7 @@ from app.modules.auth.entities.privacy_consent import PrivacyConsent
 from app.modules.auth.entities.user import AccountStatus, User
 from app.modules.auth.entities.user_session import UserSession
 from app.modules.auth.use_cases.ports import (
+    AccountFilter,
     TokenExpiredError,
     TokenInvalidError,
     TokenPurpose,
@@ -80,13 +81,17 @@ class InMemoryUserGateway:
         self.users[user.id] = copy.deepcopy(user)
 
     def list_accounts(
-        self, search: str | None, limit: int, before: uuid.UUID | None
+        self, filters: AccountFilter, limit: int, before: uuid.UUID | None
     ) -> list[User]:
         found = sorted(self.users.values(), key=lambda u: u.id, reverse=True)
         if before is not None:
             found = [u for u in found if u.id < before]
-        if search:
-            text = search.lower()
+        if filters.status is not None:
+            found = [u for u in found if u.status is filters.status]
+        if filters.is_superuser is not None:
+            found = [u for u in found if u.is_superuser is filters.is_superuser]
+        if filters.search:
+            text = filters.search.lower()
             found = [
                 u
                 for u in found

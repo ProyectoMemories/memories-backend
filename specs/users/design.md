@@ -441,6 +441,7 @@ app/modules/users/
 
 - **Orden y páginas:** por `id` descendente (UUIDv7: de la más nueva a la más antigua). `cursor` es el último id de la página anterior (`id < cursor`). `limit` va de 1 a 100 (por defecto 20). `next_cursor` es `null` en la última página. Sin `OFFSET`: no se repiten ni se saltan cuentas si se registran nuevas.
 - **Búsqueda:** `q` (hasta 254 caracteres) busca con `lower(username) LIKE lower(q) || '%'` o lo mismo con el correo. Se escapan `%` y `_`.
+- **Filtros (U5c, pedido por Victor el 2026-12-07):** `status` (`unverified`, `active`, `deactivated`, `suspended` o `pending_deletion`) y `superuser` (`true` solo superusuarios, `false` solo cuentas normales). Se combinan con `q` y con el cursor. Un valor que no existe da 422.
 
 `POST /api/v1/admin/accounts/{id}/suspend` y `.../unsuspend` · sin cuerpo
 
@@ -461,7 +462,7 @@ app/modules/users/
 - **Quién puede:** la dependencia `require_superuser` usa `CurrentUser` y lee `is_superuser` de la base en cada petición (RN-67), no del token. Si alguien pierde el rol, deja de entrar en la siguiente petición.
 - **Correo de suspensión:** asunto "Tu cuenta de Memories fue suspendida"; dice que no podrá iniciar sesión mientras dure. No hay correo de contacto oficial todavía ("Pendientes para el lanzamiento"), así que no lo promete.
 - **`GET /users/me` suma `is_superuser`.** La app lo necesita para mostrar la sección de cuentas solo a quien puede; quien decide sigue siendo la API. Cambia lo que decía §2 ("no devuelve `is_superuser`").
-- **Sin cambios en la base:** `is_superuser`, `suspended` y `suspended_at` ya están en la `0001`.
+- **Cambio en la base (U5c, D92, modelo físico v1.6):** `ck_app_user_verified` exigía `email_verified_at` en todo estado menos `unverified`, así que suspender una cuenta sin verificar daba 500. Ahora acepta también `suspended`: el superusuario puede suspender una cuenta creada por error o con malas intenciones aunque nunca se haya verificado. Al levantar la suspensión vuelve a `unverified`. Se editó la `0001` (D64): cada integrante recrea su base local.
 - **Carreras con la suspensión:** `LogIn` revisa la contraseña sin bloqueo (el hash tarda) y después relee la fila con `get_for_update`; si el hash cambió en medio, responde `invalid_credentials`. `VerifyEmail` lee con `get_for_update`. Así un login de una cuenta desactivada o una verificación que llegue mientras la suspenden no deja la cuenta activa (RN-17).
 - **Correo en segundo plano:** D74 nombra forgot y resend; el de suspensión usa el mismo enviador diferido para que un correo caído no deshaga la suspensión.
 

@@ -20,6 +20,7 @@ from app.modules.auth.use_cases.errors import (
 )
 from app.modules.auth.use_cases.list_accounts import ListAccountsInput
 from app.modules.auth.use_cases.log_in import LogInInput
+from app.modules.auth.use_cases.ports import AccountFilter
 from tests.modules.auth.use_cases.conftest import PASSWORD, AuthKit
 
 
@@ -62,9 +63,9 @@ def test_el_limite_va_de_1_a_100(kit: AuthKit, asked: int, expected: int) -> Non
     calls: list[int] = []
     original = kit.users.list_accounts
 
-    def spy(search: str | None, limit: int, before: uuid.UUID | None) -> list[User]:
+    def spy(filters: AccountFilter, limit: int, before: uuid.UUID | None) -> list[User]:
         calls.append(limit)
-        return original(search, limit, before)
+        return original(filters, limit, before)
 
     kit.users.list_accounts = spy  # type: ignore[method-assign]
     kit.list_accounts().execute(ListAccountsInput(limit=asked))
@@ -83,6 +84,32 @@ def test_busca_por_usuario_o_correo(kit: AuthKit) -> None:
     assert [u.username for u in by_name.items] == ["ana.rios"]
     assert [u.username for u in by_email.items] == ["luis.paz"]
     assert len(blank.items) == 2
+
+
+def test_filtra_por_estado_y_superusuario(kit: AuthKit) -> None:
+    kit.add_user(username="ana")
+    luis = kit.add_user(AccountStatus.SUSPENDED, username="luis")
+    vic = kit.add_user(username="vic")
+    vic.is_superuser = True
+    kit.users.save(vic)
+
+    suspended = kit.list_accounts().execute(
+        ListAccountsInput(status=AccountStatus.SUSPENDED)
+    )
+    superusers = kit.list_accounts().execute(ListAccountsInput(is_superuser=True))
+
+    assert [u.id for u in suspended.items] == [luis.id]
+    assert [u.username for u in superusers.items] == ["vic"]
+
+
+def test_suspende_una_cuenta_sin_verificar(kit: AuthKit) -> None:  # D92
+    user = kit.add_user(AccountStatus.UNVERIFIED)
+
+    kit.suspend_account().execute(user.id)
+    kit.lift_suspension().execute(user.id)
+
+    assert kit.users.users[user.id].status is AccountStatus.UNVERIFIED
+    assert len(kit.outbox.sent) == 1
 
 
 # ─── SuspendAccount ───────────────────────────────────────────────────────

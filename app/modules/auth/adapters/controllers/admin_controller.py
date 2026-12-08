@@ -14,6 +14,7 @@ from app.modules.auth.adapters.presenters.account_presenter import (
     present_account_page,
 )
 from app.modules.auth.adapters.presenters.responses import AccountPageResponse
+from app.modules.auth.entities.user import AccountStatus
 from app.modules.auth.use_cases.list_accounts import (
     DEFAULT_PAGE_SIZE,
     MAX_PAGE_SIZE,
@@ -42,10 +43,23 @@ def list_accounts(
     cursor: Annotated[
         uuid.UUID | None, Query(description="next_cursor de la página anterior.")
     ] = None,
+    status: Annotated[
+        AccountStatus | None, Query(description="Solo las cuentas en este estado.")
+    ] = None,
+    superuser: Annotated[
+        bool | None,
+        Query(description="true: solo superusuarios; false: solo cuentas normales."),
+    ] = None,
 ) -> AccountPageResponse:
     """Cuentas de la más nueva a la más antigua. Sin datos de álbumes ni fotos."""
     page = use_cases.list_accounts().execute(
-        ListAccountsInput(search=q, limit=limit, cursor=cursor)
+        ListAccountsInput(
+            search=q,
+            limit=limit,
+            cursor=cursor,
+            status=status,
+            is_superuser=superuser,
+        )
     )
     return present_account_page(page)
 
