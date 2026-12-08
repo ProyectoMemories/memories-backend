@@ -11,6 +11,7 @@ from app.modules.auth.adapters.gateways.user_gateway import SqlUserGateway
 from app.modules.auth.entities.errors import EmailTakenError, UsernameTakenError
 from app.modules.auth.entities.privacy_consent import PrivacyConsent
 from app.modules.auth.entities.user import AccountStatus, User
+from app.modules.auth.use_cases.ports import AccountFilter
 
 NOW = datetime(2026, 11, 19, 12, 0, tzinfo=UTC)
 
@@ -222,23 +223,52 @@ def test_lista_las_cuentas_por_paginas_y_busca_por_prefijo(session: Session) -> 
     for name in ("ana.rios", "ana_paz", "luis.paz"):
         _add(gateway, _user(name, f"{name}@correo.com"))
 
-    first = gateway.list_accounts(None, 2, None)
-    rest = gateway.list_accounts(None, 2, first[-1].id)
+    first = gateway.list_accounts(AccountFilter(), 2, None)
+    rest = gateway.list_accounts(AccountFilter(), 2, first[-1].id)
 
     # De la más nueva a la más antigua, sin repetir.
     assert [u.username for u in first + rest] == ["luis.paz", "ana_paz", "ana.rios"]
-    assert [u.username for u in gateway.list_accounts("ANA", 10, None)] == [
+    assert [
+        u.username for u in gateway.list_accounts(AccountFilter(search="ANA"), 10, None)
+    ] == [
         "ana_paz",
         "ana.rios",
     ]
     # "_" se busca tal cual, no como comodín.
-    assert [u.username for u in gateway.list_accounts("ana_", 10, None)] == ["ana_paz"]
-    assert [u.username for u in gateway.list_accounts("luis.paz@", 10, None)] == [
-        "luis.paz"
-    ]
-    assert gateway.list_accounts("%", 10, None) == []
+    assert [
+        u.username
+        for u in gateway.list_accounts(AccountFilter(search="ana_"), 10, None)
+    ] == ["ana_paz"]
+    assert [
+        u.username
+        for u in gateway.list_accounts(AccountFilter(search="luis.paz@"), 10, None)
+    ] == ["luis.paz"]
+    assert gateway.list_accounts(AccountFilter(search="%"), 10, None) == []
     # Sin escaparla, una "\\" al final haría fallar el LIKE en PostgreSQL.
-    assert gateway.list_accounts("ana\\", 10, None) == []
+    assert gateway.list_accounts(AccountFilter(search="ana\\"), 10, None) == []
+
+
+def test_filtra_por_estado_y_superusuario(session: Session) -> None:
+    gateway = SqlUserGateway(session)
+    for name in ("ana.rios", "luis.paz", "vic.admin"):
+        _add(gateway, _user(name, f"{name}@correo.com"))
+    luis = gateway.get_by_login("luis.paz")
+    vic = gateway.get_by_login("vic.admin")
+    assert luis is not None and vic is not None
+    luis.suspend(datetime.now(UTC))
+    vic.is_superuser = True
+    gateway.save(luis)
+    gateway.save(vic)
+
+    def names(filters: AccountFilter) -> list[str]:
+        return [u.username for u in gateway.list_accounts(filters, 10, None)]
+
+    assert names(AccountFilter(status=AccountStatus.SUSPENDED)) == ["luis.paz"]
+    assert names(AccountFilter(is_superuser=True)) == ["vic.admin"]
+    assert names(AccountFilter(is_superuser=False)) == ["luis.paz", "ana.rios"]
+    assert names(AccountFilter(search="a", status=AccountStatus.UNVERIFIED)) == [
+        "ana.rios"
+    ]
 
 
 def test_guarda_la_suspension(session: Session) -> None:

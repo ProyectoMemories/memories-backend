@@ -124,6 +124,27 @@ def test_busca_por_el_comienzo_del_usuario_o_del_correo(
     assert search("%") == []
 
 
+def test_filtra_por_estado_y_superusuario(
+    db_client: TestClient, outbox: FakeEmailSender, admin: dict[str, str]
+) -> None:
+    ana = register_and_log_in(db_client, outbox, "ana.rios", "Ana")
+    register_and_log_in(db_client, outbox, "luis.paz", "Luis")
+    assert (
+        _post(db_client, admin, _account_id(db_client, ana), "suspend").status_code
+        == 204
+    )
+
+    def names(**params: str) -> list[str]:
+        body = db_client.get(ACCOUNTS, headers=bearer(admin), params=params).json()
+        return [a["username"] for a in body["items"]]
+
+    assert names(status="suspended") == ["ana.rios"]
+    assert names(status="active", superuser="false") == ["luis.paz"]
+    assert names(superuser="true") == ["vic.admin"]
+    bad = db_client.get(ACCOUNTS, headers=bearer(admin), params={"status": "otro"})
+    assert bad.status_code == 422
+
+
 def test_suspende_corta_la_sesion_avisa_y_no_deja_entrar(
     db_client: TestClient, outbox: FakeEmailSender, admin: dict[str, str]
 ) -> None:  # RN-16, RN-17
@@ -164,6 +185,42 @@ def test_suspender_dos_veces_y_levantar_la_suspension(
         json={"identifier": "ana.rios", "password": PASSWORD, "platform": "android"},
     )
     assert login.status_code == 200
+
+
+def test_suspende_y_levanta_una_cuenta_sin_verificar(
+    db_client: TestClient, outbox: FakeEmailSender, admin: dict[str, str]
+) -> None:  # D92: antes daba 500 por ck_app_user_verified
+    data = {
+        "username": "eva.sin.verificar",
+        "email": "eva@correo.com",
+        "password": PASSWORD,
+        "first_name": "Eva",
+        "paternal_surname": "Paz",
+        "birth_date": "2000-05-17",
+        "accepts_privacy_policy": True,
+    }
+    assert db_client.post("/api/v1/auth/register", json=data).status_code == 201
+    accounts = db_client.get(
+        ACCOUNTS, headers=bearer(admin), params={"q": "eva"}
+    ).json()["items"]
+    [eva] = accounts
+    assert eva["status"] == "unverified"
+
+    assert _post(db_client, admin, eva["id"], "suspend").status_code == 204
+    suspended = db_client.get(
+        ACCOUNTS, headers=bearer(admin), params={"q": "eva"}
+    ).json()["items"][0]
+    assert suspended["status"] == "suspended"
+    # Su correo no está verificado: no se le avisa (D92).
+    assert all(
+        mail.subject != "Tu cuenta de Memories fue suspendida" for mail in outbox.sent
+    )
+
+    assert _post(db_client, admin, eva["id"], "unsuspend").status_code == 204
+    lifted = db_client.get(ACCOUNTS, headers=bearer(admin), params={"q": "eva"}).json()[
+        "items"
+    ][0]
+    assert lifted["status"] == "unverified"
 
 
 def test_no_suspende_a_un_superusuario(

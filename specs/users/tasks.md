@@ -62,3 +62,11 @@ commit.
 - [x] `POST …/suspend` y `…/unsuspend` · tests de la API (401 de tokens viejos, 403 en el login, 409, idempotencia, Mailpit)
 - [x] `is_superuser` en `GET /users/me` · test de la API
 - [x] README y guía del backend en Drive; D91 en el 01; prueba manual en `/docs`
+
+## U5c · Filtros y suspender sin verificar (`feat/admin-filters-unverified`, RF-15, D92)
+
+- [x] Modelo físico v1.6: `ck_app_user_verified` acepta `suspended`; `0001` editada (D64) · test de la restricción
+- [x] Suspender y levantar una cuenta sin verificar · tests del interactor y de la API
+- [x] Filtros `status` y `superuser` en `GET /api/v1/admin/accounts` (`AccountFilter`) · tests del gateway, del interactor y de la API
+- [x] Una cuenta suspendida sin verificar no recibe el correo de suspensión ni el rol de `seed_superusers` (`User.has_verified_email`) · tests con dobles y contra PostgreSQL
+- [x] README, guía del backend, v1.6 en Drive y D92 en el 01

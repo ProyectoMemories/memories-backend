@@ -1,6 +1,6 @@
-"""Esquema inicial: modelo físico v1.5 (D53, D56, D64).
+"""Esquema inicial: modelo físico v1.6 (D53, D56, D64, D92).
 
-El SQL de cada sección es una copia literal de memories-physical-v1.5.sql
+El SQL de cada sección es una copia literal de memories-physical-v1.6.sql
 (Drive, carpeta "Proyecto Recuerdos"), sin el BEGIN/COMMIT: Alembic maneja la
 transacción. Se escribe a mano y no con --autogenerate porque este no reproduce
 los triggers, `ON DELETE SET NULL (columna)` ni todos los CHECK (CLAUDE.md §8).
@@ -83,7 +83,7 @@ CREATE TABLE app_user (
     CHECK (btrim(first_name) <> '' AND btrim(paternal_surname) <> ''
            AND (maternal_surname IS NULL OR btrim(maternal_surname) <> '')),
   CONSTRAINT ck_app_user_verified
-    CHECK (status = 'unverified' OR email_verified_at IS NOT NULL),
+    CHECK (status IN ('unverified', 'suspended') OR email_verified_at IS NOT NULL),
   CONSTRAINT ck_app_user_suspended
     CHECK (status <> 'suspended' OR suspended_at IS NOT NULL),       -- RN-16, RN-17
   CONSTRAINT ck_app_user_deletion

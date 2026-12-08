@@ -83,9 +83,10 @@ class SeedSuperusers:
 
     def _apply(self, entry: SuperuserEntry, now: datetime, result: SeedResult) -> None:
         existing = self._users.get_by_email(entry.email)
-        if existing is not None and existing.is_unverified:
+        if existing is not None and not existing.has_verified_email:
             # Pudo registrarla otra persona con ese correo y su contraseña: con
-            # el rol, quedaría superusuario al verificarla.
+            # el rol, quedaría superusuario al verificarla. También si está
+            # suspendida sin haberlo verificado (D92).
             result.skipped.append((entry.username, "la cuenta existe sin verificar"))
             return
         if existing is not None:

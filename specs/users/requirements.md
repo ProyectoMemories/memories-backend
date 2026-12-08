@@ -216,6 +216,16 @@ estado está.
 - **Dado** que hay más cuentas, **cuando** pido la página siguiente con el
   `next_cursor` que me dio la anterior, **entonces** sigue donde quedó, sin
   repetir ni saltar cuentas.
+- **Dado** un estado (`status`: sin verificar, activa, desactivada, suspendida
+  o pendiente de eliminación), **cuando** pido la lista, **entonces** solo
+  vienen las cuentas en ese estado (U5c).
+- **Dado** `superuser=true` o `superuser=false`, **cuando** pido la lista,
+  **entonces** solo vienen los superusuarios o solo las cuentas normales (U5c).
+- **Dado** un filtro junto con la búsqueda y el cursor, **cuando** pido la
+  página siguiente, **entonces** se aplican todos a la vez, sin repetir ni
+  saltar cuentas.
+- **Dado** un estado o un `superuser` que no existe, **cuando** pido la lista,
+  **entonces** recibo 422.
 - **Dado** que no soy superusuario, **cuando** la pido, **entonces** recibo
   404, como si la ruta no existiera (D60, D91). Sin sesión: 401.
 
@@ -228,7 +238,9 @@ suspensión cuando corresponda.
   la suspendo, **entonces**:
   - pasa a "suspendida" con la fecha (`suspended_at`);
   - se cierran todas sus sesiones (RN-17);
-  - recibe un correo que le avisa, que sale en segundo plano (RN-16, D74).
+  - si su correo está verificado, recibe un correo que le avisa, que sale en
+    segundo plano (RN-16, D74). Una cuenta sin verificar no lo recibe: ese
+    correo puede ser de alguien que nunca se registró (D92).
 - **Dado** una cuenta suspendida, **cuando** intenta iniciar sesión o recuperar
   la contraseña, **entonces** no puede (RN-17; ya lo hacen el login y la
   recuperación).

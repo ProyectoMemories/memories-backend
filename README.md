@@ -145,7 +145,8 @@ contraseña común.
 - La API crea esas cuentas al arrancar, activas y con el correo verificado.
   Si el correo ya existe, esa cuenta pasa a superusuario y su contraseña no
   cambia.
-- Si ese correo está en una cuenta **sin verificar**, se salta: pudo
+- Si ese correo está en una cuenta **sin verificar** (también si está
+  suspendida sin haberlo verificado), se salta: pudo
   registrarla otra persona. Verifícala o bórrala y vuelve a correr el comando.
 - El archivo manda: quien sale de la lista pierde el rol en el siguiente
   arranque. Si cambias el correo de una entrada, es otra cuenta: la anterior
@@ -417,6 +418,8 @@ Crea también una cuenta normal de prueba.
 2. `GET /api/v1/admin/accounts`: **200** con las cuentas, de la más nueva a la
    más antigua, y `next_cursor`. Solo datos de la cuenta, nada de álbumes ni
    fotos (RN-02). `q` busca por el comienzo del usuario o del correo;
+   `status` filtra por estado (`suspended`, `unverified`…) y `superuser`
+   (`true` o `false`) por rol;
    `limit` va de 1 a 100; para la página siguiente pasa `next_cursor` en
    `cursor`.
 3. `POST /api/v1/admin/accounts/{id}/suspend` con el `id` de la cuenta de
@@ -426,6 +429,9 @@ Crea también una cuenta normal de prueba.
    (RN-16). Repetirlo responde **204** sin otro correo.
 4. `POST /api/v1/admin/accounts/{id}/unsuspend`: **204**, sin correo. La
    cuenta vuelve a entrar.
+   Una cuenta que nunca verificó su correo también se puede suspender (D92),
+   pero no le llega el correo de suspensión: puede ser de otra persona. Al
+   levantarla vuelve a "sin verificar".
 5. Con tu propio `id`: **409** `cannot_suspend_superuser`. Una cuenta
    pendiente de eliminación: **409** `account_pending_deletion`.
 6. **Con la cuenta normal:** las tres rutas responden **404** `not_found`

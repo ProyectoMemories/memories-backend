@@ -120,3 +120,16 @@ def test_una_cuenta_sin_verificar_con_ese_correo_no_recibe_el_rol(
     assert saved is not None
     assert saved.is_superuser is False
     assert result.skipped == [("vic.admin", "la cuenta existe sin verificar")]
+
+
+def test_una_cuenta_suspendida_sin_verificar_no_recibe_el_rol(
+    kit: AuthKit,
+) -> None:  # D92: al levantar la suspensión volvería a "sin verificar"
+    ana = kit.add_user(status=AccountStatus.SUSPENDED, verified=False)
+
+    result = kit.seed_superusers().execute([replace(ENTRY, email=ana.email)])
+
+    saved = kit.users.get(ana.id)
+    assert saved is not None
+    assert saved.is_superuser is False
+    assert result.skipped == [("vic.admin", "la cuenta existe sin verificar")]

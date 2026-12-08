@@ -38,4 +38,7 @@ class SuspendAccount:
         self._users.save(user)
         self._sessions.revoke_all(user.id, now)
         self._unit_of_work.commit()
-        self._mailer.send(user)
+        # Un correo sin verificar puede ser de alguien que nunca se registró:
+        # no se le avisa de una cuenta que no es suya (D92).
+        if user.has_verified_email:
+            self._mailer.send(user)
