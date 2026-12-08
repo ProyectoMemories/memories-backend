@@ -67,8 +67,12 @@ class AuthKit:
         )
 
     def add_user(
-        self, status: AccountStatus = AccountStatus.ACTIVE, username: str = "ana.rios"
+        self,
+        status: AccountStatus = AccountStatus.ACTIVE,
+        username: str = "ana.rios",
+        verified: bool | None = None,
     ) -> User:
+        """Por defecto solo la cuenta sin verificar no tiene el correo verificado."""
         user = User.register(
             username=username,
             email=f"{username}@correo.com",
@@ -79,6 +83,10 @@ class AuthKit:
             birth_date=date(2000, 5, 17),
         )
         user.status = status
+        if verified is None:
+            verified = status is not AccountStatus.UNVERIFIED
+        if verified:
+            user.email_verified_at = self.clock() - timedelta(days=10)
         # En la base la pone DEFAULT now() al crear la cuenta.
         user.password_changed_at = self.clock() - timedelta(days=10)
         self.users.save(user)

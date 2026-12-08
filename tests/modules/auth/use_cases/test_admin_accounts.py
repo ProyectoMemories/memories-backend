@@ -109,7 +109,8 @@ def test_suspende_una_cuenta_sin_verificar(kit: AuthKit) -> None:  # D92
     kit.lift_suspension().execute(user.id)
 
     assert kit.users.users[user.id].status is AccountStatus.UNVERIFIED
-    assert len(kit.outbox.sent) == 1
+    # Su correo puede ser de otra persona: no se le avisa (D92).
+    assert kit.outbox.sent == []
 
 
 # ─── SuspendAccount ───────────────────────────────────────────────────────

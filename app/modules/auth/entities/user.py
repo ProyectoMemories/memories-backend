@@ -119,6 +119,11 @@ class User:
         return self.status is AccountStatus.UNVERIFIED
 
     @property
+    def has_verified_email(self) -> bool:
+        """Una cuenta suspendida puede no haberlo verificado nunca (D92)."""
+        return self.email_verified_at is not None
+
+    @property
     def can_recover_password(self) -> bool:
         """Una cuenta suspendida no recibe el enlace: igual no puede entrar (RN-17)."""
         return self.status is not AccountStatus.SUSPENDED

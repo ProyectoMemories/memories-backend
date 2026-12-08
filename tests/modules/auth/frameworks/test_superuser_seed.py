@@ -89,6 +89,33 @@ def test_crea_el_superusuario_y_puede_entrar(
     assert login.status_code == 200
 
 
+def test_una_cuenta_suspendida_sin_verificar_no_recibe_el_rol(
+    db_client: TestClient,
+    sessions: sessionmaker[Session],
+    migrated_db: str,
+    tmp_path: Path,
+) -> None:  # D92: otra persona pudo registrar ese correo con su contraseña
+    register: dict[str, object] = {
+        "email": ENTRY["email"],
+        "password": ENTRY["password"],
+        "first_name": "Otra",
+        "paternal_surname": "Persona",
+        "username": "otra.persona",
+        "birth_date": "2000-01-31",
+        "accepts_privacy_policy": True,
+    }
+    assert db_client.post("/api/v1/auth/register", json=register).status_code == 201
+    with psycopg.connect(migrated_db) as connection:
+        connection.execute(
+            "UPDATE app_user SET status = 'suspended', suspended_at = now()"
+        )
+
+    result = seed_from_file(sessions, _file(tmp_path, [ENTRY]), VERSION)
+
+    assert result is not None and result.created == []
+    assert _accounts(migrated_db) == [("otra.persona", False, "suspended")]
+
+
 def test_entradas_invalidas_se_saltan_sin_la_contrasena_y_nadie_pierde_el_rol(
     db_client: TestClient,
     sessions: sessionmaker[Session],

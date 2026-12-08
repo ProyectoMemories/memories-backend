@@ -211,7 +211,10 @@ def test_suspende_y_levanta_una_cuenta_sin_verificar(
         ACCOUNTS, headers=bearer(admin), params={"q": "eva"}
     ).json()["items"][0]
     assert suspended["status"] == "suspended"
-    assert outbox.sent[-1].subject == "Tu cuenta de Memories fue suspendida"
+    # Su correo no está verificado: no se le avisa (D92).
+    assert all(
+        mail.subject != "Tu cuenta de Memories fue suspendida" for mail in outbox.sent
+    )
 
     assert _post(db_client, admin, eva["id"], "unsuspend").status_code == 204
     lifted = db_client.get(ACCOUNTS, headers=bearer(admin), params={"q": "eva"}).json()[
