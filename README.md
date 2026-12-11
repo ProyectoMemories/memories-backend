@@ -491,7 +491,39 @@ Con el álbum del paso anterior (créalo de nuevo si lo borraste):
    nueva entra.
 
 Quitar: el dueño quita cualquiera; un editor, solo las que puso él (RN-72).
-Eso se podrá probar cuando existan miembros (A3).
+Con las invitaciones de abajo ya se puede probar con un editor.
+
+### Invitaciones (A3)
+
+Necesitas tres cuentas: la dueña del álbum, la invitada y una tercera. Los
+correos se leen en Mailpit (http://localhost:8025).
+
+1. Con la dueña, `POST /api/v1/albums/{id}/invitations` con
+   `{"email": "<correo de la invitada>", "role": "editor"}`: **201** con la
+   invitación (vence en 24 h). En Mailpit llega "… te invita a un álbum en
+   Memories" con un enlace `http://localhost:3000/invitations?token=…`. Copia
+   el `token`. La respuesta es igual para un correo sin cuenta (D96).
+2. `GET /api/v1/albums/{id}/invitations`: la invitación pendiente, con su
+   correo. Solo la ve la dueña (RN-78).
+3. **Con la invitada:** `POST /api/v1/albums/invitations/preview` con
+   `{"token": "…"}`: **200** con el nombre del álbum, quién invita
+   (nombre y @usuario, sin correo) y el rol.
+4. **Con la tercera cuenta,** el mismo `preview`: **403**
+   `invitation_for_another_account` (RN-76: el enlace reenviado no sirve).
+5. **Con la invitada:** `POST /api/v1/albums/invitations/accept` con el
+   mismo token: **200** `{"album_id": …, "role": "editor"}`. A la dueña le
+   llega "… aceptó tu invitación". El álbum aparece en su `GET
+   /api/v1/albums` y puede poner etiquetas. Aceptar otra vez: **404**
+   `invitation_not_found`.
+6. La invitada (ahora editora) intenta invitar o ver las invitaciones:
+   **403**. La tercera cuenta: **404**.
+7. Invitar otra vez a un correo pendiente anula el enlace anterior y manda
+   uno nuevo (RN-77). `DELETE /api/v1/albums/{id}/invitations/{invitation_id}`
+   anula una pendiente: su enlace da **404**.
+8. Errores: a quien ya es miembro, **409** `already_member`; a tu propio
+   correo, **422** `cannot_invite_yourself`; con 10 personas entre dueña,
+   miembros e invitaciones pendientes, **422** `album_full` (RN-80); más de
+   10 invitaciones en un minuto, **429** (D96).
 
 ### Leer la política de privacidad
 
