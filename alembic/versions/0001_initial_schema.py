@@ -528,7 +528,8 @@ def downgrade() -> None:
         DROP TABLE user_session;
         DROP TABLE privacy_consent;
         DROP TABLE app_user;
-        DROP FUNCTION delete_unused_tag();
+        -- IF EXISTS: una base creada con la v1.6 no tiene esta función (D94).
+        DROP FUNCTION IF EXISTS delete_unused_tag();
         DROP FUNCTION set_updated_at();
         DROP TYPE client_platform;
         DROP TYPE memory_item_kind;
