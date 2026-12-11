@@ -114,6 +114,10 @@ def test_el_editor_quita_solo_las_suyas(kit: AlbumsKit) -> None:
     kit.remove_album_tag().execute(LUIS, album_id, PROMO)
 
     assert [t.name.value for t in kit.tags.tags_of(album_id)] == ["cusco"]
+    # La escritura también filtra por quien la puso, por si cambia entre leer y
+    # borrar; el dueño quita sin ese filtro.
+    kit.remove_album_tag().execute(ANA, album_id, CUSCO)
+    assert kit.tags.removed_with == [LUIS, None]
 
 
 def test_el_lector_no_quita_ni_una_que_no_esta(kit: AlbumsKit) -> None:

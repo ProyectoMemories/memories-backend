@@ -87,6 +87,7 @@ class FakeTagGateway:
 
     def __init__(self) -> None:
         self.by_album: dict[uuid.UUID, dict[str, AlbumTag]] = {}
+        self.removed_with: list[uuid.UUID | None] = []  # added_by de cada remove
 
     def tags_of(self, album_id: uuid.UUID) -> list[AlbumTag]:
         tags = self.by_album.get(album_id, {})
@@ -99,6 +100,7 @@ class FakeTagGateway:
     def remove(
         self, album_id: uuid.UUID, name: TagName, *, added_by: uuid.UUID | None = None
     ) -> None:
+        self.removed_with.append(added_by)
         tags = self.by_album.get(album_id, {})
         tag = tags.get(name.value)
         if tag is not None and (added_by is None or tag.added_by == added_by):

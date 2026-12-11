@@ -18,7 +18,7 @@
   borrar las que nadie usa).
 - Estado: A1 **aprobada** por Victor el 2026-12-10 (D93, orden por creación y
   confirmar el borrado escribiendo el nombre) y **hecha** (backend PR #40,
-  frontend PR #30). A2 **aprobada** por Victor el 2026-12-11, con D94 y RN-72 a
+  frontend PR #30). A2 **aprobada** por Victor el 2026-12-10, con D94 y RN-72 a
   RN-74 (registradas en el 01 y el 05). A3 a A5: por detallar.
 
 Entregas (un PR del backend y luego uno del frontend por cada una, D78):
@@ -125,7 +125,7 @@ Como dueño, quiero borrar un álbum que ya no quiero.
 
 ## A2 · Etiquetas
 
-Reglas nuevas, aprobadas por Victor el 2026-12-11 y registradas en el 05:
+Reglas nuevas, aprobadas por Victor el 2026-12-10 y registradas en el 05:
 
 - **RN-72** El dueño quita cualquier etiqueta de su álbum; un
   editor quita solo las que puso él. Si quien la puso ya no existe, solo la

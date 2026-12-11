@@ -19,7 +19,7 @@ de cada commit. Las tareas de A2 a A5 se escriben al aprobar su diseño.
 Rama `feat/albums-tags`. Cambia la migración `0001` (D94): cada integrante
 recrea su base local.
 
-- [x] D94 en el 01 y RN-72 a RN-74 en el 05 (aprobadas por Victor el 2026-12-11)
+- [x] D94 en el 01 y RN-72 a RN-74 en el 05 (aprobadas por Victor el 2026-12-10)
 - [x] Modelo v1.7 en la `0001`: `ck_tag_name_lowercase` y el trigger que borra etiquetas sin uso · tests del trigger contra PostgreSQL (quitar, borrar el álbum, purgar la cuenta)
 - [x] Entidad `TagName` y `AlbumTag.can_remove` (RN-41, RN-72, RN-73) · tests de la entidad
 - [x] Puerto `TagGateway` y casos de uso `AddAlbumTag` y `RemoveAlbumTag`; `GetAlbum` con etiquetas · tests con dobles

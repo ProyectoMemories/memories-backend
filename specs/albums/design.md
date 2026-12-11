@@ -206,7 +206,7 @@ app/modules/albums/
 
 | # | Decisión | Por qué |
 |---|---|---|
-| **D94** (aprobada por Victor el 2026-12-11, registrada en el 01) | Modelo físico v1.7, editando la 0001 (D64): (1) `ck_tag_name_lowercase CHECK (name = lower(name))` en `tag` (RN-73); (2) un trigger `AFTER DELETE ON album_tag FOR EACH ROW` que borra la fila de `tag` si ya ningún `album_tag` la usa (RN-74). Cada integrante recrea su base local. | El trigger cubre los tres caminos por los que una etiqueta queda sin uso: quitarla (albums), borrar el álbum (cascada) y purgar la cuenta (cascada desde auth, que no puede depender de albums, D69). En código habría que repetirlo en tres lugares y uno quedaría en el módulo equivocado. El CHECK garantiza RN-73 aunque alguien escriba en la base sin pasar por la API. |
+| **D94** (aprobada por Victor el 2026-12-10, registrada en el 01) | Modelo físico v1.7, editando la 0001 (D64): (1) `ck_tag_name_lowercase CHECK (name = lower(name))` en `tag` (RN-73); (2) un trigger `AFTER DELETE ON album_tag FOR EACH ROW` que borra la fila de `tag` si ya ningún `album_tag` la usa (RN-74). Cada integrante recrea su base local. | El trigger cubre los tres caminos por los que una etiqueta queda sin uso: quitarla (albums), borrar el álbum (cascada) y purgar la cuenta (cascada desde auth, que no puede depender de albums, D69). En código habría que repetirlo en tres lugares y uno quedaría en el módulo equivocado. El CHECK garantiza RN-73 aunque alguien escriba en la base sin pasar por la API. |
 
 ### 7.2 Contrato de la API
 
@@ -238,8 +238,9 @@ de arriba)
 - Se quitan los espacios de los lados y un `#` al inicio, se normaliza a NFC
   (para que una "é" escrita como "e" + tilde cuente igual) y se pasa a
   minúsculas. Después: de 1 a 50 caracteres, solo letras, números y `_`
-  (`str.isalnum()` o `_`, igual que `[[:alnum:]_]` del CHECK). Si no, 422
-  `validation_error` en `name`.
+  (letras con `str.isalpha()`, dígitos con `str.isdecimal()` y `_`; más
+  estricto que `isalnum()`, que acepta cosas como "½", y dentro de lo que
+  permite `[[:alnum:]_]` del CHECK). Si no, 422 `validation_error` en `name`.
 - Si el álbum ya la tiene, no hace nada y responde igual (200): agregar es
   idempotente y no cambia quién la puso.
 - 404 `not_found` sin acceso (D60); 403 `album_permission_denied` si soy
@@ -264,8 +265,7 @@ y quitar de a una evita que dos personas se pisen la lista completa.
 entities/tag.py           TagName (normaliza y valida RN-41 y RN-73), AlbumTag (nombre, added_by)
                           y can_remove(role, user_id) con RN-72
 use_cases/ports.py        TagGateway (Protocol): tags_of, add, remove
-use_cases/add_album_tag.py     AddAlbumTag
-use_cases/remove_album_tag.py  RemoveAlbumTag
+use_cases/album_tags.py   AddAlbumTag y RemoveAlbumTag (comparten visible_tags)
 use_cases/get_album.py    también trae las etiquetas
 adapters/gateways/        TagRecord, AlbumTagRecord y SqlTagGateway
 adapters/controllers/     POST y DELETE en album_controller.py; AddTagRequest
@@ -277,11 +277,13 @@ adapters/presenters/      TagResponse, AlbumTagsResponse; la lista usa
   patrón que A1): `None` → 404; rol sin permiso → 403.
 - **Agregar** (`SqlTagGateway.add`), en la transacción de la petición:
   1. `INSERT INTO tag (id, name) VALUES (...) ON CONFLICT ((lower(name))) DO
-     NOTHING`, y luego leer el id por `lower(name)`;
+     UPDATE SET name = EXCLUDED.name RETURNING id`: una sola sentencia que
+     crea o reusa la fila y la bloquea hasta el commit;
   2. `INSERT INTO album_tag (album_id, tag_id, added_by) ... ON CONFLICT DO
      NOTHING`.
   Dos peticiones a la vez con la misma etiqueta no fallan.
-- **Quitar:** `DELETE FROM album_tag` filtrando por álbum y etiqueta (y por
+- **Quitar:** `DELETE FROM album_tag` filtrando por álbum y etiqueta (el id
+  se busca por `lower(name)`, que usa `uq_tag_name_ci`; y por
   `added_by` cuando quien quita es editor, para que la escritura no dependa
   solo del chequeo del caso de uso). El trigger borra la fila de `tag` si
   quedó sin uso.
@@ -311,11 +313,19 @@ adapters/presenters/      TagResponse, AlbumTagsResponse; la lista usa
 
 - **Carrera entre quitar la última y agregar la misma:** si una petición
   borra la última `album_tag` de `cusco` (y el trigger borra `tag`) mientras
-  otra ya leyó su id para agregarla, la segunda falla por la clave foránea.
-  Es muy raro (dos cuentas, misma palabra, mismo instante): el gateway
-  reintenta una vez desde el paso 1.
+  otra la está agregando, la segunda podría quedarse sin la fila. El paso 1
+  bloquea la fila: el trigger de la otra petición espera y, al ver la nueva
+  `album_tag`, no la borra (atrapa `foreign_key_violation`). Si aun así la
+  clave foránea fallara, el gateway reintenta una vez desde el paso 1. Costo:
+  una versión vieja de la fila de `tag` cada vez que se agrega una existente,
+  que limpia el autovacuum.
 - **`lower` de Python y de PostgreSQL** pueden diferir en letras raras (la
   `ẞ` alemana, la `İ` turca). El CHECK lo atrapa como error de la base en vez
-  de guardar algo inconsistente; se traduce a 422.
+  de guardar algo inconsistente; se traduce a 422 `invalid_tag` (no
+  `validation_error`, porque ya pasó la validación del pedido).
+- **El trigger es por fila y su bloque `EXCEPTION` abre una subtransacción
+  por cada `album_tag` borrada.** Purgar una cuenta con cientos de etiquetas
+  es más lento, pero ocurre poco. Si se vuelve un problema, se cambia a un
+  trigger por sentencia con tabla de transición (nueva versión del modelo).
 - **Sin máximo por álbum (RN-53):** alguien podría poner miles. Se acepta en
   el MVP; si pasa, se propone un tope (regla nueva).

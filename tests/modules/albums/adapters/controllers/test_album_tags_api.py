@@ -79,7 +79,9 @@ def test_poner_la_misma_etiqueta_no_la_repite(
     assert again.json() == first.json()
 
 
-@pytest.mark.parametrize("name", ["", "#", "dos palabras", "guion-medio", "x" * 51])
+@pytest.mark.parametrize(
+    "name", ["", "#", "dos palabras", "guion-medio", "x" * 51, "x" * 201]
+)
 def test_etiqueta_mal_formada_da_422(
     db_client: TestClient, ana: dict[str, str], name: str
 ) -> None:

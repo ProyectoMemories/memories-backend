@@ -35,9 +35,9 @@ class SqlTagGateway:
         return [AlbumTag(TagName(name), added_by) for name, added_by in rows]
 
     def add(self, album_id: uuid.UUID, name: TagName, added_by: uuid.UUID) -> None:
-        # Si otra petición borra la etiqueta (quitó la última) justo entre leer
-        # su id y usarlo, la clave foránea falla: se reintenta una vez y la
-        # etiqueta se vuelve a crear (spec albums §7.5).
+        # _tag_id bloquea la fila, así que el trigger de otra petición no
+        # debería borrarla antes del commit. Si aun así la clave foránea falla,
+        # se reintenta una vez y la etiqueta se vuelve a crear (spec §7.5).
         for attempt in range(2):
             try:
                 with self._session.begin_nested():
@@ -54,7 +54,8 @@ class SqlTagGateway:
     def remove(
         self, album_id: uuid.UUID, name: TagName, *, added_by: uuid.UUID | None = None
     ) -> None:
-        tag_id = select(TagRecord.id).where(TagRecord.name == name.value)
+        # lower(name) usa el índice uq_tag_name_ci; name = … recorrería la tabla.
+        tag_id = select(TagRecord.id).where(func.lower(TagRecord.name) == name.value)
         statement = delete(AlbumTagRecord).where(
             AlbumTagRecord.album_id == album_id,
             AlbumTagRecord.tag_id == tag_id.scalar_subquery(),
@@ -64,16 +65,21 @@ class SqlTagGateway:
         self._session.execute(statement)
 
     def _tag_id(self, name: TagName) -> uuid.UUID:
-        # Dos peticiones con la misma palabra a la vez no fallan: la segunda no
-        # inserta nada y lee el id de la primera.
-        self._session.execute(
+        # Una sola sentencia que crea o reusa la fila y la bloquea hasta el
+        # commit: si otra petición quita la última a la vez, su trigger espera
+        # y no la borra. Leer el id aparte daría NoResultFound si se borra entre
+        # el INSERT y el SELECT.
+        statement = (
             insert(TagRecord)
             .values(id=new_id(), name=name.value)
-            .on_conflict_do_nothing(index_elements=[func.lower(TagRecord.name)])
+            .on_conflict_do_update(
+                index_elements=[func.lower(TagRecord.name)],
+                set_={"name": name.value},
+            )
+            .returning(TagRecord.id)
         )
-        return self._session.scalars(
-            select(TagRecord.id).where(TagRecord.name == name.value)
-        ).one()
+        tag_id: uuid.UUID = self._session.scalars(statement).one()
+        return tag_id
 
     def _put(self, album_id: uuid.UUID, tag_id: uuid.UUID, added_by: uuid.UUID) -> None:
         # Si el álbum ya la tiene, no cambia quién la puso.

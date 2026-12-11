@@ -139,7 +139,8 @@ class AddTagRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    name: str = Field(examples=["#Cusco"])
+    # Tope holgado (la regla es 50): corta textos enormes antes de normalizarlos.
+    name: str = Field(max_length=200, examples=["#Cusco"])
 
     @field_validator("name")
     @classmethod

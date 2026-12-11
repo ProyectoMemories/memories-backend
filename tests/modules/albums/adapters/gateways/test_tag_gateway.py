@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.modules.albums.adapters.gateways.album_gateway import SqlAlbumGateway
 from app.modules.albums.adapters.gateways.tag_gateway import SqlTagGateway
 from app.modules.albums.entities.album import Album, AlbumDates, BaseCategory, Category
+from app.modules.albums.entities.errors import InvalidTagError
 from app.modules.albums.entities.tag import AlbumTag, TagName
 
 NOW = datetime(2026, 12, 11, 15, 0, tzinfo=UTC)
@@ -173,3 +174,17 @@ def test_si_la_etiqueta_desaparece_al_ponerla_se_reintenta(
 
     assert len(calls) == 2
     assert tags.tags_of(album_id) == [AlbumTag(CUSCO, owner)]
+
+
+def test_si_la_base_no_acepta_el_nombre_da_invalid_tag(
+    session: Session, tags: SqlTagGateway
+) -> None:
+    # Red de seguridad de §7.5: si lower() de Python y de PostgreSQL no
+    # coincidieran, el CHECK de D94 lo rechaza y se traduce al error de negocio.
+    owner = _user(session)
+    album_id = _album(session, owner)
+
+    with pytest.raises(InvalidTagError):
+        tags.add(album_id, TagName("Cusco"), owner)  # sin parse: con mayúscula
+
+    assert tags.tags_of(album_id) == []  # la sesión sigue usable
