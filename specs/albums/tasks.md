@@ -37,4 +37,4 @@ aprobada por Victor el 2026-12-11.
 - [x] `ALBUM_TAG_LIMIT`, `check_room_for` y `TooManyTagsError` · tests de la entidad
 - [x] `AddAlbumTag` revisa el tope antes de agregar · tests con dobles (incluye lector con 10)
 - [x] 422 `too_many_tags` en el POST y en el OpenAPI · tests de la API contra PostgreSQL
-- [ ] README y guía del backend en Drive
+- [x] README y guía del backend en Drive
