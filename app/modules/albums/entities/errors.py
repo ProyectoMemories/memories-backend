@@ -32,3 +32,11 @@ class InvalidAlbumError(BusinessRuleError):
         self.code = code
         self.message = message
         super().__init__()
+
+
+class InvalidTagError(BusinessRuleError):
+    # RN-41: hasta 50 letras (con tildes y ñ), números o guion bajo.
+    code = "invalid_tag"
+    message = (
+        "La etiqueta debe tener de 1 a 50 letras, números o guion bajo, sin espacios."
+    )
