@@ -16,10 +16,9 @@
   `album_invitation`, `tag`, `album_tag`, `photo`, `description`). A1 no
   cambió el modelo; A2 lo pasa a la v1.7 (D94: etiquetas en minúsculas y
   borrar las que nadie usa).
-- Estado: A1 **aprobada** por Victor el 2026-12-10 (D93, orden por creación y
-  confirmar el borrado escribiendo el nombre) y **hecha** (backend PR #40,
-  frontend PR #30). A2 **aprobada** por Victor el 2026-12-10, con D94 y RN-72 a
-  RN-74 (registradas en el 01 y el 05). A3 a A5: por detallar.
+- Estado: A1 **hecha** (D93; backend PR #40, frontend PR #30). A2 y A2b
+  **hechas** (D94, D95, RN-72 a RN-75; backend PR #41 y #42, frontend PR #31
+  y #32). A3 y A3b (miembros) **para revisar**. A4 y A5: por detallar.
 
 Entregas (un PR del backend y luego uno del frontend por cada una, D78):
 
@@ -29,9 +28,12 @@ Entregas (un PR del backend y luego uno del frontend por cada una, D78):
 - **A2 · Etiquetas** (RF-29, RN-05, RN-41, RN-53 y las reglas nuevas de
   abajo): poner y quitar etiquetas en un álbum y verlas en él. Buscar por
   etiqueta es RF-19, después.
-- **A3 · Miembros** (RF-07, RF-21, RF-27, RF-32, RN-27, RN-28, RN-69, RN-70):
-  invitar como editor o lector, sacar, cambiar el rol y salir. Cierra RF-02.
-  [PENDIENTE: se detalla al terminar A2]
+- **A3 · Invitaciones** (RF-07, RF-21, RN-04, RN-05, RN-28): el dueño
+  invita por correo como editor o lector, ve las invitaciones pendientes y
+  las cancela; quien la recibe la acepta y entra al álbum.
+- **A3b · Miembros** (RF-27, RF-32, RN-27, RN-69, RN-70): ver los miembros,
+  cambiar el rol, sacar a alguien y salir del álbum. Con A3 y A3b cierra
+  RF-02 y RF-07.
 - **A4 · Fotos y portada** (RF-11, RF-18, RF-28, RN-23, RN-24, RN-37 a
   RN-40, RN-55, RN-62, RN-64), con el almacenamiento S3 (MinIO en local,
   D46, D63). [PENDIENTE]
@@ -218,3 +220,130 @@ los filtros fallan con palabras inocentes; se revisa más adelante.
 Portada (A4), etiquetas (A2), miembros e invitaciones (A3), fotos (A4),
 descripciones (A5), buscar y filtrar álbumes (RF-19, después de A2) y el
 aviso anual por correo (RF-14, con el módulo `memories` o después).
+
+## A3 y A3b · Miembros e invitaciones
+
+Partido en dos entregas para que cada PR sea corto: sin A3 no hay miembros,
+así que A3 va primero.
+
+**Por decidir (Victor)** antes de programar. Si se aprueban, van al 01 como
+D96 y al 05 como RN-76 a RN-79:
+
+- **P1 · La invitación es del correo** [PROPUESTA] (RN-76): solo la acepta la
+  cuenta con ese correo (sin importar mayúsculas). Precisa "personal" de
+  RN-28. Otra cuenta que abre el enlace ve "Esta invitación es para otro
+  correo".
+- **P2 · Una pendiente por correo y álbum** [PROPUESTA] (RN-77): invitar otra
+  vez al mismo correo anula la anterior y manda un enlace nuevo. Sirve de
+  "reenviar" y cambia el rol si el dueño se equivocó.
+- **P3 · Ver antes de aceptar** [PROPUESTA]: al abrir el enlace, la persona
+  ve el álbum, quién la invita y con qué rol, y decide si acepta (el usuario
+  decide, D9). No aceptarla es simplemente no tocar el botón: vence sola.
+- **P4 · Quién ve a quién** [PROPUESTA] (RN-78): todos los miembros ven la
+  lista de miembros (nombre, @usuario y rol, nunca el correo). Las
+  invitaciones pendientes, con su correo, solo las ve el dueño.
+- **P5 · Correo en segundo plano y con límite** [PROPUESTA]: el correo de la
+  invitación sale después de responder (como D74) y cada cuenta puede
+  invitar hasta 10 veces por minuto con el límite de intentos de D77. La
+  respuesta es la misma si el correo tiene cuenta o no: nadie averigua qué
+  correos están registrados.
+- **P6 · Cuentas en otros estados** [PROPUESTA] (RN-79): un miembro con la
+  cuenta desactivada o pendiente de eliminación sigue en la lista (RN-68).
+  Al purgarse la cuenta, la base lo saca del álbum (cascada). Una cuenta
+  suspendida no puede entrar, así que no acepta invitaciones.
+
+Fuera de A3 y A3b: tope de miembros por álbum (no hay regla), avisar por
+correo al sacar a alguien o al cambiar su rol, y compartir un recuerdo
+suelto (RF-09, módulo `memories`).
+
+### HU-10 Invitar a alguien al álbum (RF-07, RF-21, RN-28, A3)
+
+Como dueño, quiero invitar por correo a alguien como editor o lector.
+
+- **Dado** un álbum mío, **cuando** invito a `ana@ejemplo.pe` como editor,
+  **entonces** recibo 201 con la invitación (correo, rol y vencimiento a las
+  24 h) y a ese correo le llega un enlace a la app. La respuesta es igual si
+  el correo tiene cuenta o no (P5).
+- **Dado** que ya invité a ese correo y la invitación sigue pendiente,
+  **cuando** lo invito otra vez (con otro rol o el mismo), **entonces** la
+  anterior queda anulada y sale un enlace nuevo (P2).
+- **Dado** un correo que ya es miembro del álbum, **cuando** lo invito,
+  **entonces** recibo 409 `already_member`. **Dado** mi propio correo, 422
+  `cannot_invite_yourself`.
+- **Dado** un correo mal escrito o un rol que no es `editor` ni `viewer`,
+  **entonces** recibo 422 `validation_error`.
+- **Dado** que soy editor o lector del álbum, **cuando** invito, **entonces**
+  recibo 403 `album_permission_denied` (RN-05, D93). Álbum ajeno: 404.
+- **Dado** que invito más de 10 veces en un minuto, **entonces** recibo 429
+  `too_many_requests` con `Retry-After` (P5).
+
+### HU-11 Ver y cancelar invitaciones pendientes (RF-21, A3)
+
+- **Dado** un álbum mío, **cuando** pido sus invitaciones, **entonces**
+  recibo las pendientes (sin usar, sin anular y sin vencer), de la más nueva
+  a la más antigua, con correo, rol y vencimiento.
+- **Dado** una invitación pendiente, **cuando** la cancelo, **entonces** el
+  enlace deja de servir y recibo 204. Si ya estaba usada, anulada o vencida,
+  recibo 204 igual.
+- Editor o lector: 403. Álbum ajeno: 404. Una invitación de otro álbum: 404.
+
+### HU-12 Ver y aceptar una invitación (RF-07, RF-21, RN-28, A3)
+
+Como persona invitada, quiero ver a qué álbum me invitan y entrar.
+
+- **Dado** un enlace vigente y que entré con la cuenta de ese correo,
+  **cuando** lo abro, **entonces** veo el nombre del álbum, quién me invita
+  (nombre y @usuario) y el rol (P3).
+- **Dado** eso, **cuando** acepto, **entonces** quedo como miembro con ese
+  rol, la invitación queda usada y recibo el id del álbum y mi rol. El álbum
+  aparece en mi lista con ese rol.
+- **Dado** que no tengo cuenta, **cuando** me registro con ese correo, lo
+  verifico y entro antes de que venza, **entonces** puedo aceptarla
+  (RN-28).
+- **Dado** un enlace vencido, **entonces** recibo 400 `invitation_expired` (como el `expired_token` de auth)
+  ("Pídele al dueño que te invite otra vez"). **Dado** un enlace usado,
+  anulado o que no existe, 404 `invitation_not_found`.
+- **Dado** que entré con otra cuenta, **entonces** recibo 403
+  `invitation_for_another_account` y la invitación sigue pendiente (P1).
+- **Dado** que ya soy miembro de ese álbum (entré con otra invitación),
+  **cuando** acepto, **entonces** la invitación queda usada y mi rol no
+  cambia: recibo el rol que ya tenía.
+- **Dado** dos aceptaciones a la vez del mismo enlace, **entonces** solo una
+  la usa; la otra recibe 404.
+
+### HU-13 Ver los miembros del álbum (RF-27, RN-05, A3b)
+
+- **Dado** un álbum al que tengo acceso, **cuando** pido sus miembros,
+  **entonces** recibo primero al dueño y después a los miembros por nombre,
+  cada uno con nombre, apellido paterno, @usuario y rol (P4). Nunca el
+  correo.
+- La lista de álbumes trae el nombre del dueño en los que me compartieron,
+  para "COMPARTIDOS CONMIGO".
+- Álbum ajeno: 404.
+
+### HU-14 Cambiar el rol de un miembro (RF-27, RN-69, A3b)
+
+- **Dado** un álbum mío con un editor, **cuando** lo cambio a lector,
+  **entonces** recibo 200 con el miembro y desde ese momento solo puede ver
+  (RN-05). Lo que subió y las etiquetas que puso se quedan.
+- **Dado** el mismo rol que ya tiene, **entonces** recibo 200 sin cambios.
+- **Dado** que intento cambiar mi propio rol de dueño, **entonces** recibo
+  422 `owner_role_fixed`. Una cuenta que no es miembro: 404.
+- Editor o lector: 403. Álbum ajeno: 404.
+
+### HU-15 Sacar a un miembro (RF-27, RN-27, A3b)
+
+- **Dado** un álbum mío con un miembro, **cuando** lo saco, **entonces**
+  pierde todo acceso al álbum (su próxima petición recibe 404) y lo que subió
+  se queda (RN-27). Recibo 204; si ya no era miembro, 204 igual.
+- **Dado** que intento sacarme a mí, **entonces** recibo 422
+  `owner_cannot_leave` (RN-70: el dueño borra el álbum, no sale).
+- Editor o lector: 403. Álbum ajeno: 404.
+
+### HU-16 Salir de un álbum (RF-32, RN-70, A3b)
+
+- **Dado** un álbum en el que soy editor o lector, **cuando** salgo,
+  **entonces** pierdo todo acceso, lo que subí o creé se queda y recibo 204.
+- **Dado** un álbum mío, **cuando** intento salir, **entonces** recibo 422
+  `owner_cannot_leave`.
+- Álbum ajeno o del que ya salí: 404.

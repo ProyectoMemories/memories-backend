@@ -380,3 +380,151 @@ No cambia el modelo físico ni la `0001`: el tope lo revisa la API.
 - **Álbumes con más de 10 de antes:** solo en bases locales de prueba (no hay
   datos reales, D64). La API no las borra: el álbum las sigue mostrando y no
   deja agregar hasta quedar por debajo de 10.
+
+## 9. A3 · Invitaciones
+
+Sin cambios en el modelo: `album_invitation` y `album_member` ya están en la
+v1.7. No cambia `.env.example` (usa `WEB_APP_ORIGIN`, D65). Decisiones P1 a
+P6 en requirements.
+
+### 9.1 Contrato de la API
+
+`POST /api/v1/albums/{album_id}/invitations` → 201 (solo el dueño)
+
+```json
+{"email": "ana@ejemplo.pe", "role": "editor"}
+```
+
+```json
+{"id": "…", "email": "ana@ejemplo.pe", "role": "editor",
+ "created_at": "…", "expires_at": "…"}
+```
+
+- `email`: `EmailStr` de hasta 254, guardado en minúsculas. `role`:
+  `editor` o `viewer`.
+- Errores: 422 `validation_error`, 422 `cannot_invite_yourself`, 409
+  `already_member`, 403 `album_permission_denied`, 404 `not_found`, 429
+  `too_many_requests` (clave `album_invite:<user_id>`, 10 por minuto, P5).
+- El correo se manda con `BackgroundTasks` (D74). Si falla, se registra sin
+  el token y la invitación queda: el dueño puede invitar otra vez (P2).
+
+`GET /api/v1/albums/{album_id}/invitations` → 200 `{"items": [...]}` (la
+forma de arriba). Solo pendientes, de la más nueva a la más antigua. Sin
+páginas: son pocas y vencen en 24 h.
+
+`DELETE /api/v1/albums/{album_id}/invitations/{invitation_id}` → 204 (anula
+con `revoked_at`; si ya no estaba pendiente, 204 igual).
+
+`POST /api/v1/albums/invitations/preview` → 200 (con sesión)
+
+```json
+{"token": "…"}
+```
+
+```json
+{"album_id": "…", "album_name": "Viaje a Cusco", "role": "editor",
+ "invited_by": {"first_name": "Victor", "paternal_last_name": "Vergara",
+                "username": "victor"},
+ "expires_at": "…"}
+```
+
+`POST /api/v1/albums/invitations/accept` → 200 `{"album_id": "…", "role":
+"editor"}` (con sesión; mismo cuerpo `{"token"}`).
+
+- El token va en el cuerpo y no en la ruta: así no queda en los logs de
+  acceso. `invited_by` es `null` si esa cuenta ya no existe (la invitación
+  queda con `ON DELETE SET NULL`).
+- Errores de los dos: 404 `invitation_not_found` (no existe, usada o
+  anulada), 400 `invitation_expired` (como `expired_token` de auth), 403 `invitation_for_another_account`.
+  En ese orden: un token que no existe nunca revela nada.
+
+### 9.2 Token y enlace
+
+- Secreto de 32 bytes con `secrets.token_urlsafe`; en la base solo su
+  SHA-256 (`token_hash`, como las sesiones de RN-67). Se busca por el hash
+  con `uq_album_invitation_token`.
+- Enlace: `{WEB_APP_ORIGIN}/invitations?token=…`, que abre la app web (D65,
+  D80: se abre con o sin sesión; la app pide entrar o registrarse y vuelve).
+- Vence a las 24 h de crearse (`expires_at`, RN-28).
+
+### 9.3 Capas
+
+```
+entities/invitation.py        Invitation (pendiente, vencida, accept, revoke) y sus errores
+use_cases/ports.py            InvitationGateway, MemberGateway (add, find), InviterDirectory,
+                              InvitationTokens (crear y hashear), InvitationMailer
+use_cases/invite_member.py    InviteMember (dueño; anula la pendiente del mismo correo)
+use_cases/album_invitations.py ListInvitations y RevokeInvitation
+use_cases/accept_invitation.py PreviewInvitation y AcceptInvitation
+adapters/gateways/            AlbumInvitationRecord, SqlInvitationGateway, SqlMemberGateway;
+                              InviterRecord: modelo propio de solo lectura sobre app_user
+                              (nombre, apellido paterno, usuario, correo), como hace users
+adapters/services/            SecretInvitationTokens (secrets + sha256)
+adapters/controllers/         invitation_controller.py (los cinco endpoints)
+adapters/presenters/          InvitationResponse, InvitationPreviewResponse, JoinedAlbumResponse
+frameworks/composition.py     arma todo; el mailer recibe EmailSender y WEB_APP_ORIGIN
+```
+
+- **Entre módulos:** `albums` no importa `auth` ni `users`. El correo de
+  quien invita y de quien acepta llega por `CurrentUser` (`email`); el nombre
+  de quien invita se lee con `InviterRecord`, un modelo propio sobre
+  `app_user`, igual que `users` lee el perfil (CLAUDE.md §7).
+- **Ya es miembro** (409): `album_member JOIN app_user` por
+  `lower(email)`. Solo lo ve el dueño, que ya ve a sus miembros.
+- **Invitar otra vez** (P2): en la misma transacción, `UPDATE
+  album_invitation SET revoked_at = now()` de las pendientes de ese correo y
+  álbum, y después el `INSERT`. El álbum se lee con `for_update` (como A2b)
+  para que dos invitaciones a la vez al mismo correo no dejen dos
+  pendientes.
+- **Aceptar:** `SELECT … FOR UPDATE` de la invitación por hash; revisa
+  pendiente, vencimiento y correo; `INSERT INTO album_member … ON CONFLICT
+  DO NOTHING` (si ya era miembro, su rol no cambia); `used_at` y `used_by`.
+  Todo en una transacción: dos aceptaciones a la vez no la usan dos veces.
+- **Dueño que acepta su propia invitación:** no puede pasar (422 al
+  invitarse), pero si el dueño cambiara de correo en el futuro, aceptar no lo
+  agrega como miembro: responde su rol de dueño.
+
+### 9.4 Pruebas (A3)
+
+- **Entidad:** pendiente, vencida (justo a las 24 h), usada, anulada;
+  `accept` con otro correo (mayúsculas distintas cuentan igual).
+- **Casos de uso con dobles:** invitar (crea, anula la anterior, 409, 422
+  propio, 403 editor y lector, 404 ajeno); listar solo pendientes; anular
+  idempotente y de otro álbum 404; preview y aceptar (los tres errores, ya
+  miembro, dueño).
+- **Gateways contra PostgreSQL:** el hash único, la anulación de la anterior,
+  `ON CONFLICT` al aceptar, el bloqueo de la invitación (segunda conexión con
+  `lock_timeout` falla) y `InviterRecord` sin cuenta (`null`).
+- **API contra PostgreSQL con tres cuentas (RNF-02):** el dueño invita, la
+  invitada ve y acepta, el álbum aparece en su lista con el rol; una tercera
+  cuenta con el enlace recibe 403; el editor recién entrado no puede invitar
+  (403); otra cuenta no ve las invitaciones (404). El correo sale con el
+  enlace (doble de `EmailSender`) y la respuesta es igual con o sin cuenta.
+- **Límite:** la invitación 11 en un minuto da 429.
+
+### 9.5 Riesgos
+
+- **El enlace se reenvía:** no sirve, porque solo lo acepta la cuenta de ese
+  correo (P1).
+- **Spam de invitaciones:** el límite por cuenta (P5) lo frena; un tope de
+  pendientes por álbum queda para después si hace falta.
+- **Correo que no llega:** el dueño ve la invitación pendiente y puede
+  invitar otra vez; no hay reintentos solos (D74).
+
+## 10. A3b · Miembros
+
+Se detalla al terminar A3, con este contrato inicial:
+
+- `GET /api/v1/albums/{album_id}/members` → 200 `{"items": [{"user_id",
+  "first_name", "paternal_last_name", "username", "role"}]}` con el dueño
+  primero (`role: "owner"`). Cualquier miembro (P4).
+- `PATCH /api/v1/albums/{album_id}/members/{user_id}` `{"role"}` → 200 (solo
+  el dueño; 422 `owner_role_fixed`).
+- `DELETE /api/v1/albums/{album_id}/members/{user_id}` → 204 (solo el
+  dueño; 422 `owner_cannot_leave` sobre sí mismo).
+- `DELETE /api/v1/albums/{album_id}/members/me` → 204 (salir; el dueño
+  recibe 422 `owner_cannot_leave`).
+- `AlbumSummaryResponse` suma `owner` (nombre y @usuario) para "COMPARTIDOS
+  CONMIGO".
+- Al sacar a alguien o cuando sale, `find_for_user` ya deja de encontrar el
+  álbum: no hace falta revocar nada más (RN-27, RN-70).
