@@ -8,7 +8,9 @@ from pydantic import BaseModel, Field
 from app.modules.albums.entities.album import AlbumRole, BaseCategory
 
 
-class AlbumResponse(BaseModel):
+class AlbumSummaryResponse(BaseModel):
+    """Un álbum en la lista de Inicio: sin etiquetas (spec albums §7.2)."""
+
     id: uuid.UUID
     name: str
     base_category: BaseCategory | None = Field(
@@ -25,8 +27,23 @@ class AlbumResponse(BaseModel):
     updated_at: datetime
 
 
+class TagResponse(BaseModel):
+    name: str = Field(description="En minúsculas y sin '#' (RN-73).")
+    removable: bool = Field(description="Si tú puedes quitarla (RN-72).")
+
+
+class AlbumResponse(AlbumSummaryResponse):
+    """Un álbum abierto: con sus etiquetas en orden alfabético (A2)."""
+
+    tags: list[TagResponse]
+
+
+class AlbumTagsResponse(BaseModel):
+    tags: list[TagResponse]
+
+
 class AlbumPageResponse(BaseModel):
-    items: list[AlbumResponse]
+    items: list[AlbumSummaryResponse]
     next_cursor: uuid.UUID | None = Field(
         description="Para pedir la página siguiente; null en la última."
     )

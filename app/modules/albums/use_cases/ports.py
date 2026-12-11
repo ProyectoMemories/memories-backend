@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from app.modules.albums.entities.album import Album, AlbumRole
+from app.modules.albums.entities.tag import AlbumTag, TagName
 
 
 @dataclass(frozen=True)
@@ -49,4 +50,39 @@ class AlbumGateway(Protocol):
     def delete(self, album_id: uuid.UUID, owner_id: uuid.UUID) -> None:
         """Borra el álbum si es de ese dueño; la base borra en cascada su
         contenido (RN-26)."""
+        ...
+
+
+@dataclass(frozen=True)
+class VisibleTag:
+    """Una etiqueta tal como la ve una cuenta: si ella puede quitarla (RN-72)."""
+
+    name: str
+    removable: bool
+
+
+@dataclass(frozen=True)
+class AlbumDetail:
+    """Un álbum abierto: lo de AlbumAccess más sus etiquetas (A2)."""
+
+    album: Album
+    role: AlbumRole
+    tags: tuple[VisibleTag, ...]
+
+
+class TagGateway(Protocol):
+    def tags_of(self, album_id: uuid.UUID) -> list[AlbumTag]:
+        """Las etiquetas del álbum, en orden alfabético."""
+        ...
+
+    def add(self, album_id: uuid.UUID, name: TagName, added_by: uuid.UUID) -> None:
+        """Pone la etiqueta (y la crea si nadie la usaba). Si el álbum ya la
+        tiene, no hace nada ni cambia quién la puso."""
+        ...
+
+    def remove(
+        self, album_id: uuid.UUID, name: TagName, *, added_by: uuid.UUID | None = None
+    ) -> None:
+        """Quita la etiqueta del álbum; con added_by, solo si la puso esa
+        cuenta. La base borra la etiqueta si ya nadie la usa (RN-74, D94)."""
         ...

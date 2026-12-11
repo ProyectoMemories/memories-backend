@@ -162,7 +162,8 @@ def db_client(
         yield test_client
     app.state.sessionmaker.kw["bind"].dispose()
     with psycopg.connect(migrated_db, autocommit=True) as connection:
-        connection.execute("TRUNCATE app_user CASCADE")
+        # TRUNCATE no pasa por el trigger de D94: tag no cuelga de app_user.
+        connection.execute("TRUNCATE app_user, tag CASCADE")
 
 
 # ─── Redis de pruebas (D77) ────────────────────────────────────────────────

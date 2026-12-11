@@ -1,6 +1,6 @@
-"""Esquema inicial: modelo físico v1.6 (D53, D56, D64, D92).
+"""Esquema inicial: modelo físico v1.7 (D53, D56, D64, D92, D94).
 
-El SQL de cada sección es una copia literal de memories-physical-v1.6.sql
+El SQL de cada sección es una copia literal de memories-physical-v1.7.sql
 (Drive, carpeta "Proyecto Recuerdos"), sin el BEGIN/COMMIT: Alembic maneja la
 transacción. Se escribe a mano y no con --autogenerate porque este no reproduce
 los triggers, `ON DELETE SET NULL (columna)` ni todos los CHECK (CLAUDE.md §8).
@@ -218,7 +218,8 @@ CREATE TABLE tag (                                                            --
   created_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT pk_tag PRIMARY KEY (id),
   CONSTRAINT ck_tag_name_format
-    CHECK (char_length(name) BETWEEN 1 AND 50 AND name ~ '^[[:alnum:]_]+$')  -- accents and ñ allowed
+    CHECK (char_length(name) BETWEEN 1 AND 50 AND name ~ '^[[:alnum:]_]+$'), -- accents and ñ allowed
+  CONSTRAINT ck_tag_name_lowercase CHECK (name = lower(name))                -- RN-73
 );
 CREATE UNIQUE INDEX uq_tag_name_ci ON tag (lower(name));
 
@@ -237,6 +238,27 @@ CREATE TABLE album_tag (
 );
 CREATE INDEX ix_album_tag_tag      ON album_tag (tag_id);                    -- search albums by tag
 CREATE INDEX ix_album_tag_added_by ON album_tag (added_by);
+
+-- RN-74 (D94): a tag that no album uses any more is deleted, whatever removed
+-- the last album_tag row: removing the tag, deleting the album or purging the
+-- owner's account (both by cascade). If another transaction is adding the same
+-- tag at that moment, the RESTRICT FK stops the DELETE: the tag is in use
+-- again, so it stays.
+CREATE FUNCTION delete_unused_tag() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  DELETE FROM tag
+   WHERE id = OLD.tag_id
+     AND NOT EXISTS (SELECT 1 FROM album_tag WHERE tag_id = OLD.tag_id);
+  RETURN NULL;
+EXCEPTION
+  WHEN foreign_key_violation THEN
+    RETURN NULL;
+END;
+$$;
+
+CREATE TRIGGER trg_album_tag_delete_unused_tag AFTER DELETE ON album_tag
+  FOR EACH ROW EXECUTE FUNCTION delete_unused_tag();
 """
 
 # 5. Album content: photos and descriptions (RN-54)
@@ -506,6 +528,8 @@ def downgrade() -> None:
         DROP TABLE user_session;
         DROP TABLE privacy_consent;
         DROP TABLE app_user;
+        -- IF EXISTS: una base creada con la v1.6 no tiene esta función (D94).
+        DROP FUNCTION IF EXISTS delete_unused_tag();
         DROP FUNCTION set_updated_at();
         DROP TYPE client_platform;
         DROP TYPE memory_item_kind;

@@ -12,4 +12,18 @@ de cada commit. Las tareas de A2 a A5 se escriben al aprobar su diseño.
 - [x] Controller `/api/v1/albums` (POST, GET lista, GET, PATCH, DELETE), presenter y composición en `main.py` · tests de la API, incluidas las de acceso entre cuentas (RNF-02)
 - [x] README y guía del backend en Drive: módulo nuevo, endpoints y cómo probarlos en `/docs`
 - [x] D93 registrada en el 01 (aprobada por Victor el 2026-12-10)
+- [x] Prueba manual en `/docs` contra el Docker local
+
+## A2 · Etiquetas (RF-29)
+
+Rama `feat/albums-tags`. Cambia la migración `0001` (D94): cada integrante
+recrea su base local.
+
+- [x] D94 en el 01 y RN-72 a RN-74 en el 05 (aprobadas por Victor el 2026-12-10)
+- [x] Modelo v1.7 en la `0001`: `ck_tag_name_lowercase` y el trigger que borra etiquetas sin uso · tests del trigger contra PostgreSQL (quitar, borrar el álbum, purgar la cuenta)
+- [x] Entidad `TagName` y `AlbumTag.can_remove` (RN-41, RN-72, RN-73) · tests de la entidad
+- [x] Puerto `TagGateway` y casos de uso `AddAlbumTag` y `RemoveAlbumTag`; `GetAlbum` con etiquetas · tests con dobles
+- [x] `TagRecord`, `AlbumTagRecord` y `SqlTagGateway` (insertar sin fallar a la vez, reintento ante la carrera) · tests contra PostgreSQL
+- [x] `POST /albums/{id}/tags`, `DELETE /albums/{id}/tags/{name}` y `tags` en el detalle · tests de la API con dos cuentas (RNF-02)
+- [x] README y guía del backend en Drive; Lista de requisitos (RF-29 en curso)
 - [ ] Prueba manual en `/docs` contra el Docker local

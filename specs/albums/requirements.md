@@ -10,20 +10,25 @@
   (portada), RN-25 y RN-66 (fecha), RN-26 (borrar el álbum borra sus
   recuerdos), RN-36 (largos), RN-14 y RN-68 (cuentas eliminadas o
   desactivadas)
-- Decisiones: D9, D13, D18, D29, D35, D39, D44, D46, D60, D63, D69, D78, D93
-- Modelo físico: memories-physical-v1.6.sql (tablas `album`, `album_member`,
-  `album_invitation`, `tag`, `album_tag`, `photo`, `description`). Esta spec
-  **no cambia** el modelo.
+- Decisiones: D9, D13, D18, D29, D35, D39, D44, D46, D60, D63, D69, D78, D93,
+  D94
+- Modelo físico: memories-physical-v1.7.sql (tablas `album`, `album_member`,
+  `album_invitation`, `tag`, `album_tag`, `photo`, `description`). A1 no
+  cambió el modelo; A2 lo pasa a la v1.7 (D94: etiquetas en minúsculas y
+  borrar las que nadie usa).
 - Estado: A1 **aprobada** por Victor el 2026-12-10 (D93, orden por creación y
-  confirmar el borrado escribiendo el nombre). A2 a A5: por detallar.
+  confirmar el borrado escribiendo el nombre) y **hecha** (backend PR #40,
+  frontend PR #30). A2 **aprobada** por Victor el 2026-12-10, con D94 y RN-72 a
+  RN-74 (registradas en el 01 y el 05). A3 a A5: por detallar.
 
 Entregas (un PR del backend y luego uno del frontend por cada una, D78):
 
 - **A1 · Mis álbumes** (RF-06): crear, listar, ver, editar y borrar un álbum.
   Sin portada: se elige entre las fotos o se sube una imagen, así que llega
   con A4.
-- **A2 · Etiquetas** (RF-29, RN-41, RN-53). [PENDIENTE: se detalla al
-  terminar A1]
+- **A2 · Etiquetas** (RF-29, RN-05, RN-41, RN-53 y las reglas nuevas de
+  abajo): poner y quitar etiquetas en un álbum y verlas en él. Buscar por
+  etiqueta es RF-19, después.
 - **A3 · Miembros** (RF-07, RF-21, RF-27, RF-32, RN-27, RN-28, RN-69, RN-70):
   invitar como editor o lector, sacar, cambiar el rol y salir. Cierra RF-02.
   [PENDIENTE: se detalla al terminar A2]
@@ -117,6 +122,66 @@ Como dueño, quiero borrar un álbum que ya no quiero.
   borrarlo, **entonces** recibo 404 `not_found` (D60).
 - La app pide escribir el nombre del álbum para confirmar, como al suspender
   una cuenta; la API no pide la contraseña (ninguna regla lo exige).
+
+## A2 · Etiquetas
+
+Reglas nuevas, aprobadas por Victor el 2026-12-10 y registradas en el 05:
+
+- **RN-72** El dueño quita cualquier etiqueta de su álbum; un
+  editor quita solo las que puso él. Si quien la puso ya no existe, solo la
+  quita el dueño. Mismo criterio que fotos y descripciones (RN-54).
+- **RN-73** Las etiquetas se guardan y se muestran en minúsculas:
+  `#Cusco` y `#CUSCO` son `#cusco`. Precisa RN-41 ("no distinguen
+  mayúsculas").
+- **RN-74** Una etiqueta que ya no usa ningún álbum se borra (al
+  quitarla, al borrar el álbum o al purgar la cuenta): de una cuenta
+  eliminada no queda nada (Ley 29733, RN-14).
+
+### HU-06 Poner una etiqueta (RF-29, RN-05, RN-41, A2)
+
+Como dueño (o editor, desde A3), quiero etiquetar un álbum para encontrarlo y
+agruparlo después.
+
+- **Dado** un álbum mío y un texto como `Cusco`, `#viaje_2026` o `Perú`,
+  **cuando** lo agrego, **entonces** el álbum queda con esa etiqueta en
+  minúsculas y sin el `#` (`cusco`, `viaje_2026`, `perú`), y recibo la lista
+  de etiquetas del álbum en orden alfabético.
+- **Dado** una etiqueta que el álbum ya tiene, aunque cambien las mayúsculas,
+  **cuando** la agrego otra vez, **entonces** no se repite y recibo la misma
+  lista (no es error).
+- **Dado** un texto vacío, de más de 50 caracteres o con algo distinto de
+  letras (con tildes y ñ), números y guion bajo (un espacio, un guion, un
+  punto, un emoji), **cuando** lo agrego, **entonces** recibo 422
+  `validation_error` (RN-41). Se aceptan un `#` al inicio y espacios a los
+  lados, que se quitan.
+- No hay máximo de etiquetas por álbum (RN-53).
+- **Dado** un álbum en el que soy lector (desde A3), **cuando** intento
+  etiquetarlo, **entonces** recibo 403 `album_permission_denied` (RN-05,
+  D93). **Dado** un álbum ajeno, recibo 404 `not_found` (D60).
+
+### HU-07 Ver las etiquetas de un álbum (RF-29, A2)
+
+- **Dado** un álbum al que tengo acceso, **cuando** lo pido, **entonces**
+  recibo sus etiquetas en orden alfabético, y en cada una si yo puedo
+  quitarla (RN-72).
+- La lista de álbumes no trae las etiquetas todavía: llegan con la búsqueda
+  (RF-19).
+
+### HU-08 Quitar una etiqueta (RF-29, RN-72, RN-74, A2)
+
+- **Dado** un álbum mío con la etiqueta `cusco`, **cuando** la quito (con
+  cualquier mayúscula), **entonces** el álbum ya no la tiene y recibo 204. Si
+  ningún otro álbum la usa, la etiqueta desaparece de la base (RN-74).
+- **Dado** que el álbum no tiene esa etiqueta, **cuando** la quito, **entonces**
+  recibo 204 igual: el resultado es el que quería.
+- **Dado** un álbum en el que soy editor, **cuando** quito una etiqueta que
+  puso otra persona, **entonces** recibo 403 `album_permission_denied`; si la
+  puse yo, se quita (RN-72, desde A3). Lector: 403. Álbum ajeno: 404.
+- **Dado** que borro el álbum, o que se purga la cuenta de su dueño, **cuando**
+  sus etiquetas ya no las usa ningún otro álbum, **entonces** también
+  desaparecen (RN-74).
+- **Dado** dos cuentas con la etiqueta `cusco`, **cuando** una la quita de su
+  álbum, **entonces** la otra la conserva (RNF-02).
 
 ## Fuera de A1
 

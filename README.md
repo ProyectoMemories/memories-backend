@@ -467,6 +467,28 @@ segunda cuenta para probar el acceso entre cuentas.
 La portada llega con las fotos (A4). Un miembro sin permiso recibirá **403**
 `album_permission_denied` (D93) cuando existan miembros (A3).
 
+### Etiquetas (A2)
+
+Con el álbum del paso anterior (créalo de nuevo si lo borraste):
+
+1. `POST /api/v1/albums/{id}/tags` con `{"name": "#Cusco"}`: **200** con
+   `{"tags": [{"name": "cusco", "removable": true}]}`. Se guarda en
+   minúsculas y sin `#` (RN-73). Letras (con tildes y ñ), números y `_`,
+   hasta 50 (RN-41).
+2. La misma otra vez (`"CUSCO"`): **200** con la misma lista, sin repetirla.
+   `{"name": "dos palabras"}`: **422** `validation_error`.
+3. `GET /api/v1/albums/{id}`: el álbum trae `tags`. La lista
+   `GET /api/v1/albums` no las trae.
+4. **Con la otra cuenta:** pon `cusco` en uno de sus álbumes. Ni el `POST` ni
+   el `DELETE` sobre el álbum de la primera cuenta funcionan: **404**
+   `not_found` (D60).
+5. `DELETE /api/v1/albums/{id}/tags/cusco` con la primera cuenta: **204**
+   (también si el álbum no la tenía). El álbum de la otra cuenta la conserva.
+   Cuando ningún álbum usa una etiqueta, la base la borra sola (RN-74, D94).
+
+Quitar: el dueño quita cualquiera; un editor, solo las que puso él (RN-72).
+Eso se podrá probar cuando existan miembros (A3).
+
 ### Leer la política de privacidad
 
 `GET /api/v1/legal/privacy-policy` (sin **Authorize**): **200** con
@@ -539,7 +561,12 @@ docker compose exec api alembic upgrade head
 ```
 
 Esto borra las tablas y los datos de prueba de tu base local y la vuelve a
-crear con el esquema nuevo.
+crear con el esquema nuevo. También borra tu superusuario: créalo de nuevo
+desde tu `superusers.json`:
+
+```powershell
+docker compose exec api python -m app.modules.auth.frameworks.seed_superusers
+```
 
 ### Limpiar la base local y empezar de cero
 
