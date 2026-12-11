@@ -84,16 +84,12 @@ def _tags(count: int) -> list[AlbumTag]:
     return [AlbumTag(TagName.parse(f"t{n}"), added_by=None) for n in range(count)]
 
 
-def test_el_tope_es_de_10_etiquetas() -> None:
-    # RN-75
+def test_con_9_cabe_una_mas() -> None:  # RN-75
+    check_room_for(_tags(ALBUM_TAG_LIMIT - 1), TagName.parse("nueva"))
+
+
+def test_con_10_no_cabe_una_nueva() -> None:  # RN-75
     assert ALBUM_TAG_LIMIT == 10
-
-
-def test_con_9_cabe_una_mas() -> None:
-    check_room_for(_tags(9), TagName.parse("nueva"))
-
-
-def test_con_10_no_cabe_una_nueva() -> None:
     with pytest.raises(TooManyTagsError):
         check_room_for(_tags(10), TagName.parse("nueva"))
 

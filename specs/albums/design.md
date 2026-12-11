@@ -341,8 +341,9 @@ etiquetas y la que llega no está entre ellas, responde 422:
 {"code": "too_many_tags", "message": "Un álbum puede tener hasta 10 etiquetas."}
 ```
 
-El orden de las revisiones no cambia: primero el acceso (404), después el rol
-(403), después el formato (422 `validation_error`, en el controlador) y al
+El orden de las revisiones no cambia: el formato lo revisa Pydantic antes de
+entrar al endpoint (422 `validation_error`; no depende del álbum, así que no
+revela nada); después, en el caso de uso, el acceso (404), el rol (403) y al
 final el tope. Una etiqueta que el álbum ya tiene responde 200 aunque haya 10.
 No cambia el modelo físico ni la `0001`: el tope lo revisa la API.
 
@@ -366,7 +367,11 @@ No cambia el modelo físico ni la `0001`: el tope lo revisa la API.
 - Entidad: con 9 deja pasar; con 10 y una nueva lanza; con 10 y una que ya
   está no lanza.
 - Caso de uso con dobles: con 10 no llama a `add` ni a `commit`; un lector con
-  10 recibe 403, no el error del tope.
+  10 recibe 403 y otra cuenta 404, no el error del tope.
+- Gateway contra PostgreSQL: `find_for_user(..., for_update=True)` bloquea la
+  fila del álbum hasta confirmar (una segunda conexión espera y, con
+  `lock_timeout`, falla). Es lo que hace que dos pedidos a la vez no pasen de
+  10 (HU-09).
 - API contra PostgreSQL: poner 10, la 11 da 422 `too_many_tags`; repetir una
   de las 10 da 200; quitar una y poner otra funciona.
 

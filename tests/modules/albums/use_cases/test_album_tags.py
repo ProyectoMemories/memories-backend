@@ -88,6 +88,14 @@ def test_con_10_el_lector_recibe_403_y_no_el_tope(kit: AlbumsKit) -> None:
         kit.add_album_tag().execute(LUIS, album_id, CUSCO)
 
 
+def test_con_10_otra_cuenta_recibe_404_y_no_el_tope(kit: AlbumsKit) -> None:
+    album_id = _album(kit)
+    _fill(kit, album_id)
+
+    with pytest.raises(AlbumNotFoundError):
+        kit.add_album_tag().execute(LUIS, album_id, CUSCO)
+
+
 def test_repetir_una_etiqueta_no_la_duplica(kit: AlbumsKit) -> None:
     album_id = _album(kit)
     kit.add_album_tag().execute(ANA, album_id, CUSCO)

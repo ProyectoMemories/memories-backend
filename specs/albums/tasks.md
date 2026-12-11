@@ -38,3 +38,5 @@ aprobada por Victor el 2026-12-11.
 - [x] `AddAlbumTag` revisa el tope antes de agregar · tests con dobles (incluye lector con 10)
 - [x] 422 `too_many_tags` en el POST y en el OpenAPI · tests de la API contra PostgreSQL
 - [x] README y guía del backend en Drive
+- [x] Hallazgos del reviewer: prueba del bloqueo contra PostgreSQL, otra cuenta con 10 (404) y el orden de los errores en design §8.1
+- [ ] Prueba manual en `/docs` contra el Docker local
