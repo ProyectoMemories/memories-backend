@@ -7,7 +7,14 @@ aquí se rechaza lo que ni siquiera tiene buen formato, con 422.
 from datetime import date
 from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 from pydantic_core import PydanticCustomError
 
 from app.modules.albums.entities.album import (
@@ -18,6 +25,8 @@ from app.modules.albums.entities.album import (
     BaseCategory,
     Category,
 )
+from app.modules.albums.entities.errors import InvalidTagError
+from app.modules.albums.entities.tag import TagName
 from app.modules.albums.use_cases.create_album import NewAlbum
 from app.modules.albums.use_cases.update_album import UNCHANGED, AlbumChanges
 
@@ -123,3 +132,23 @@ class UpdateAlbumRequest(BaseModel):
             date_start=self.date_start if "date_start" in sent else UNCHANGED,
             date_end=self.date_end if "date_end" in sent else UNCHANGED,
         )
+
+
+class AddTagRequest(BaseModel):
+    """Una etiqueta como la escribe la persona: con o sin '#' (HU-06)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(examples=["#Cusco"])
+
+    @field_validator("name")
+    @classmethod
+    def _format(cls, value: str) -> str:
+        try:
+            TagName.parse(value)
+        except InvalidTagError as error:
+            raise PydanticCustomError("tag_format", error.message) from error
+        return value
+
+    def to_tag_name(self) -> TagName:
+        return TagName.parse(self.name)

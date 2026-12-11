@@ -3,6 +3,8 @@
 from sqlalchemy.orm import Session
 
 from app.modules.albums.adapters.gateways.album_gateway import SqlAlbumGateway
+from app.modules.albums.adapters.gateways.tag_gateway import SqlTagGateway
+from app.modules.albums.use_cases.album_tags import AddAlbumTag, RemoveAlbumTag
 from app.modules.albums.use_cases.create_album import CreateAlbum
 from app.modules.albums.use_cases.delete_album import DeleteAlbum
 from app.modules.albums.use_cases.get_album import GetAlbum
@@ -17,6 +19,7 @@ class AlbumsUseCaseFactory:
 
     def __init__(self, session: Session, clock: Clock) -> None:
         self._albums = SqlAlbumGateway(session)
+        self._tags = SqlTagGateway(session)
         self._unit_of_work = SqlUnitOfWork(session)
         self._clock = clock
 
@@ -27,13 +30,19 @@ class AlbumsUseCaseFactory:
         return ListMyAlbums(self._albums)
 
     def get_album(self) -> GetAlbum:
-        return GetAlbum(self._albums)
+        return GetAlbum(self._albums, self._tags)
 
     def update_album(self) -> UpdateAlbum:
-        return UpdateAlbum(self._albums, self._unit_of_work)
+        return UpdateAlbum(self._albums, self._tags, self._unit_of_work)
 
     def delete_album(self) -> DeleteAlbum:
         return DeleteAlbum(self._albums, self._unit_of_work)
+
+    def add_album_tag(self) -> AddAlbumTag:
+        return AddAlbumTag(self._albums, self._tags, self._unit_of_work)
+
+    def remove_album_tag(self) -> RemoveAlbumTag:
+        return RemoveAlbumTag(self._albums, self._tags, self._unit_of_work)
 
 
 class AlbumsModule:

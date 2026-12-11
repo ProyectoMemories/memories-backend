@@ -248,7 +248,8 @@ de arriba)
 `DELETE /api/v1/albums/{album_id}/tags/{name}` → 204
 
 - `name` se normaliza igual (sin `#`, minúsculas). Si el álbum no la tiene,
-  204 igual.
+  204 igual. Un nombre mal formado da 422 `invalid_tag` (nunca podría estar
+  en el álbum).
 - Permisos de RN-72: dueño, cualquiera; editor, solo si `added_by` es él;
   lector o editor sobre una ajena, 403 `album_permission_denied`; sin acceso,
   404.
@@ -267,8 +268,9 @@ use_cases/add_album_tag.py     AddAlbumTag
 use_cases/remove_album_tag.py  RemoveAlbumTag
 use_cases/get_album.py    también trae las etiquetas
 adapters/gateways/        TagRecord, AlbumTagRecord y SqlTagGateway
-adapters/controllers/     POST y DELETE en album_controller.py; TagRequest
-adapters/presenters/      TagResponse y AlbumTagsResponse
+adapters/controllers/     POST y DELETE en album_controller.py; AddTagRequest
+adapters/presenters/      TagResponse, AlbumTagsResponse; la lista usa
+                          AlbumSummaryResponse (sin etiquetas)
 ```
 
 - **Acceso:** los dos casos de uso empiezan con `find_for_user` (mismo

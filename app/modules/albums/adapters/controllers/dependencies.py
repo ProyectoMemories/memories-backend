@@ -8,6 +8,7 @@ from typing import Annotated, Protocol
 
 from fastapi import Depends, Request
 
+from app.modules.albums.use_cases.album_tags import AddAlbumTag, RemoveAlbumTag
 from app.modules.albums.use_cases.create_album import CreateAlbum
 from app.modules.albums.use_cases.delete_album import DeleteAlbum
 from app.modules.albums.use_cases.get_album import GetAlbum
@@ -27,6 +28,10 @@ class AlbumsUseCases(Protocol):
     def update_album(self) -> UpdateAlbum: ...
 
     def delete_album(self) -> DeleteAlbum: ...
+
+    def add_album_tag(self) -> AddAlbumTag: ...
+
+    def remove_album_tag(self) -> RemoveAlbumTag: ...
 
 
 def get_albums_use_cases(request: Request) -> AlbumsUseCases:

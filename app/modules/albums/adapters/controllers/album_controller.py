@@ -1,4 +1,4 @@
-"""Controller de albums, bajo /api/v1/albums (spec albums, A1, RF-06).
+"""Controller de albums, bajo /api/v1/albums (spec albums, A1 y A2; RF-06, RF-29).
 
 El id de la cuenta sale siempre del token (CurrentUser): nadie puede actuar
 en nombre de otra cuenta (RNF-02). Sin acceso al álbum: 404 (D60); miembro
@@ -12,17 +12,21 @@ from fastapi import APIRouter, Query, Response, status
 
 from app.modules.albums.adapters.controllers.dependencies import UseCases
 from app.modules.albums.adapters.controllers.requests import (
+    AddTagRequest,
     CreateAlbumRequest,
     UpdateAlbumRequest,
 )
 from app.modules.albums.adapters.presenters.album_presenter import (
     present_album,
     present_album_page,
+    present_album_tags,
 )
 from app.modules.albums.adapters.presenters.responses import (
     AlbumPageResponse,
     AlbumResponse,
+    AlbumTagsResponse,
 )
+from app.modules.albums.entities.tag import TagName
 from app.modules.albums.use_cases.list_my_albums import (
     DEFAULT_PAGE_SIZE,
     MAX_PAGE_SIZE,
@@ -117,4 +121,38 @@ def delete_album(
 ) -> Response:
     """Borra el álbum con todo su contenido; solo el dueño (HU-05, RN-26)."""
     use_cases.delete_album().execute(user.id, album_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+_INVALID_TAG = {
+    "model": ValidationErrorResponse | ErrorResponse,
+    "description": "Etiqueta con formato inválido (RN-41)",
+}
+
+
+@router.post(
+    "/{album_id}/tags",
+    responses={401: _UNAUTHORIZED, 403: _FORBIDDEN, 404: _NOT_FOUND, 422: _INVALID_TAG},
+)
+def add_album_tag(
+    album_id: uuid.UUID, body: AddTagRequest, user: CurrentUser, use_cases: UseCases
+) -> AlbumTagsResponse:
+    """Pone una etiqueta; el dueño y los editores (HU-06, RN-05). Si ya estaba,
+    no cambia nada. Devuelve las etiquetas del álbum."""
+    tags = use_cases.add_album_tag().execute(user.id, album_id, body.to_tag_name())
+    return present_album_tags(tags)
+
+
+@router.delete(
+    "/{album_id}/tags/{name}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={401: _UNAUTHORIZED, 403: _FORBIDDEN, 404: _NOT_FOUND, 422: _INVALID_TAG},
+)
+def remove_album_tag(
+    album_id: uuid.UUID, name: str, user: CurrentUser, use_cases: UseCases
+) -> Response:
+    """Quita una etiqueta: el dueño, cualquiera; el editor, las suyas (HU-08,
+    RN-72). Si el álbum no la tenía, 204 igual."""
+    tag = TagName.parse(name)  # Mal formada: 422 invalid_tag.
+    use_cases.remove_album_tag().execute(user.id, album_id, tag)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

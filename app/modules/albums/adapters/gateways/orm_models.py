@@ -1,6 +1,6 @@
-"""Modelos ORM de album y album_member (migración 0001).
+"""Modelos ORM de album, album_member, tag y album_tag (migración 0001).
 
-Solo mapean las columnas que usa A1; la portada (A4) y el último aviso anual
+Solo mapean las columnas que usan A1 y A2; la portada (A4) y el último aviso anual
 (RF-14) se agregan cuando haga falta. Las tablas las crea la migración.
 """
 
@@ -56,3 +56,19 @@ class AlbumMemberRecord(Base):
     album_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     user_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     role: Mapped[MemberRole] = mapped_column(_pg_enum(MemberRole, "member_role"))
+
+
+class TagRecord(Base):
+    __tablename__ = "tag"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    # Siempre en minúsculas (ck_tag_name_lowercase, RN-73).
+    name: Mapped[str]
+
+
+class AlbumTagRecord(Base):
+    __tablename__ = "album_tag"
+
+    album_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    tag_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    added_by: Mapped[uuid.UUID | None]
