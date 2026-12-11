@@ -114,10 +114,18 @@ def test_la_respuesta_es_igual_con_o_sin_cuenta(
     db_client: TestClient, outbox: FakeEmailSender, ana: Tokens, album: str
 ) -> None:
     # D96 (P5): nadie averigua qué correos están registrados.
-    with_account = _invite(db_client, ana, album, "luis.paz@correo.com").json()
-    without = _invite(db_client, ana, album, "nadie@correo.com").json()
-    assert with_account.keys() == without.keys()
-    assert outbox.sent[-1].to == "nadie@correo.com"
+    with_account = _invite(db_client, ana, album, "luis.paz@correo.com")
+    without = _invite(db_client, ana, album, "nadie@correo.com")
+    assert with_account.status_code == without.status_code == 201
+    assert with_account.json().keys() == without.json().keys()
+    assert (without.json()["email"], without.json()["role"]) == (
+        "nadie@correo.com",
+        "editor",
+    )
+    assert [email.to for email in outbox.sent[-2:]] == [
+        "luis.paz@correo.com",
+        "nadie@correo.com",
+    ]
 
 
 def test_otra_cuenta_con_el_enlace_recibe_403_y_sigue_pendiente(
@@ -221,6 +229,33 @@ def test_hasta_10_personas_por_album(
         assert _invite(db_client, ana, album, f"p{n}@correo.com").status_code == 201
     full = _invite(db_client, ana, album, "otra@correo.com")
     assert (full.status_code, full.json()["code"]) == (422, "album_full")
+
+
+def test_con_el_album_lleno_se_puede_reinvitar_a_una_pendiente(
+    db_client: TestClient, ana: Tokens, album: str
+) -> None:
+    # RN-77 y RN-80: la nueva reemplaza a la anterior, no suma una persona.
+    # Diez llamadas en total, justo el límite por minuto.
+    for n in range(9):
+        assert _invite(db_client, ana, album, f"p{n}@correo.com").status_code == 201
+    again = _invite(db_client, ana, album, "p0@correo.com", "viewer")
+    assert again.status_code == 201, again.text
+
+
+def test_anular_una_invitacion_de_otro_album_da_404(
+    db_client: TestClient, ana: Tokens, album: str
+) -> None:
+    created = _invite(db_client, ana, album, "luis.paz@correo.com").json()
+    lima = {"name": "Lima", "base_category": "travel"}
+    other = db_client.post(ALBUMS, headers=bearer(ana), json=lima).json()["id"]
+
+    url = f"{ALBUMS}/{other}/invitations/{created['id']}"
+    response = db_client.delete(url, headers=bearer(ana))
+    assert (response.status_code, response.json()["code"]) == (
+        404,
+        "invitation_not_found",
+    )
+    assert len(_pending(db_client, ana, album).json()["items"]) == 1
 
 
 def test_mas_de_10_invitaciones_por_minuto_da_429(
