@@ -17,6 +17,11 @@ def full_name(person: Person) -> str:
     return f"{person.first_name} {person.paternal_surname}"
 
 
+def _one_line(text: str) -> str:
+    # Un salto de línea en un nombre rompería la cabecera Subject del correo.
+    return " ".join(text.split())
+
+
 class InvitationMailer:
     def __init__(self, email_sender: EmailSender, web_app_origin: str) -> None:
         self._email_sender = email_sender
@@ -30,7 +35,9 @@ class InvitationMailer:
         self._email_sender.send(
             EmailMessage(
                 to=to,
-                subject=f"{full_name(inviter)} te invita a un álbum en Memories",
+                subject=_one_line(
+                    f"{full_name(inviter)} te invita a un álbum en Memories"
+                ),
                 text=(
                     f"Hola:\n\n{full_name(inviter)} (@{inviter.username}) te "
                     f'invita al álbum "{album_name}" como {_ROLE_TEXT[role]}.\n\n'
@@ -46,7 +53,7 @@ class InvitationMailer:
         self._email_sender.send(
             EmailMessage(
                 to=owner.email,
-                subject=f"{full_name(member)} aceptó tu invitación",
+                subject=_one_line(f"{full_name(member)} aceptó tu invitación"),
                 text=(
                     f"Hola, {owner.first_name}:\n\n{full_name(member)} "
                     f"(@{member.username}) aceptó tu invitación al álbum "
