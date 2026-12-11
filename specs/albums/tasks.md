@@ -31,7 +31,7 @@ recrea su base local.
 ## A2b · Tope de etiquetas (RF-29, RN-75)
 
 Rama `feat/albums-tag-limit`. No cambia la `0001` ni `.env.example`. Spec
-para revisar.
+aprobada por Victor el 2026-12-11.
 
 - [x] D95 en el 01 y RN-75 en el 05 (aprobadas por Victor el 2026-12-11)
 - [ ] `ALBUM_TAG_LIMIT`, `check_room_for` y `TooManyTagsError` · tests de la entidad
