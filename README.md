@@ -437,6 +437,36 @@ Crea también una cuenta normal de prueba.
 6. **Con la cuenta normal:** las tres rutas responden **404** `not_found`
    (D91): para quien no es superusuario, no existen.
 
+### Mis álbumes (A1)
+
+Inicia sesión con una cuenta normal y pulsa **Authorize**. Ten a mano una
+segunda cuenta para probar el acceso entre cuentas.
+
+1. `POST /api/v1/albums` con
+   `{"name": "Viaje a Cusco", "base_category": "travel", "date_start": "2026-07-20", "date_end": "2026-07-27"}`:
+   **201** con el álbum y `"role": "owner"`. La categoría es una de las 8 base
+   (`family`, `friends`, `partner`, `travel`, `celebrations`, `studies`,
+   `work`, `personal`) **o** una propia en `custom_category` (hasta 50
+   caracteres), nunca las dos. La descripción es opcional (hasta 500).
+2. El mismo nombre otra vez, aunque cambien las mayúsculas: **409**
+   `album_name_taken` (RN-21). Con la otra cuenta sí se puede.
+3. `GET /api/v1/albums`: **200** con tus álbumes, del más nuevo al más
+   antiguo, de a 20 (`limit` de 1 a 100; `next_cursor` para la siguiente).
+4. `GET /api/v1/albums/{id}`: **200**.
+5. `PATCH /api/v1/albums/{id}` con solo lo que cambia, por ejemplo
+   `{"custom_category": "Promo", "description": null}`: **200**. La categoría
+   que mandas reemplaza a la anterior; `null` borra la descripción o la
+   fecha. Un inicio después del fin guardado da **422**
+   `invalid_album_dates`.
+6. **Con la otra cuenta:** el `GET`, el `PATCH` y el `DELETE` de ese álbum
+   responden **404** `not_found` (D60), igual que un id que no existe, y su
+   lista no lo muestra.
+7. `DELETE /api/v1/albums/{id}`: **204**. Se borra con todo su contenido
+   (RN-26) y el `GET` da **404**.
+
+La portada llega con las fotos (A4). Un miembro sin permiso recibirá **403**
+`album_permission_denied` (D93) cuando existan miembros (A3).
+
 ### Leer la política de privacidad
 
 `GET /api/v1/legal/privacy-policy` (sin **Authorize**): **200** con
