@@ -11,14 +11,18 @@ from app.modules.albums.use_cases.ports import AlbumAccess, AlbumGateway
 
 
 def owner_access(
-    albums: AlbumGateway, album_id: uuid.UUID, user_id: uuid.UUID
+    albums: AlbumGateway,
+    album_id: uuid.UUID,
+    user_id: uuid.UUID,
+    *,
+    for_update: bool = True,
 ) -> AlbumAccess:
-    """El álbum bloqueado, si quien pide es su dueño.
+    """El álbum, si quien pide es su dueño. Bloqueado, salvo para solo leer.
 
     Sin acceso: 404, sin decir si existe (D60). Miembro sin ese permiso: 403,
     porque ya sabe que existe (D93).
     """
-    access = albums.find_for_user(album_id, user_id, for_update=True)
+    access = albums.find_for_user(album_id, user_id, for_update=for_update)
     if access is None:
         raise AlbumNotFoundError
     if access.role is not AlbumRole.OWNER:

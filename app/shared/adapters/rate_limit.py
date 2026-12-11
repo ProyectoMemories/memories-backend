@@ -1,8 +1,9 @@
-"""Límite de intentos por IP (D62-F, D70, D77).
+"""Límite de intentos por IP (D62-F, D70, D77) o por cuenta (D96).
 
-`RateLimit` es el contrato que usa `limit_by_ip`. Lo cumplen el contador en
-memoria de este archivo y el de Redis (`redis_rate_limiter.py`), que comparten
-todos los procesos. `create_app` elige cuál usar.
+`RateLimit` es el contrato que usan `limit_by_ip` y `check_rate_limit`. Lo
+cumplen el contador en memoria de este archivo y el de Redis
+(`redis_rate_limiter.py`), que comparten todos los procesos. `create_app` elige
+cuál usar.
 """
 
 import math
@@ -56,6 +57,13 @@ class InMemoryRateLimiter:
             return None
 
 
+def check_rate_limit(rate_limiter: RateLimit, key: str) -> None:
+    """Registra un intento con esa clave; si se pasó, 429 con Retry-After."""
+    wait = rate_limiter.hit(key)
+    if wait is not None:
+        raise TooManyRequestsError(retry_after_seconds=math.ceil(wait))
+
+
 def limit_by_ip(action: str) -> Callable[[Request], None]:
     """Dependencia de FastAPI que aplica el límite a un endpoint."""
 
@@ -63,9 +71,6 @@ def limit_by_ip(action: str) -> Callable[[Request], None]:
         # Nunca X-Forwarded-For: el cliente la escribe a su gusto. Detrás de un
         # proxy, uvicorn la aplica solo si viene de uno de confianza (D77).
         ip = request.client.host if request.client else "unknown"
-        rate_limiter: RateLimit = request.app.state.rate_limiter
-        wait = rate_limiter.hit(f"{action}:{ip}")
-        if wait is not None:
-            raise TooManyRequestsError(retry_after_seconds=math.ceil(wait))
+        check_rate_limit(request.app.state.rate_limiter, f"{action}:{ip}")
 
     return dependency

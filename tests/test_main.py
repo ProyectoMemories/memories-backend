@@ -34,3 +34,14 @@ def test_las_pruebas_cuentan_en_memoria_aunque_el_env_traiga_redis(
     app = create_app(make_settings(), email_sender=FakeEmailSender())
 
     assert isinstance(app.state.rate_limiter, InMemoryRateLimiter)
+
+
+def test_las_invitaciones_tienen_su_propio_contador_de_10() -> None:
+    """D96: 10 invitaciones por minuto por cuenta, aparte del límite de auth."""
+    app = create_app(make_settings(), email_sender=FakeEmailSender())
+    limiter = app.state.invitation_rate_limiter
+
+    assert limiter is not app.state.rate_limiter
+    assert all(limiter.hit("album_invite:ana") is None for _ in range(10))
+    assert limiter.hit("album_invite:ana") is not None
+    assert app.state.rate_limiter.hit("album_invite:ana") is None

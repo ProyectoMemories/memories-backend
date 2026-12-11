@@ -1,6 +1,7 @@
-"""Modelos ORM de album, album_member, tag y album_tag (migración 0001).
+"""Modelos ORM de album, album_member, album_invitation, tag y album_tag
+(migración 0001).
 
-Solo mapean las columnas que usan A1 y A2; la portada (A4) y el último aviso anual
+Solo mapean las columnas que usan A1 a A3; la portada (A4) y el último aviso anual
 (RF-14) se agregan cuando haga falta. Las tablas las crea la migración.
 """
 
@@ -9,7 +10,7 @@ from datetime import date, datetime
 from enum import StrEnum
 
 from sqlalchemy import Enum, FetchedValue
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from app.modules.albums.entities.album import AlbumRole, BaseCategory
 from app.shared.adapters.orm_base import Base
@@ -72,3 +73,37 @@ class AlbumTagRecord(Base):
     album_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     tag_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     added_by: Mapped[uuid.UUID | None]
+
+
+class AlbumInvitationRecord(Base):
+    __tablename__ = "album_invitation"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    album_id: Mapped[uuid.UUID]
+    # Siempre en minúsculas: lo normaliza la entidad (RN-76).
+    invited_email: Mapped[str]
+    role: Mapped[MemberRole] = mapped_column(_pg_enum(MemberRole, "member_role"))
+    token_hash: Mapped[str]
+    invited_by: Mapped[uuid.UUID | None]
+    created_at: Mapped[datetime]
+    expires_at: Mapped[datetime]
+    used_at: Mapped[datetime | None]
+    used_by: Mapped[uuid.UUID | None]
+    revoked_at: Mapped[datetime | None]
+
+
+class AlbumsPeopleBase(DeclarativeBase):
+    """Base propia para leer app_user, como hace users: con la Base de shared,
+    SQLAlchemy rechazaría una segunda clase para la tabla que mapea auth."""
+
+
+class PersonRecord(AlbumsPeopleBase):
+    """Solo lectura: albums nunca escribe en app_user (CLAUDE.md §7)."""
+
+    __tablename__ = "app_user"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    username: Mapped[str]
+    email: Mapped[str]
+    first_name: Mapped[str]
+    paternal_surname: Mapped[str]

@@ -4,6 +4,7 @@ from app.shared.entities.errors import (
     BusinessRuleError,
     ConflictError,
     ForbiddenError,
+    InvalidRequestError,
     NotFoundError,
 )
 
@@ -46,3 +47,37 @@ class TooManyTagsError(BusinessRuleError):
     # RN-75: hasta 10 etiquetas por álbum (D95).
     code = "too_many_tags"
     message = "Un álbum puede tener hasta 10 etiquetas."
+
+
+class AlreadyMemberError(ConflictError):
+    code = "already_member"
+    message = "Esa persona ya es miembro del álbum."
+
+
+class CannotInviteYourselfError(BusinessRuleError):
+    code = "cannot_invite_yourself"
+    message = "No puedes invitarte a tu propio álbum."
+
+
+class AlbumFullError(BusinessRuleError):
+    # RN-80: dueño, miembros e invitaciones pendientes (D96).
+    code = "album_full"
+    message = "Un álbum puede tener hasta 10 personas."
+
+
+class InvitationNotFoundError(NotFoundError):
+    # Igual si no existe, ya se usó o se anuló: no revela cuál (D60).
+    code = "invitation_not_found"
+    message = "Esta invitación ya no sirve."
+
+
+class InvitationExpiredError(InvalidRequestError):
+    # Como expired_token de auth: el enlace existe pero venció (RN-28).
+    code = "invitation_expired"
+    message = "Esta invitación venció. Pídele al dueño que te invite otra vez."
+
+
+class InvitationForAnotherAccountError(ForbiddenError):
+    # RN-76: solo la acepta la cuenta del correo invitado.
+    code = "invitation_for_another_account"
+    message = "Esta invitación es para otro correo."

@@ -10,7 +10,10 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, Response, status
 
-from app.modules.albums.adapters.controllers.dependencies import UseCases
+from app.modules.albums.adapters.controllers.dependencies import (
+    CurrentUser,
+    UseCases,
+)
 from app.modules.albums.adapters.controllers.requests import (
     AddTagRequest,
     CreateAlbumRequest,
@@ -31,7 +34,6 @@ from app.modules.albums.use_cases.list_my_albums import (
     DEFAULT_PAGE_SIZE,
     MAX_PAGE_SIZE,
 )
-from app.modules.auth.adapters.controllers.dependencies import CurrentUser
 from app.shared.adapters.error_presenter import ErrorResponse, ValidationErrorResponse
 
 router = APIRouter(prefix="/api/v1/albums", tags=["albums"])

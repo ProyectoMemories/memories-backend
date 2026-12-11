@@ -3,25 +3,57 @@
 from sqlalchemy.orm import Session
 
 from app.modules.albums.adapters.gateways.album_gateway import SqlAlbumGateway
+from app.modules.albums.adapters.gateways.invitation_gateway import (
+    SqlInvitationGateway,
+)
+from app.modules.albums.adapters.gateways.member_gateway import (
+    SqlMemberGateway,
+    SqlPeopleDirectory,
+)
 from app.modules.albums.adapters.gateways.tag_gateway import SqlTagGateway
+from app.modules.albums.adapters.services.secret_invitation_tokens import (
+    SecretInvitationTokens,
+)
+from app.modules.albums.use_cases.accept_invitation import (
+    AcceptInvitation,
+    PreviewInvitation,
+)
+from app.modules.albums.use_cases.album_invitations import (
+    ListInvitations,
+    RevokeInvitation,
+)
 from app.modules.albums.use_cases.album_tags import AddAlbumTag, RemoveAlbumTag
 from app.modules.albums.use_cases.create_album import CreateAlbum
 from app.modules.albums.use_cases.delete_album import DeleteAlbum
 from app.modules.albums.use_cases.get_album import GetAlbum
+from app.modules.albums.use_cases.invitation_mailer import InvitationMailer
+from app.modules.albums.use_cases.invite_member import InviteMember
 from app.modules.albums.use_cases.list_my_albums import ListMyAlbums
 from app.modules.albums.use_cases.update_album import UpdateAlbum
 from app.shared.adapters.sql_unit_of_work import SqlUnitOfWork
 from app.shared.entities.clock import Clock, utc_now
+from app.shared.use_cases.ports import EmailSender
 
 
 class AlbumsUseCaseFactory:
     """Interactores de una petición; implementa AlbumsUseCases (controllers)."""
 
-    def __init__(self, session: Session, clock: Clock) -> None:
+    def __init__(
+        self,
+        session: Session,
+        clock: Clock,
+        tokens: SecretInvitationTokens,
+        mailer: InvitationMailer,
+    ) -> None:
         self._albums = SqlAlbumGateway(session)
         self._tags = SqlTagGateway(session)
+        self._members = SqlMemberGateway(session)
+        self._invitations = SqlInvitationGateway(session)
+        self._people = SqlPeopleDirectory(session)
         self._unit_of_work = SqlUnitOfWork(session)
         self._clock = clock
+        self._tokens = tokens
+        self._mailer = mailer
 
     def create_album(self) -> CreateAlbum:
         return CreateAlbum(self._albums, self._unit_of_work, self._clock)
@@ -44,10 +76,55 @@ class AlbumsUseCaseFactory:
     def remove_album_tag(self) -> RemoveAlbumTag:
         return RemoveAlbumTag(self._albums, self._tags, self._unit_of_work)
 
+    def invite_member(self) -> InviteMember:
+        return InviteMember(
+            self._albums,
+            self._members,
+            self._invitations,
+            self._people,
+            self._tokens,
+            self._mailer,
+            self._unit_of_work,
+            self._clock,
+        )
+
+    def list_invitations(self) -> ListInvitations:
+        return ListInvitations(self._albums, self._invitations, self._clock)
+
+    def revoke_invitation(self) -> RevokeInvitation:
+        return RevokeInvitation(
+            self._albums, self._invitations, self._unit_of_work, self._clock
+        )
+
+    def preview_invitation(self) -> PreviewInvitation:
+        return PreviewInvitation(
+            self._invitations, self._tokens, self._people, self._clock
+        )
+
+    def accept_invitation(self) -> AcceptInvitation:
+        return AcceptInvitation(
+            self._albums,
+            self._members,
+            self._invitations,
+            self._people,
+            self._tokens,
+            self._mailer,
+            self._unit_of_work,
+            self._clock,
+        )
+
 
 class AlbumsModule:
-    def __init__(self, clock: Clock = utc_now) -> None:
+    def __init__(self, web_app_origin: str, clock: Clock = utc_now) -> None:
+        # El enlace de la invitación abre la app web (D65).
+        self._web_app_origin = web_app_origin
         self._clock = clock
+        self._tokens = SecretInvitationTokens()
 
-    def use_cases(self, session: Session) -> AlbumsUseCaseFactory:
-        return AlbumsUseCaseFactory(session, self._clock)
+    def use_cases(
+        self, session: Session, email_sender: EmailSender
+    ) -> AlbumsUseCaseFactory:
+        """email_sender es el diferido de la petición: los correos salen
+        después de responder (D74)."""
+        mailer = InvitationMailer(email_sender, self._web_app_origin)
+        return AlbumsUseCaseFactory(session, self._clock, self._tokens, mailer)
