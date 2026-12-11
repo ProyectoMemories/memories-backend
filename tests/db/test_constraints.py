@@ -1,4 +1,4 @@
-"""Restricciones clave del modelo físico v1.6.
+"""Restricciones clave del modelo físico v1.7.
 
 Cada prueba confirma que la base rechaza un dato inválido con la restricción
 exacta del modelo, o que un borrado hace lo que dicen las reglas de negocio.
@@ -368,3 +368,103 @@ def test_borrar_cuenta_borra_sus_albumes_y_conserva_lo_subido_a_otros(
     assert conn.execute(
         "SELECT uploaded_by FROM photo WHERE id = %s", (photo_in_other_album,)
     ).fetchone() == (None,)
+
+
+# ─── Etiquetas (RN-41, RN-73, RN-74, D94) ────────────────────────────────
+
+
+def _tag(conn: psycopg.Connection, name: str) -> uuid.UUID:
+    tag_id = uuid.uuid4()
+    conn.execute("INSERT INTO tag (id, name) VALUES (%s, %s)", (tag_id, name))
+    return tag_id
+
+
+def _put_tag(conn: psycopg.Connection, album_id: uuid.UUID, tag_id: uuid.UUID) -> None:
+    conn.execute(
+        "INSERT INTO album_tag (album_id, tag_id) VALUES (%s, %s)", (album_id, tag_id)
+    )
+
+
+def _tag_exists(conn: psycopg.Connection, tag_id: uuid.UUID) -> bool:
+    return (
+        conn.execute("SELECT 1 FROM tag WHERE id = %s", (tag_id,)).fetchone()
+        is not None
+    )
+
+
+@pytest.mark.parametrize("name", ["cusco", "perú", "ñandú", "viaje_2026", "x" * 50])
+def test_acepta_etiquetas_validas(conn: psycopg.Connection, name: str) -> None:
+    _tag(conn, name)
+
+
+@pytest.mark.parametrize(
+    ("name", "constraint"),
+    [
+        ("Cusco", "ck_tag_name_lowercase"),
+        ("PERÚ", "ck_tag_name_lowercase"),
+        ("con espacio", "ck_tag_name_format"),
+        ("con-guion", "ck_tag_name_format"),
+        ("", "ck_tag_name_format"),
+        ("x" * 51, "ck_tag_name_format"),
+    ],
+)
+def test_rechaza_etiquetas_invalidas(
+    conn: psycopg.Connection, name: str, constraint: str
+) -> None:
+    assert_violates(
+        conn,
+        constraint,
+        "INSERT INTO tag (id, name) VALUES (%s, %s)",
+        (uuid.uuid4(), name),
+    )
+
+
+def test_quitar_la_ultima_etiqueta_la_borra_y_si_otro_la_usa_no(
+    conn: psycopg.Connection,
+) -> None:
+    owner_id = new_user(conn)
+    album_a = new_album(conn, owner_id)
+    album_b = new_album(conn, owner_id)
+    cusco = _tag(conn, "cusco")
+    _put_tag(conn, album_a, cusco)
+    _put_tag(conn, album_b, cusco)
+
+    conn.execute("DELETE FROM album_tag WHERE album_id = %s", (album_a,))
+    assert _tag_exists(conn, cusco)
+
+    conn.execute("DELETE FROM album_tag WHERE album_id = %s", (album_b,))
+    assert not _tag_exists(conn, cusco)
+
+
+def test_borrar_el_album_borra_sus_etiquetas_sin_uso(conn: psycopg.Connection) -> None:
+    owner_id = new_user(conn)
+    other_owner_id = new_user(conn)
+    album_id = new_album(conn, owner_id)
+    other_album_id = new_album(conn, other_owner_id)
+    solo = _tag(conn, "solo_mia")
+    shared = _tag(conn, "compartida")
+    _put_tag(conn, album_id, solo)
+    _put_tag(conn, album_id, shared)
+    _put_tag(conn, other_album_id, shared)
+
+    conn.execute("DELETE FROM album WHERE id = %s", (album_id,))
+
+    assert not _tag_exists(conn, solo)
+    assert _tag_exists(conn, shared)
+
+
+def test_purgar_la_cuenta_borra_las_etiquetas_de_sus_albumes(
+    conn: psycopg.Connection,
+) -> None:
+    # Dos álbumes de la misma cuenta con la misma etiqueta: la cascada borra
+    # las dos filas de album_tag y la etiqueta se va con la última.
+    owner_id = new_user(conn)
+    first = new_album(conn, owner_id)
+    second = new_album(conn, owner_id)
+    tag_id = _tag(conn, "anayluis")
+    _put_tag(conn, first, tag_id)
+    _put_tag(conn, second, tag_id)
+
+    conn.execute("DELETE FROM app_user WHERE id = %s", (owner_id,))
+
+    assert not _tag_exists(conn, tag_id)

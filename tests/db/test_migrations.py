@@ -15,6 +15,7 @@ ENUMS = {
     "account_status", "member_role", "base_category", "memory_output",
     "memory_status", "memory_item_kind", "client_platform",
 }  # fmt: skip
+FUNCTIONS = {"set_updated_at", "delete_unused_tag"}
 
 
 def _schema(url: str) -> tuple[set[str], set[str], set[str]]:
@@ -45,10 +46,10 @@ def _schema(url: str) -> tuple[set[str], set[str], set[str]]:
 
 
 def test_upgrade_downgrade_upgrade(migrated_db: str, alembic_config: Config) -> None:
-    assert _schema(migrated_db) == (TABLES, ENUMS, {"set_updated_at"})
+    assert _schema(migrated_db) == (TABLES, ENUMS, FUNCTIONS)
 
     command.downgrade(alembic_config, "base")
     assert _schema(migrated_db) == (set(), set(), set())
 
     command.upgrade(alembic_config, "head")
-    assert _schema(migrated_db) == (TABLES, ENUMS, {"set_updated_at"})
+    assert _schema(migrated_db) == (TABLES, ENUMS, FUNCTIONS)

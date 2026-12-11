@@ -10,10 +10,12 @@
   (portada), RN-25 y RN-66 (fecha), RN-26 (borrar el álbum borra sus
   recuerdos), RN-36 (largos), RN-14 y RN-68 (cuentas eliminadas o
   desactivadas)
-- Decisiones: D9, D13, D18, D29, D35, D39, D44, D46, D60, D63, D69, D78, D93
-- Modelo físico: memories-physical-v1.6.sql (tablas `album`, `album_member`,
-  `album_invitation`, `tag`, `album_tag`, `photo`, `description`). Esta spec
-  **no cambia** el modelo.
+- Decisiones: D9, D13, D18, D29, D35, D39, D44, D46, D60, D63, D69, D78, D93,
+  D94
+- Modelo físico: memories-physical-v1.7.sql (tablas `album`, `album_member`,
+  `album_invitation`, `tag`, `album_tag`, `photo`, `description`). A1 no
+  cambió el modelo; A2 lo pasa a la v1.7 (D94: etiquetas en minúsculas y
+  borrar las que nadie usa).
 - Estado: A1 **aprobada** por Victor el 2026-12-10 (D93, orden por creación y
   confirmar el borrado escribiendo el nombre) y **hecha** (backend PR #40,
   frontend PR #30). A2 **aprobada** por Victor el 2026-12-11, con D94 y RN-72 a
