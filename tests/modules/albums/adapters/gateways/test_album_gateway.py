@@ -177,6 +177,17 @@ def test_guardar_cambios_actualiza_updated_at(
     assert access is not None and access.album == saved
 
 
+def test_guardar_exige_el_mismo_dueno(
+    session: Session, gateway: SqlAlbumGateway
+) -> None:
+    ana, luis = _user(session, "ana"), _user(session, "luis")
+    album = _album(ana)
+    gateway.add(album)
+
+    with pytest.raises(LookupError):
+        gateway.save(replace(album, owner_id=luis, name="Mío"))
+
+
 def test_renombrar_a_un_nombre_usado_lo_frena_el_indice(
     session: Session, gateway: SqlAlbumGateway
 ) -> None:
@@ -203,7 +214,10 @@ def test_borrar_quita_el_album_y_sus_miembros(
         {"a": album.id, "u": luis},
     )
 
-    gateway.delete(album.id)
+    gateway.delete(album.id, luis)  # no es el dueño: no borra nada
+    assert gateway.find_for_user(album.id, ana) is not None
+
+    gateway.delete(album.id, ana)
 
     assert gateway.find_for_user(album.id, ana) is None
     members = session.scalar(

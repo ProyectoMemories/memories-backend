@@ -86,11 +86,13 @@ existe o no tengo acceso (D60).
 - Solo los campos que se mandan. `description`, `date_start` y `date_end`
   aceptan `null` para borrarlos (borrar `date_start` exige borrar `date_end`).
 - La categoría que llega reemplaza a la anterior, sea base o propia: basta
-  mandar `base_category` o `custom_category`. Las dos a la vez, o `null`, dan
-  422 `validation_error`.
-- La fecha se revisa completa, con lo que ya está guardado: mover el inicio
-  después del fin guardado, o borrar el inicio dejando el fin, da 422
-  `invalid_album_dates` (la entidad lo detecta al juntar los dos).
+  mandar `base_category` o `custom_category` (la otra puede llegar en `null`).
+  Las dos con valor, o solo `null`, dan 422 `validation_error`.
+- La fecha se revisa completa, con lo que ya está guardado, y siempre en la
+  entidad: mover el inicio después del fin guardado, borrar el inicio dejando
+  el fin, o mandar las dos mal, da 422 `invalid_album_dates`. Un solo código
+  para la regla de las fechas en el PATCH (al crear, como no hay nada
+  guardado, es `validation_error`).
 - 404 si no tengo acceso; 403 `album_permission_denied` si soy miembro pero no
   dueño (desde A3, D93); 409 `album_name_taken`; 422.
 
@@ -139,8 +141,13 @@ app/modules/albums/
   lados, así que `lower(name)` compara bien.
 - **Lista:** una consulta sobre `album` con `LEFT JOIN album_member` filtrada
   por `owner_id = :user OR album_member.user_id = :user`, ordenada por
-  `album.id DESC` con `LIMIT limit + 1`. Usa `uq_album_owner_name_ci` (empieza
-  por `owner_id`) e `ix_album_member_user`.
+  `album.id DESC` con `LIMIT limit + 1`. Con el `OR`, PostgreSQL recorre
+  `album` por su clave primaria: alcanza para el MVP. En A3 se parte en dos
+  consultas con `UNION ALL` (dueño por `owner_id`, miembro por
+  `ix_album_member_user`), ver §6.
+- **Escrituras:** `save` y `delete` filtran también por `owner_id`, aunque el
+  caso de uso ya revisó el acceso: así ninguna escritura depende solo de ese
+  chequeo.
 - **Entre módulos:** `albums` solo importa de `auth` la dependencia
   `CurrentUser`, como `users`. Contratos nuevos de import-linter: capas de
   `albums`, "albums solo usa CurrentUser de auth", y que `auth` y `users` no
@@ -182,6 +189,13 @@ app/modules/albums/
 - **Archivos huérfanos (desde A4):** la cascada borra las filas de `photo` pero
   no los archivos en S3. Antes de A4 hay que decidir cómo se borran (al borrar
   el álbum, en la purga de cuentas y al borrar una foto). [PENDIENTE para A4]
+- **Para A3** (señalado en la revisión de A1):
+  - la lista con `OR` sobre el outer join no usa índices: partirla en dos
+    consultas con `UNION ALL`;
+  - `find_for_user(..., for_update=True)` bloquea solo la fila de `album`; si
+    a la vez se saca a un miembro o se le cambia el rol, hay que bloquear o
+    volver a leer su fila de `album_member`;
+  - probar el 403 de D93 contra PostgreSQL, con miembros reales.
 - **Fecha y aviso anual:** si el dueño cambia la fecha de inicio,
   `last_reminder_sent_on` sigue con el último envío. Se revisa en la spec del
   aviso anual (RF-14); A1 no lo toca. [PENDIENTE para RF-14]

@@ -1,6 +1,7 @@
 """/api/v1/albums contra PostgreSQL (A1: HU-01 a HU-05; RN-21, RN-26, D60, RNF-02)."""
 
 import uuid
+from datetime import datetime
 from typing import Any
 
 import pytest
@@ -143,7 +144,8 @@ def test_edita_solo_lo_que_llega(db_client: TestClient, ana: dict[str, str]) -> 
     assert (body["base_category"], body["custom_category"]) == (None, "Promo")
     assert body["description"] is None
     assert body["name"] == "Viaje a Cusco"
-    assert body["updated_at"] > album["updated_at"]
+    updated = datetime.fromisoformat(body["updated_at"])
+    assert updated > datetime.fromisoformat(album["updated_at"])
 
 
 def test_editar_las_fechas_se_revisa_con_lo_guardado(
@@ -152,13 +154,20 @@ def test_editar_las_fechas_se_revisa_con_lo_guardado(
     album = _create(db_client, ana)
     url = f"{ALBUMS}/{album['id']}"
 
-    late = db_client.patch(url, headers=bearer(ana), json={"date_start": "2026-08-01"})
+    for fields in (
+        {"date_start": "2026-08-01"},  # inicio después del fin guardado
+        {"date_start": None},  # borra el inicio y deja el fin guardado
+        {"date_end": "2026-07-19"},  # fin antes del inicio guardado
+        {"date_start": "2026-07-20", "date_end": "2026-07-01"},  # los dos juntos
+    ):
+        response = db_client.patch(url, headers=bearer(ana), json=fields)
+        assert response.status_code == 422, fields
+        assert response.json()["code"] == "invalid_album_dates", fields
+
     cleared = db_client.patch(
         url, headers=bearer(ana), json={"date_start": None, "date_end": None}
     )
 
-    assert late.status_code == 422
-    assert late.json()["code"] == "invalid_album_dates"
     assert cleared.status_code == 200
     assert (cleared.json()["date_start"], cleared.json()["date_end"]) == (None, None)
 
@@ -170,7 +179,8 @@ def test_editar_las_fechas_se_revisa_con_lo_guardado(
         {"name": ""},
         {"base_category": None},
         {"base_category": "family", "custom_category": "Promo"},
-        {"date_start": "2026-07-20", "date_end": "2026-07-01"},
+        {"base_category": None, "custom_category": None},
+        {"owner_id": str(uuid.uuid4())},
     ],
 )
 def test_editar_con_datos_invalidos_da_422(
@@ -181,6 +191,41 @@ def test_editar_con_datos_invalidos_da_422(
     response = db_client.patch(
         f"{ALBUMS}/{album['id']}", headers=bearer(ana), json=fields
     )
+
+    assert response.status_code == 422
+
+
+def test_patch_vacio_no_cambia_nada(db_client: TestClient, ana: dict[str, str]) -> None:
+    album = _create(db_client, ana)
+
+    response = db_client.patch(f"{ALBUMS}/{album['id']}", headers=bearer(ana), json={})
+
+    assert response.status_code == 200
+    assert response.json() == album
+
+
+def test_de_categoria_propia_a_base(db_client: TestClient, ana: dict[str, str]) -> None:
+    album = _create(db_client, ana, base_category=None, custom_category="Promo")
+
+    # La otra puede llegar en null: la que tiene valor reemplaza a la anterior.
+    response = db_client.patch(
+        f"{ALBUMS}/{album['id']}",
+        headers=bearer(ana),
+        json={"base_category": "family", "custom_category": None},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert (body["base_category"], body["custom_category"]) == ("family", None)
+
+
+@pytest.mark.parametrize(
+    "params", [{"limit": 0}, {"limit": 101}, {"cursor": "no-es-un-uuid"}]
+)
+def test_parametros_de_la_lista_invalidos(
+    db_client: TestClient, ana: dict[str, str], params: dict[str, Any]
+) -> None:
+    response = db_client.get(ALBUMS, headers=bearer(ana), params=params)
 
     assert response.status_code == 422
 

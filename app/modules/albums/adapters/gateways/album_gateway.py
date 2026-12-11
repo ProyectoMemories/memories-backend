@@ -54,7 +54,7 @@ class SqlAlbumGateway:
         self, owner_id: uuid.UUID, name: str, *, except_id: uuid.UUID | None = None
     ) -> bool:
         condition = (AlbumRecord.owner_id == owner_id) & (
-            func.lower(AlbumRecord.name) == name.lower()
+            func.lower(AlbumRecord.name) == func.lower(name)
         )
         if except_id is not None:
             condition &= AlbumRecord.id != except_id
@@ -70,9 +70,15 @@ class SqlAlbumGateway:
         return [_to_access(row, user_id) for row in self._session.execute(query)]
 
     def save(self, album: Album) -> Album:
-        record = self._session.get(AlbumRecord, album.id)
+        # También por dueño: ninguna escritura depende solo de que el caso de
+        # uso haya revisado el acceso antes.
+        record = self._session.scalars(
+            select(AlbumRecord).where(
+                AlbumRecord.id == album.id, AlbumRecord.owner_id == album.owner_id
+            )
+        ).one_or_none()
         if record is None:
-            raise LookupError(f"No existe el álbum {album.id}")
+            raise LookupError(f"No existe el álbum {album.id} de ese dueño")
         _copy(album, record)
         with self._name_conflicts():
             self._session.flush()
@@ -80,11 +86,11 @@ class SqlAlbumGateway:
         self._session.refresh(record, ["updated_at"])
         return _to_entity(record)
 
-    def delete(self, album_id: uuid.UUID) -> None:
+    def delete(self, album_id: uuid.UUID, owner_id: uuid.UUID) -> None:
         # Las claves foráneas de la 0001 borran el contenido en cascada (RN-26).
         self._session.execute(
             delete(AlbumRecord)
-            .where(AlbumRecord.id == album_id)
+            .where(AlbumRecord.id == album_id, AlbumRecord.owner_id == owner_id)
             .execution_options(synchronize_session=False)
         )
 

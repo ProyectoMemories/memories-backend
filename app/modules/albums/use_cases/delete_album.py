@@ -18,5 +18,5 @@ class DeleteAlbum:
 
     def execute(self, user_id: uuid.UUID, album_id: uuid.UUID) -> None:
         access = owner_access(self._albums, album_id, user_id)
-        self._albums.delete(access.album.id)
+        self._albums.delete(access.album.id, access.album.owner_id)
         self._unit_of_work.commit()

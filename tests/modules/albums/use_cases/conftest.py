@@ -70,12 +70,14 @@ class FakeAlbumGateway:
         return found[:limit]
 
     def save(self, album: Album) -> Album:
+        assert self.albums[album.id].owner_id == album.owner_id
         saved = replace(album, updated_at=album.updated_at + timedelta(minutes=1))
         self.albums[album.id] = saved
         return saved
 
-    def delete(self, album_id: uuid.UUID) -> None:
-        self.albums.pop(album_id)
+    def delete(self, album_id: uuid.UUID, owner_id: uuid.UUID) -> None:
+        if self.albums[album_id].owner_id == owner_id:
+            self.albums.pop(album_id)
 
 
 class FakeUnitOfWork:

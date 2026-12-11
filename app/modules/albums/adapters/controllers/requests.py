@@ -84,8 +84,8 @@ class UpdateAlbumRequest(BaseModel):
     """Lo que no llega no cambia (HU-04).
 
     La categoría que llega reemplaza a la anterior, sea base o propia: basta
-    mandar una. Las dos a la vez, o null, dan 422. La fecha completa se revisa
-    en la entidad, junto con la que ya está guardada.
+    mandar una (la otra puede llegar en null). Las dos con valor, o solo null,
+    dan 422. La fecha completa se revisa en la entidad, junto con la guardada.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -106,8 +106,8 @@ class UpdateAlbumRequest(BaseModel):
             )
         if sent & {"base_category", "custom_category"}:
             _one_category(self.base_category, self.custom_category)
-        if {"date_start", "date_end"} <= sent:
-            _check_dates(self.date_start, self.date_end)
+        # Las fechas no se revisan aquí: la entidad las junta con las guardadas
+        # y responde siempre invalid_album_dates (un solo código por regla).
         return self
 
     def to_changes(self) -> AlbumChanges:

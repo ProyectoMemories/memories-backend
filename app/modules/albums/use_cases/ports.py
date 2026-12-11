@@ -41,10 +41,12 @@ class AlbumGateway(Protocol):
         ...
 
     def save(self, album: Album) -> Album:
-        """Guarda los cambios y devuelve el álbum con su updated_at nuevo.
-        Lanza AlbumNameTakenError como add."""
+        """Guarda los cambios, solo si album.owner_id sigue siendo el dueño, y
+        devuelve el álbum con su updated_at nuevo. Lanza AlbumNameTakenError
+        como add."""
         ...
 
-    def delete(self, album_id: uuid.UUID) -> None:
-        """Borra el álbum; la base borra en cascada su contenido (RN-26)."""
+    def delete(self, album_id: uuid.UUID, owner_id: uuid.UUID) -> None:
+        """Borra el álbum si es de ese dueño; la base borra en cascada su
+        contenido (RN-26)."""
         ...
