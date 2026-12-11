@@ -450,7 +450,8 @@ con `revoked_at`; si ya no estaba pendiente, 204 igual).
 ### 9.3 Capas
 
 ```
-entities/invitation.py        Invitation (pendiente, vencida, accept, revoke) y sus errores
+entities/invitation.py        Invitation (pendiente, check_can_accept, accept) y sus errores;
+                              anular es un UPDATE del gateway (revoke, revoke_pending_to)
 use_cases/member_ports.py     InvitationGateway, MemberGateway (count, has_email, add),
                               PeopleDirectory (Person), InvitationTokens (crear y hashear);
                               aparte de ports.py para no pasar de ~150 líneas
@@ -528,6 +529,20 @@ frameworks/composition.py     arma todo; el mailer recibe EmailSender y WEB_APP_
   pendientes por álbum queda para después si hace falta.
 - **Correo que no llega:** el dueño ve la invitación pendiente y puede
   invitar otra vez; no hay reintentos solos (D74).
+- **Reinvitar mientras se acepta:** `revoke_pending_to` pone las condiciones
+  de pendiente en el `WHERE` del `UPDATE`, así una fila que otra transacción
+  acaba de marcar como usada no se anula (test con dos sesiones).
+- **Riesgo aceptado:** en esa misma carrera puede quedar una invitación nueva
+  pendiente para alguien que ya es miembro. Ocupa un lugar hasta que vence
+  (24 h) o el dueño la anula, y aceptarla no cambia su rol
+  (`find_for_user` lo encuentra primero).
+- **Nombres con saltos de línea:** el asunto del correo se arma en una sola
+  línea. [PROPUESTA] que el tipo `Name` rechace saltos de línea al registrarse
+  (cambio de auth y users, fuera de A3).
+- **Token en la URL web:** el frontend debe quitarlo de la barra apenas lo
+  lee (nota para la spec del frontend de A3).
+- **Límite de invitaciones:** cuenta todos los intentos, también los que
+  fallan (409, 422), igual que los otros límites (D77).
 
 ## 10. A3b · Miembros
 
