@@ -53,7 +53,7 @@ aprobada por Victor el 2026-12-11 (D96, P1 a P8).
 - [x] `AlbumInvitationRecord`, `PersonRecord`, gateways y `SecretInvitationTokens` · tests contra PostgreSQL (incluye el bloqueo al aceptar)
 - [x] Límite de 10 invitaciones por minuto por cuenta (segundo contador de D77) · tests
 - [x] Controller de invitaciones, presenter y composición · tests de la API con tres cuentas (RNF-02)
-- [ ] README y guía del backend en Drive; Lista de requisitos (RF-07 y RF-21 en curso)
+- [x] README y guía del backend en Drive; Lista de requisitos (RF-07 y RF-21 en curso)
 - [ ] Prueba manual en `/docs` y Mailpit contra el Docker local
 
 ## A3b · Miembros (RF-27, RF-32, RN-27, RN-69, RN-70)
