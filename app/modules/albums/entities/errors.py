@@ -40,3 +40,9 @@ class InvalidTagError(BusinessRuleError):
     message = (
         "La etiqueta debe tener de 1 a 50 letras, números o guion bajo, sin espacios."
     )
+
+
+class TooManyTagsError(BusinessRuleError):
+    # RN-75: hasta 10 etiquetas por álbum (D95).
+    code = "too_many_tags"
+    message = "Un álbum puede tener hasta 10 etiquetas."

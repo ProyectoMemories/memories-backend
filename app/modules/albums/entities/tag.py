@@ -1,8 +1,8 @@
 """Etiquetas del álbum (RF-29): funcionan como hashtags.
 
-Reglas: RN-41 (formato), RN-53 (solo en álbumes, sin máximo), RN-72 (quién las
-quita) y RN-73 (en minúsculas). RN-74 (borrar las que nadie usa) la cumple la
-base con un trigger (D94).
+Reglas: RN-41 (formato), RN-53 (solo en álbumes), RN-72 (quién las quita),
+RN-73 (en minúsculas) y RN-75 (hasta 10 por álbum). RN-74 (borrar las que
+nadie usa) la cumple la base con un trigger (D94).
 """
 
 import unicodedata
@@ -10,9 +10,10 @@ import uuid
 from dataclasses import dataclass
 
 from app.modules.albums.entities.album import AlbumRole
-from app.modules.albums.entities.errors import InvalidTagError
+from app.modules.albums.entities.errors import InvalidTagError, TooManyTagsError
 
 TAG_MAX = 50
+ALBUM_TAG_LIMIT = 10
 
 
 def _allowed(char: str) -> bool:
@@ -54,3 +55,9 @@ class AlbumTag:
 def can_add_tags(role: AlbumRole) -> bool:
     """RN-05: ponen etiquetas el dueño y los editores."""
     return role in (AlbumRole.OWNER, AlbumRole.EDITOR)
+
+
+def check_room_for(current: list[AlbumTag], name: TagName) -> None:
+    """RN-75: un álbum no pasa de 10 etiquetas. Una que ya tiene no cuenta."""
+    if len(current) >= ALBUM_TAG_LIMIT and all(tag.name != name for tag in current):
+        raise TooManyTagsError()
