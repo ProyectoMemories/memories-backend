@@ -36,5 +36,5 @@ aprobada por Victor el 2026-12-11.
 - [x] D95 en el 01 y RN-75 en el 05 (aprobadas por Victor el 2026-12-11)
 - [x] `ALBUM_TAG_LIMIT`, `check_room_for` y `TooManyTagsError` · tests de la entidad
 - [x] `AddAlbumTag` revisa el tope antes de agregar · tests con dobles (incluye lector con 10)
-- [ ] 422 `too_many_tags` en el POST y en el OpenAPI · tests de la API contra PostgreSQL
+- [x] 422 `too_many_tags` en el POST y en el OpenAPI · tests de la API contra PostgreSQL
 - [ ] README y guía del backend en Drive
