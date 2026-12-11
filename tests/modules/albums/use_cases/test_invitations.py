@@ -3,12 +3,11 @@
 Reglas: RN-05, RN-28, RN-76, RN-77, RN-80; D60, D93, D96.
 """
 
-import uuid
 from datetime import timedelta
 
 import pytest
 
-from app.modules.albums.entities.album import AlbumDates, AlbumRole, Category
+from app.modules.albums.entities.album import AlbumRole
 from app.modules.albums.entities.errors import (
     AlbumFullError,
     AlbumNotFoundError,
@@ -17,47 +16,7 @@ from app.modules.albums.entities.errors import (
     CannotInviteYourselfError,
     InvitationNotFoundError,
 )
-from app.modules.albums.use_cases.create_album import NewAlbum
-from tests.modules.albums.use_cases.conftest import AlbumsKit
-
-OWNER_EMAIL = "victor@ejemplo.pe"
-
-
-class Scene:
-    """Un álbum de Victor y lo que hace falta para invitar."""
-
-    def __init__(self, kit: AlbumsKit) -> None:
-        self.kit = kit
-        self.owner = kit.people.register(OWNER_EMAIL, "Victor")
-        new = NewAlbum(
-            "Viaje a Cusco", Category.of_custom("Viajes"), None, AlbumDates()
-        )
-        self.album = kit.create_album().execute(self.owner, new).album.id
-
-    def invite(
-        self,
-        email: str = "ana@ejemplo.pe",
-        role: AlbumRole = AlbumRole.EDITOR,
-        by: uuid.UUID | None = None,
-    ) -> None:
-        user = by or self.owner
-        user_email = self.kit.people.email_of(user) or "x@ejemplo.pe"
-        self.kit.invite_member().execute(user, user_email, self.album, email, role)
-
-    def join(self, email: str, role: AlbumRole = AlbumRole.VIEWER) -> uuid.UUID:
-        user = self.kit.people.register(email)
-        self.kit.albums.members[(self.album, user)] = role
-        return user
-
-    def pending(self) -> list[tuple[str, AlbumRole]]:
-        found = self.kit.list_invitations().execute(self.owner, self.album)
-        return [(i.email, i.role) for i in found]
-
-
-@pytest.fixture
-def scene(kit: AlbumsKit) -> Scene:
-    return Scene(kit)
-
+from tests.modules.albums.use_cases.conftest import Scene
 
 # ─── InviteMember ─────────────────────────────────────────────────────────
 

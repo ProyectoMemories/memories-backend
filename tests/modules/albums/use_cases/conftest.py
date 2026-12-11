@@ -6,16 +6,20 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.modules.albums.entities.album import Album, AlbumRole
+from app.modules.albums.entities.album import Album, AlbumDates, AlbumRole, Category
 from app.modules.albums.entities.errors import AlbumNameTakenError
 from app.modules.albums.entities.invitation import Invitation
 from app.modules.albums.entities.tag import AlbumTag, TagName
+from app.modules.albums.use_cases.accept_invitation import (
+    AcceptInvitation,
+    PreviewInvitation,
+)
 from app.modules.albums.use_cases.album_invitations import (
     ListInvitations,
     RevokeInvitation,
 )
 from app.modules.albums.use_cases.album_tags import AddAlbumTag, RemoveAlbumTag
-from app.modules.albums.use_cases.create_album import CreateAlbum
+from app.modules.albums.use_cases.create_album import CreateAlbum, NewAlbum
 from app.modules.albums.use_cases.delete_album import DeleteAlbum
 from app.modules.albums.use_cases.get_album import GetAlbum
 from app.modules.albums.use_cases.invitation_mailer import InvitationMailer
@@ -287,6 +291,21 @@ class AlbumsKit:
     def list_invitations(self) -> ListInvitations:
         return ListInvitations(self.albums, self.invitations, self.clock)
 
+    def preview_invitation(self) -> PreviewInvitation:
+        return PreviewInvitation(self.invitations, self.tokens, self.people, self.clock)
+
+    def accept_invitation(self) -> AcceptInvitation:
+        return AcceptInvitation(
+            self.albums,
+            self.members,
+            self.invitations,
+            self.people,
+            self.tokens,
+            self.mailer,
+            self.unit_of_work,
+            self.clock,
+        )
+
     def revoke_invitation(self) -> RevokeInvitation:
         return RevokeInvitation(
             self.albums, self.invitations, self.unit_of_work, self.clock
@@ -296,3 +315,42 @@ class AlbumsKit:
 @pytest.fixture
 def kit() -> AlbumsKit:
     return AlbumsKit()
+
+
+OWNER_EMAIL = "victor@ejemplo.pe"
+
+
+class Scene:
+    """Un álbum de Victor y lo que hace falta para invitar."""
+
+    def __init__(self, kit: AlbumsKit) -> None:
+        self.kit = kit
+        self.owner = kit.people.register(OWNER_EMAIL, "Victor")
+        new = NewAlbum(
+            "Viaje a Cusco", Category.of_custom("Viajes"), None, AlbumDates()
+        )
+        self.album = kit.create_album().execute(self.owner, new).album.id
+
+    def invite(
+        self,
+        email: str = "ana@ejemplo.pe",
+        role: AlbumRole = AlbumRole.EDITOR,
+        by: uuid.UUID | None = None,
+    ) -> None:
+        user = by or self.owner
+        user_email = self.kit.people.email_of(user) or "x@ejemplo.pe"
+        self.kit.invite_member().execute(user, user_email, self.album, email, role)
+
+    def join(self, email: str, role: AlbumRole = AlbumRole.VIEWER) -> uuid.UUID:
+        user = self.kit.people.register(email)
+        self.kit.albums.members[(self.album, user)] = role
+        return user
+
+    def pending(self) -> list[tuple[str, AlbumRole]]:
+        found = self.kit.list_invitations().execute(self.owner, self.album)
+        return [(i.email, i.role) for i in found]
+
+
+@pytest.fixture
+def scene(kit: AlbumsKit) -> Scene:
+    return Scene(kit)
