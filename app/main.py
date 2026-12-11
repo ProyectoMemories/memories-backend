@@ -44,6 +44,10 @@ class HealthResponse(BaseModel):
     status: Literal["ok"]
 
 
+# Invitaciones a álbumes por cuenta y por minuto (D96, P5).
+INVITATIONS_PER_MINUTE = 10
+
+
 def open_request_scope(
     request: Request, background_tasks: BackgroundTasks
 ) -> Iterator[None]:
@@ -83,6 +87,10 @@ def create_app(
     app.state.settings = settings
     app.state.sessionmaker = create_sessionmaker(settings.database_url)
     app.state.rate_limiter = _build_rate_limiter(settings)
+    # Otro contador: las invitaciones se cuentan por cuenta y con otro tope (D96).
+    app.state.invitation_rate_limiter = _build_rate_limiter(
+        settings, limit=INVITATIONS_PER_MINUTE
+    )
     app.state.email_sender = email_sender
     app.state.auth_module = AuthModule(settings, email_sender)
     app.state.users_module = UsersModule()
@@ -99,13 +107,17 @@ def create_app(
     return app
 
 
-def _build_rate_limiter(settings: Settings) -> RateLimit:
-    """Redis si hay REDIS_URL (conteo común a todos los procesos, D77)."""
-    in_memory = InMemoryRateLimiter()
+def _build_rate_limiter(settings: Settings, limit: int = 5) -> RateLimit:
+    """Redis si hay REDIS_URL (conteo común a todos los procesos, D77).
+
+    `limit` intentos por minuto: 5 por IP en auth (D62-F) y 10 invitaciones
+    por cuenta en albums (D96).
+    """
+    in_memory = InMemoryRateLimiter(limit=limit)
     if settings.redis_url is None:
         return in_memory
     client = connect_redis(settings.redis_url.get_secret_value())
-    return RedisRateLimiter(client, fallback=in_memory)
+    return RedisRateLimiter(client, fallback=in_memory, limit=limit)
 
 
 def _configure_app_logging() -> None:
