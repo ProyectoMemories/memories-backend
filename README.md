@@ -485,6 +485,10 @@ Con el álbum del paso anterior (créalo de nuevo si lo borraste):
 5. `DELETE /api/v1/albums/{id}/tags/cusco` con la primera cuenta: **204**
    (también si el álbum no la tenía). El álbum de la otra cuenta la conserva.
    Cuando ningún álbum usa una etiqueta, la base la borra sola (RN-74, D94).
+6. **Tope de 10 (RN-75, D95):** pon 10 etiquetas distintas (`t0` a `t9`). La
+   11.ª da **422** `too_many_tags` ("Un álbum puede tener hasta 10
+   etiquetas."). Repetir una de las 10 (`#T3`) da **200**. Quita una y la
+   nueva entra.
 
 Quitar: el dueño quita cualquiera; un editor, solo las que puso él (RN-72).
 Eso se podrá probar cuando existan miembros (A3).

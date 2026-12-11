@@ -1,4 +1,4 @@
-"""Reglas de las etiquetas (RN-41, RN-72, RN-73)."""
+"""Reglas de las etiquetas (RN-41, RN-72, RN-73, RN-75)."""
 
 import unicodedata
 import uuid
@@ -6,8 +6,14 @@ import uuid
 import pytest
 
 from app.modules.albums.entities.album import AlbumRole
-from app.modules.albums.entities.errors import InvalidTagError
-from app.modules.albums.entities.tag import AlbumTag, TagName, can_add_tags
+from app.modules.albums.entities.errors import InvalidTagError, TooManyTagsError
+from app.modules.albums.entities.tag import (
+    ALBUM_TAG_LIMIT,
+    AlbumTag,
+    TagName,
+    can_add_tags,
+    check_room_for,
+)
 
 
 @pytest.mark.parametrize(
@@ -72,3 +78,21 @@ def test_quien_puede_quitar_una_etiqueta() -> None:
     assert not theirs.can_remove(AlbumRole.EDITOR, me)
     assert not orphan.can_remove(AlbumRole.EDITOR, me)
     assert not mine.can_remove(AlbumRole.VIEWER, me)
+
+
+def _tags(count: int) -> list[AlbumTag]:
+    return [AlbumTag(TagName.parse(f"t{n}"), added_by=None) for n in range(count)]
+
+
+def test_con_9_cabe_una_mas() -> None:  # RN-75
+    check_room_for(_tags(ALBUM_TAG_LIMIT - 1), TagName.parse("nueva"))
+
+
+def test_con_10_no_cabe_una_nueva() -> None:  # RN-75
+    assert ALBUM_TAG_LIMIT == 10
+    with pytest.raises(TooManyTagsError):
+        check_room_for(_tags(10), TagName.parse("nueva"))
+
+
+def test_con_10_repetir_una_que_ya_esta_no_cuenta() -> None:
+    check_room_for(_tags(10), TagName.parse("#T3"))

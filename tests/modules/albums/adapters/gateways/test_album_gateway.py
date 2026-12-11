@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 from sqlalchemy import create_engine, text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from app.modules.albums.adapters.gateways.album_gateway import SqlAlbumGateway
@@ -91,6 +92,29 @@ def test_categoria_personalizada_y_sin_fecha(
     access = gateway.find_for_user(album.id, ana, for_update=True)
 
     assert access is not None and access.album == album
+
+
+def test_for_update_bloquea_el_album_hasta_confirmar(
+    migrated_db: str, database_url: str
+) -> None:
+    """Dos pedidos sobre el mismo álbum van de a uno: el tope de etiquetas
+    (RN-75) y quitar/poner cuentan sobre datos al día (HU-09)."""
+    engine = create_engine(database_url)
+    with Session(engine) as setup:
+        ana = _user(setup, "bloqueo")
+        album = _album(ana)
+        SqlAlbumGateway(setup).add(album)
+        setup.commit()
+    try:
+        with Session(engine) as first, Session(engine) as second:
+            assert SqlAlbumGateway(first).find_for_user(album.id, ana, for_update=True)
+            second.execute(text("SET LOCAL lock_timeout = '200ms'"))
+            with pytest.raises(OperationalError, match="lock"):
+                SqlAlbumGateway(second).find_for_user(album.id, ana, for_update=True)
+    finally:
+        with engine.begin() as connection:
+            connection.execute(text("DELETE FROM app_user WHERE id = :id"), {"id": ana})
+        engine.dispose()
 
 
 def test_otra_cuenta_no_lo_encuentra(

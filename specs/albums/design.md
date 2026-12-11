@@ -327,5 +327,56 @@ adapters/presenters/      TagResponse, AlbumTagsResponse; la lista usa
   por cada `album_tag` borrada.** Purgar una cuenta con cientos de etiquetas
   es más lento, pero ocurre poco. Si se vuelve un problema, se cambia a un
   trigger por sentencia con tabla de transición (nueva versión del modelo).
-- **Sin máximo por álbum (RN-53):** alguien podría poner miles. Se acepta en
-  el MVP; si pasa, se propone un tope (regla nueva).
+- **Sin máximo por álbum (RN-53):** alguien podría poner miles. Resuelto en
+  A2b con el tope de 10 (RN-75, D95; §8).
+
+## 8. A2b · Tope de etiquetas (RN-75, D95)
+
+### 8.1 Contrato de la API
+
+Solo cambia `POST /api/v1/albums/{album_id}/tags`: si el álbum ya tiene 10
+etiquetas y la que llega no está entre ellas, responde 422:
+
+```json
+{"code": "too_many_tags", "message": "Un álbum puede tener hasta 10 etiquetas."}
+```
+
+El orden de las revisiones no cambia: el formato lo revisa Pydantic antes de
+entrar al endpoint (422 `validation_error`; no depende del álbum, así que no
+revela nada); después, en el caso de uso, el acceso (404), el rol (403) y al
+final el tope. Una etiqueta que el álbum ya tiene responde 200 aunque haya 10.
+No cambia el modelo físico ni la `0001`: el tope lo revisa la API.
+
+### 8.2 Capas
+
+- **entities/tag.py:** `ALBUM_TAG_LIMIT = 10` y
+  `check_room_for(current: list[AlbumTag], name: TagName)`, que lanza
+  `TooManyTagsError` si `name` no está en `current` y ya hay 10. Es una regla
+  pura (RN-75), con su test.
+- **entities/errors.py:** `TooManyTagsError(BusinessRuleError)` con `code =
+  "too_many_tags"` → 422 por su categoría (`error_presenter`).
+- **use_cases/album_tags.py:** `AddAlbumTag.execute` lee `tags_of(album)` y
+  llama a `check_room_for` antes de `add`. La fila del álbum ya está
+  bloqueada (`find_for_user(..., for_update=True)`), así que dos pedidos al
+  mismo álbum van de a uno y el conteo no se queda viejo.
+- **adapters/controllers:** el 422 nuevo se documenta en `responses` del POST
+  para que el cliente generado lo conozca.
+
+### 8.3 Pruebas
+
+- Entidad: con 9 deja pasar; con 10 y una nueva lanza; con 10 y una que ya
+  está no lanza.
+- Caso de uso con dobles: con 10 no llama a `add` ni a `commit`; un lector con
+  10 recibe 403 y otra cuenta 404, no el error del tope.
+- Gateway contra PostgreSQL: `find_for_user(..., for_update=True)` bloquea la
+  fila del álbum hasta confirmar (una segunda conexión espera y, con
+  `lock_timeout`, falla). Es lo que hace que dos pedidos a la vez no pasen de
+  10 (HU-09).
+- API contra PostgreSQL: poner 10, la 11 da 422 `too_many_tags`; repetir una
+  de las 10 da 200; quitar una y poner otra funciona.
+
+### 8.4 Riesgos
+
+- **Álbumes con más de 10 de antes:** solo en bases locales de prueba (no hay
+  datos reales, D64). La API no las borra: el álbum las sigue mostrando y no
+  deja agregar hasta quedar por debajo de 10.

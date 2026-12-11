@@ -1,4 +1,4 @@
-"""Interactores de A2 con dobles (HU-06 a HU-08; RN-05, RN-72, D60, D93)."""
+"""Interactores de A2 con dobles (HU-06 a HU-09; RN-05, RN-72, RN-75, D60, D93)."""
 
 import uuid
 
@@ -13,8 +13,9 @@ from app.modules.albums.entities.album import (
 from app.modules.albums.entities.errors import (
     AlbumNotFoundError,
     AlbumPermissionDeniedError,
+    TooManyTagsError,
 )
-from app.modules.albums.entities.tag import TagName
+from app.modules.albums.entities.tag import ALBUM_TAG_LIMIT, TagName
 from app.modules.albums.use_cases.create_album import NewAlbum
 from app.modules.albums.use_cases.ports import VisibleTag
 from app.modules.albums.use_cases.update_album import AlbumChanges
@@ -49,6 +50,50 @@ def test_pone_etiquetas_y_devuelve_la_lista_en_orden(kit: AlbumsKit) -> None:
     assert tags == (VisibleTag("cusco", True), VisibleTag("promo", True))
     assert kit.albums.locked.count(album_id) == 2
     assert kit.unit_of_work.commits == commits + 2
+
+
+def _fill(kit: AlbumsKit, album_id: uuid.UUID) -> None:
+    for n in range(ALBUM_TAG_LIMIT):
+        kit.add_album_tag().execute(ANA, album_id, TagName.parse(f"t{n}"))
+
+
+def test_con_10_etiquetas_no_agrega_otra_ni_confirma(kit: AlbumsKit) -> None:
+    # RN-75
+    album_id = _album(kit)
+    _fill(kit, album_id)
+    commits = kit.unit_of_work.commits
+
+    with pytest.raises(TooManyTagsError):
+        kit.add_album_tag().execute(ANA, album_id, CUSCO)
+
+    assert len(kit.tags.tags_of(album_id)) == ALBUM_TAG_LIMIT
+    assert kit.unit_of_work.commits == commits
+
+
+def test_con_10_repetir_una_responde_la_lista(kit: AlbumsKit) -> None:
+    album_id = _album(kit)
+    _fill(kit, album_id)
+
+    tags = kit.add_album_tag().execute(ANA, album_id, TagName.parse("#T0"))
+
+    assert len(tags) == ALBUM_TAG_LIMIT
+
+
+def test_con_10_el_lector_recibe_403_y_no_el_tope(kit: AlbumsKit) -> None:
+    album_id = _album(kit)
+    _fill(kit, album_id)
+    _member(kit, album_id, AlbumRole.VIEWER)
+
+    with pytest.raises(AlbumPermissionDeniedError):
+        kit.add_album_tag().execute(LUIS, album_id, CUSCO)
+
+
+def test_con_10_otra_cuenta_recibe_404_y_no_el_tope(kit: AlbumsKit) -> None:
+    album_id = _album(kit)
+    _fill(kit, album_id)
+
+    with pytest.raises(AlbumNotFoundError):
+        kit.add_album_tag().execute(LUIS, album_id, CUSCO)
 
 
 def test_repetir_una_etiqueta_no_la_duplica(kit: AlbumsKit) -> None:

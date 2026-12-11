@@ -154,7 +154,8 @@ agruparlo después.
   punto, un emoji), **cuando** lo agrego, **entonces** recibo 422
   `validation_error` (RN-41). Se aceptan un `#` al inicio y espacios a los
   lados, que se quitan.
-- No hay máximo de etiquetas por álbum (RN-53).
+- Hasta 10 etiquetas por álbum (RN-75, D95; ver HU-09). Antes no había
+  máximo (RN-53).
 - **Dado** un álbum en el que soy lector (desde A3), **cuando** intento
   etiquetarlo, **entonces** recibo 403 `album_permission_denied` (RN-05,
   D93). **Dado** un álbum ajeno, recibo 404 `not_found` (D60).
@@ -182,6 +183,35 @@ agruparlo después.
   desaparecen (RN-74).
 - **Dado** dos cuentas con la etiqueta `cusco`, **cuando** una la quita de su
   álbum, **entonces** la otra la conserva (RNF-02).
+
+## A2b · Tope de etiquetas
+
+Regla nueva, aprobada por Victor el 2026-12-11 y registrada en el 05 (D95 en
+el 01):
+
+- **RN-75** Un álbum tiene como máximo 10 etiquetas. Volver a poner una que
+  ya tiene no cuenta. Reemplaza el "No hay máximo por álbum" de RN-53.
+
+Fuera de A2b (D95): filtrar palabras malsonantes. Los álbumes son privados y
+los filtros fallan con palabras inocentes; se revisa más adelante.
+
+### HU-09 No pasar de 10 etiquetas (RF-29, RN-75, A2b)
+
+- **Dado** un álbum con 9 etiquetas, **cuando** agrego una nueva,
+  **entonces** queda con 10 y recibo la lista.
+- **Dado** un álbum con 10 etiquetas, **cuando** agrego una que no tiene,
+  **entonces** recibo 422 `too_many_tags` ("Un álbum puede tener hasta 10
+  etiquetas.") y el álbum queda igual.
+- **Dado** un álbum con 10 etiquetas, **cuando** agrego una que ya tiene
+  (con cualquier mayúscula o con `#`), **entonces** recibo 200 con la misma
+  lista: no cuenta como nueva.
+- **Dado** un álbum con 10 etiquetas, **cuando** quito una y agrego otra,
+  **entonces** se guarda.
+- **Dado** dos personas que agregan la etiqueta número 10 y la 11 a la vez,
+  **entonces** solo una entra y la otra recibe 422: el álbum nunca pasa de
+  10.
+- Los permisos y errores de HU-06 siguen igual y se revisan antes del tope:
+  un lector recibe 403 y un álbum ajeno 404, aunque tenga 10.
 
 ## Fuera de A1
 

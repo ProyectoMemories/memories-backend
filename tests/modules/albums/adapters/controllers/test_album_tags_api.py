@@ -1,4 +1,4 @@
-"""/api/v1/albums/{id}/tags contra PostgreSQL (A2: HU-06 a HU-08; RN-72 a RN-74,
+"""/api/v1/albums/{id}/tags contra PostgreSQL (A2: HU-06 a HU-09; RN-72 a RN-75,
 D60, D94, RNF-02). Los editores y lectores llegan con compartir; sus casos se
 prueban en los casos de uso."""
 
@@ -198,3 +198,51 @@ def test_sin_sesion_da_401(db_client: TestClient) -> None:
     ]
 
     assert [r.status_code for r in responses] == [401, 401]
+
+
+def test_no_pasa_de_10_etiquetas(
+    db_client: TestClient, ana: dict[str, str]
+) -> None:  # HU-09, RN-75
+    album_id = _create(db_client, ana)
+    for n in range(10):
+        assert _tag(db_client, ana, album_id, f"t{n}").status_code == 200
+
+    response = _tag(db_client, ana, album_id, "once")
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "too_many_tags"
+    detail = db_client.get(f"{ALBUMS}/{album_id}", headers=bearer(ana)).json()
+    assert len(detail["tags"]) == 10
+    assert "once" not in _names(detail)
+
+
+def test_con_10_repetir_una_responde_200(
+    db_client: TestClient, ana: dict[str, str]
+) -> None:  # HU-09
+    album_id = _create(db_client, ana)
+    for n in range(10):
+        _tag(db_client, ana, album_id, f"t{n}")
+
+    response = _tag(db_client, ana, album_id, "#T3")
+
+    assert response.status_code == 200
+    assert len(response.json()["tags"]) == 10
+
+
+def test_con_10_quitar_una_deja_poner_otra(
+    db_client: TestClient, ana: dict[str, str]
+) -> None:  # HU-09
+    album_id = _create(db_client, ana)
+    for n in range(10):
+        _tag(db_client, ana, album_id, f"t{n}")
+
+    removed = db_client.delete(f"{ALBUMS}/{album_id}/tags/t0", headers=bearer(ana))
+    response = _tag(db_client, ana, album_id, "nueva")
+
+    assert removed.status_code == 204
+    assert response.status_code == 200
+    assert "nueva" in _names(response.json())
+
+
+def _names(body: dict[str, Any]) -> list[str]:
+    return [tag["name"] for tag in body["tags"]]

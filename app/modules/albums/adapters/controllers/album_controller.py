@@ -128,17 +128,30 @@ _INVALID_TAG = {
     "model": ValidationErrorResponse | ErrorResponse,
     "description": "Etiqueta con formato inválido (RN-41)",
 }
+_CANNOT_ADD_TAG = {
+    "model": ValidationErrorResponse | ErrorResponse,
+    "description": (
+        "Etiqueta con formato inválido (RN-41), o el álbum ya tiene 10 "
+        "etiquetas (too_many_tags, RN-75)"
+    ),
+}
 
 
 @router.post(
     "/{album_id}/tags",
-    responses={401: _UNAUTHORIZED, 403: _FORBIDDEN, 404: _NOT_FOUND, 422: _INVALID_TAG},
+    responses={
+        401: _UNAUTHORIZED,
+        403: _FORBIDDEN,
+        404: _NOT_FOUND,
+        422: _CANNOT_ADD_TAG,
+    },
 )
 def add_album_tag(
     album_id: uuid.UUID, body: AddTagRequest, user: CurrentUser, use_cases: UseCases
 ) -> AlbumTagsResponse:
     """Pone una etiqueta; el dueño y los editores (HU-06, RN-05). Si ya estaba,
-    no cambia nada. Devuelve las etiquetas del álbum."""
+    no cambia nada. Hasta 10 por álbum (HU-09, RN-75). Devuelve las etiquetas
+    del álbum."""
     tags = use_cases.add_album_tag().execute(user.id, album_id, body.to_tag_name())
     return present_album_tags(tags)
 
