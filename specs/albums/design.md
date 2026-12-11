@@ -206,7 +206,7 @@ app/modules/albums/
 
 | # | Decisión | Por qué |
 |---|---|---|
-| **[PROPUESTA D94]** | Modelo físico v1.7, editando la 0001 (D64): (1) `ck_tag_name_lowercase CHECK (name = lower(name))` en `tag` (RN-73); (2) un trigger `AFTER DELETE ON album_tag FOR EACH ROW` que borra la fila de `tag` si ya ningún `album_tag` la usa (RN-74). Cada integrante recrea su base local. | El trigger cubre los tres caminos por los que una etiqueta queda sin uso: quitarla (albums), borrar el álbum (cascada) y purgar la cuenta (cascada desde auth, que no puede depender de albums, D69). En código habría que repetirlo en tres lugares y uno quedaría en el módulo equivocado. El CHECK garantiza RN-73 aunque alguien escriba en la base sin pasar por la API. |
+| **D94** (aprobada por Victor el 2026-12-11, registrada en el 01) | Modelo físico v1.7, editando la 0001 (D64): (1) `ck_tag_name_lowercase CHECK (name = lower(name))` en `tag` (RN-73); (2) un trigger `AFTER DELETE ON album_tag FOR EACH ROW` que borra la fila de `tag` si ya ningún `album_tag` la usa (RN-74). Cada integrante recrea su base local. | El trigger cubre los tres caminos por los que una etiqueta queda sin uso: quitarla (albums), borrar el álbum (cascada) y purgar la cuenta (cascada desde auth, que no puede depender de albums, D69). En código habría que repetirlo en tres lugares y uno quedaría en el módulo equivocado. El CHECK garantiza RN-73 aunque alguien escriba en la base sin pasar por la API. |
 
 ### 7.2 Contrato de la API
 

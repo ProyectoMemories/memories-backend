@@ -16,9 +16,8 @@
   **no cambia** el modelo.
 - Estado: A1 **aprobada** por Victor el 2026-12-10 (D93, orden por creación y
   confirmar el borrado escribiendo el nombre) y **hecha** (backend PR #40,
-  frontend PR #30). A2 **en revisión**: reglas nuevas respondidas por Victor
-  el 2026-12-11 (quién quita etiquetas, minúsculas y borrar las que nadie
-  usa); falta aprobar la spec y D94. A3 a A5: por detallar.
+  frontend PR #30). A2 **aprobada** por Victor el 2026-12-11, con D94 y RN-72 a
+  RN-74 (registradas en el 01 y el 05). A3 a A5: por detallar.
 
 Entregas (un PR del backend y luego uno del frontend por cada una, D78):
 
@@ -124,16 +123,15 @@ Como dueño, quiero borrar un álbum que ya no quiero.
 
 ## A2 · Etiquetas
 
-Reglas nuevas, respondidas por Victor el 2026-12-11 (van al 05 al aprobar la
-spec):
+Reglas nuevas, aprobadas por Victor el 2026-12-11 y registradas en el 05:
 
-- **[PROPUESTA RN-72]** El dueño quita cualquier etiqueta de su álbum; un
+- **RN-72** El dueño quita cualquier etiqueta de su álbum; un
   editor quita solo las que puso él. Si quien la puso ya no existe, solo la
   quita el dueño. Mismo criterio que fotos y descripciones (RN-54).
-- **[PROPUESTA RN-73]** Las etiquetas se guardan y se muestran en minúsculas:
+- **RN-73** Las etiquetas se guardan y se muestran en minúsculas:
   `#Cusco` y `#CUSCO` son `#cusco`. Precisa RN-41 ("no distinguen
   mayúsculas").
-- **[PROPUESTA RN-74]** Una etiqueta que ya no usa ningún álbum se borra (al
+- **RN-74** Una etiqueta que ya no usa ningún álbum se borra (al
   quitarla, al borrar el álbum o al purgar la cuenta): de una cuenta
   eliminada no queda nada (Ley 29733, RN-14).
 
