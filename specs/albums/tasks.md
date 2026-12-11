@@ -10,6 +10,6 @@ de cada commit. Las tareas de A2 a A5 se escriben al aprobar su diseño.
 - [x] Puerto `AlbumGateway` y casos de uso `CreateAlbum`, `ListMyAlbums`, `GetAlbum`, `UpdateAlbum` y `DeleteAlbum` · tests de los interactores con dobles
 - [x] `AlbumRecord`, `AlbumMemberRecord` y `SqlAlbumGateway` (con `find_for_user`, la lista por páginas y el índice único → `AlbumNameTakenError`) · tests contra PostgreSQL
 - [x] Controller `/api/v1/albums` (POST, GET lista, GET, PATCH, DELETE), presenter y composición en `main.py` · tests de la API, incluidas las de acceso entre cuentas (RNF-02)
-- [ ] README y guía del backend en Drive: módulo nuevo, endpoints y cómo probarlos en `/docs`
+- [x] README y guía del backend en Drive: módulo nuevo, endpoints y cómo probarlos en `/docs`
 - [x] D93 registrada en el 01 (aprobada por Victor el 2026-12-10)
 - [ ] Prueba manual en `/docs` contra el Docker local
