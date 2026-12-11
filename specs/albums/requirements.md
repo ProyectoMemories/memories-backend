@@ -95,7 +95,9 @@ Como dueño, quiero corregir los datos de mi álbum.
   borra.
 - **Dado** el cambio, **cuando** lo guardo, **entonces** se aplican las mismas
   reglas que al crear: nombre único (409 `album_name_taken`), una sola
-  categoría, largos y fechas válidas (422).
+  categoría, largos y fechas válidas (422). La categoría que mando reemplaza a
+  la anterior. La fecha se revisa junto con la guardada: si el inicio nuevo
+  queda después del fin guardado, recibo 422 `invalid_album_dates`.
 - **Dado** un álbum en el que soy editor o lector (desde A3), **cuando**
   intento editarlo, **entonces** recibo 403 `album_permission_denied` (RN-05,
   D93).

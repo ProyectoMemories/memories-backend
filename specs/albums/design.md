@@ -85,9 +85,12 @@ existe o no tengo acceso (D60).
 
 - Solo los campos que se mandan. `description`, `date_start` y `date_end`
   aceptan `null` para borrarlos (borrar `date_start` exige borrar `date_end`).
-- Cambiar de categoría base a personalizada (o al revés) se hace mandando la
-  nueva y `null` en la otra; el resultado debe tener exactamente una (422 si
-  no).
+- La categoría que llega reemplaza a la anterior, sea base o propia: basta
+  mandar `base_category` o `custom_category`. Las dos a la vez, o `null`, dan
+  422 `validation_error`.
+- La fecha se revisa completa, con lo que ya está guardado: mover el inicio
+  después del fin guardado, o borrar el inicio dejando el fin, da 422
+  `invalid_album_dates` (la entidad lo detecta al juntar los dos).
 - 404 si no tengo acceso; 403 `album_permission_denied` si soy miembro pero no
   dueño (desde A3, D93); 409 `album_name_taken`; 422.
 
