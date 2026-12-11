@@ -27,3 +27,14 @@ recrea su base local.
 - [x] `POST /albums/{id}/tags`, `DELETE /albums/{id}/tags/{name}` y `tags` en el detalle · tests de la API con dos cuentas (RNF-02)
 - [x] README y guía del backend en Drive; Lista de requisitos (RF-29 en curso)
 - [ ] Prueba manual en `/docs` contra el Docker local
+
+## A2b · Tope de etiquetas (RF-29, RN-75)
+
+Rama `feat/albums-tag-limit`. No cambia la `0001` ni `.env.example`. Spec
+para revisar.
+
+- [x] D95 en el 01 y RN-75 en el 05 (aprobadas por Victor el 2026-12-11)
+- [ ] `ALBUM_TAG_LIMIT`, `check_room_for` y `TooManyTagsError` · tests de la entidad
+- [ ] `AddAlbumTag` revisa el tope antes de agregar · tests con dobles (incluye lector con 10)
+- [ ] 422 `too_many_tags` en el POST y en el OpenAPI · tests de la API contra PostgreSQL
+- [ ] README y guía del backend en Drive
