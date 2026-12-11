@@ -561,7 +561,12 @@ docker compose exec api alembic upgrade head
 ```
 
 Esto borra las tablas y los datos de prueba de tu base local y la vuelve a
-crear con el esquema nuevo.
+crear con el esquema nuevo. También borra tu superusuario: créalo de nuevo
+desde tu `superusers.json`:
+
+```powershell
+docker compose exec api python -m app.modules.auth.frameworks.seed_superusers
+```
 
 ### Limpiar la base local y empezar de cero
 
