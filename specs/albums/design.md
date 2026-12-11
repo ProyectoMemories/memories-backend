@@ -451,13 +451,16 @@ con `revoked_at`; si ya no estaba pendiente, 204 igual).
 
 ```
 entities/invitation.py        Invitation (pendiente, vencida, accept, revoke) y sus errores
-use_cases/ports.py            InvitationGateway, MemberGateway (add, find), InviterDirectory,
-                              InvitationTokens (crear y hashear), InvitationMailer
+use_cases/member_ports.py     InvitationGateway, MemberGateway (count, has_email, add),
+                              PeopleDirectory (Person), InvitationTokens (crear y hashear);
+                              aparte de ports.py para no pasar de ~150 líneas
+use_cases/invitation_mailer.py InvitationMailer: correo de invitación y "aceptó" al dueño
+use_cases/owner_access.py     owner_access(..., for_update=False) para solo leer
 use_cases/invite_member.py    InviteMember (dueño; anula la pendiente del mismo correo)
 use_cases/album_invitations.py ListInvitations y RevokeInvitation
 use_cases/accept_invitation.py PreviewInvitation y AcceptInvitation
 adapters/gateways/            AlbumInvitationRecord, SqlInvitationGateway, SqlMemberGateway;
-                              InviterRecord: modelo propio de solo lectura sobre app_user
+                              PersonRecord: modelo propio de solo lectura sobre app_user
                               (nombre, apellido paterno, usuario, correo), como hace users
 adapters/services/            SecretInvitationTokens (secrets + sha256)
 adapters/controllers/         invitation_controller.py (los cinco endpoints)
@@ -467,7 +470,7 @@ frameworks/composition.py     arma todo; el mailer recibe EmailSender y WEB_APP_
 
 - **Entre módulos:** `albums` no importa `auth` ni `users`. El correo de
   quien invita y de quien acepta llega por `CurrentUser` (`email`); el nombre
-  de quien invita se lee con `InviterRecord`, un modelo propio sobre
+  de quien invita se lee con `PersonRecord`, un modelo propio sobre
   `app_user`, igual que `users` lee el perfil (CLAUDE.md §7).
 - **Ya es miembro** (409): `album_member JOIN app_user` por
   `lower(email)`. Solo lo ve el dueño, que ya ve a sus miembros.
@@ -501,7 +504,7 @@ frameworks/composition.py     arma todo; el mailer recibe EmailSender y WEB_APP_
   miembro, dueño).
 - **Gateways contra PostgreSQL:** el hash único, la anulación de la anterior,
   `ON CONFLICT` al aceptar, el bloqueo de la invitación (segunda conexión con
-  `lock_timeout` falla) y `InviterRecord` sin cuenta (`null`).
+  `lock_timeout` falla) y `PersonRecord` sin cuenta (`None`).
 - **API contra PostgreSQL con tres cuentas (RNF-02):** el dueño invita, la
   invitada ve y acepta, el álbum aparece en su lista con el rol; una tercera
   cuenta con el enlace recibe 403; el editor recién entrado no puede invitar
