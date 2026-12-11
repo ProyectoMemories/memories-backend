@@ -1,7 +1,8 @@
 """Casos de uso de las etiquetas de un álbum (A2, RF-29).
 
-Poner (HU-06) y quitar (HU-08). Los dos bloquean la fila del álbum, como editar
-y borrar en A1. Sin acceso: 404 (D60); miembro sin permiso: 403 (D93).
+Poner (HU-06, con el tope de HU-09) y quitar (HU-08). Los dos bloquean la
+fila del álbum, como editar y borrar en A1. Sin acceso: 404 (D60); miembro
+sin permiso: 403 (D93).
 """
 
 import uuid
@@ -11,7 +12,7 @@ from app.modules.albums.entities.errors import (
     AlbumNotFoundError,
     AlbumPermissionDeniedError,
 )
-from app.modules.albums.entities.tag import TagName, can_add_tags
+from app.modules.albums.entities.tag import TagName, can_add_tags, check_room_for
 from app.modules.albums.use_cases.ports import (
     AlbumAccess,
     AlbumGateway,
@@ -54,6 +55,8 @@ class AddAlbumTag:
         access = _member_access(self._albums, album_id, user_id)
         if not can_add_tags(access.role):
             raise AlbumPermissionDeniedError
+        # La fila del álbum está bloqueada: dos pedidos cuentan de a uno (RN-75).
+        check_room_for(self._tags.tags_of(access.album.id), name)
         self._tags.add(access.album.id, name, user_id)
         self._unit_of_work.commit()
         return visible_tags(self._tags, access, user_id)
