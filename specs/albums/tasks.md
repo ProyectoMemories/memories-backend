@@ -25,5 +25,5 @@ recrea su base local.
 - [x] Puerto `TagGateway` y casos de uso `AddAlbumTag` y `RemoveAlbumTag`; `GetAlbum` con etiquetas · tests con dobles
 - [x] `TagRecord`, `AlbumTagRecord` y `SqlTagGateway` (insertar sin fallar a la vez, reintento ante la carrera) · tests contra PostgreSQL
 - [x] `POST /albums/{id}/tags`, `DELETE /albums/{id}/tags/{name}` y `tags` en el detalle · tests de la API con dos cuentas (RNF-02)
-- [ ] README y guía del backend en Drive; Lista de requisitos (RF-29 en curso)
+- [x] README y guía del backend en Drive; Lista de requisitos (RF-29 en curso)
 - [ ] Prueba manual en `/docs` contra el Docker local
