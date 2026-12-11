@@ -3,8 +3,10 @@
 Reglas: RN-28, RN-77, RN-80, RNF-02; D96.
 """
 
+import time
 import uuid
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -214,5 +216,49 @@ def test_aceptar_bloquea_la_invitacion_hasta_confirmar(
         with engine.begin() as connection:
             connection.execute(
                 text("DELETE FROM app_user WHERE id = :id"), {"id": victor}
+            )
+        engine.dispose()
+
+
+def test_reinvitar_mientras_se_acepta_no_anula_la_usada(
+    migrated_db: str, database_url: str
+) -> None:
+    """Carrera del reviewer: A acepta (bloquea la invitación) y B, el dueño,
+    reinvita al mismo correo. Cuando A confirma, B no falla ni anula la usada."""
+    engine = create_engine(database_url)
+    with Session(engine) as setup:
+        victor = _user(setup, "carrera_inv")
+        ana = _user(setup, "carrera_ana", "ana@x.pe")
+        album = _album(setup, victor)
+        invitation, token = _invite(setup, album, "ana@x.pe")
+        setup.commit()
+    token_hash = SecretInvitationTokens().hash(token)
+    try:
+        with Session(engine) as accepting, Session(engine) as reinviting:
+            gateway = SqlInvitationGateway(accepting)
+            found = gateway.find_by_token_hash(token_hash, for_update=True)
+            assert found is not None
+            gateway.mark_used(found.invitation.accept(ana, NOW))
+            # B espera el bloqueo de A en otro hilo; A confirma enseguida.
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                waiting = pool.submit(
+                    SqlInvitationGateway(reinviting).revoke_pending_to,
+                    album.id,
+                    "ana@x.pe",
+                    NOW,
+                )
+                time.sleep(0.3)
+                accepting.commit()
+                waiting.result(timeout=5)
+            reinviting.commit()
+        with Session(engine) as check:
+            stored = SqlInvitationGateway(check).get(album.id, invitation.id)
+            assert stored is not None
+            assert (stored.used_by, stored.revoked_at) == (ana, None)
+    finally:
+        with engine.begin() as connection:
+            connection.execute(
+                text("DELETE FROM app_user WHERE id IN (:a, :b)"),
+                {"a": victor, "b": ana},
             )
         engine.dispose()

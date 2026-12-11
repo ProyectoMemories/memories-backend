@@ -6,7 +6,7 @@ En la base solo está el hash del token (uq_album_invitation_token).
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Select, select, update
+from sqlalchemy import ColumnElement, Select, select, update
 from sqlalchemy.orm import Session
 
 from app.modules.albums.adapters.gateways.orm_models import (
@@ -52,15 +52,14 @@ class SqlInvitationGateway:
         return [_to_entity(record) for record in self._session.scalars(query)]
 
     def revoke_pending_to(self, album_id: uuid.UUID, email: str, now: datetime) -> None:
-        pending_ids = _pending(album_id, now).where(
-            AlbumInvitationRecord.invited_email == email
-        )
+        # Las condiciones van en el WHERE del UPDATE y no en una subconsulta:
+        # si a la vez se acepta esa invitación, PostgreSQL vuelve a revisar la
+        # fila ya usada y la deja fuera (ck_album_invitation_used_or_revoked).
         self._session.execute(
             update(AlbumInvitationRecord)
             .where(
-                AlbumInvitationRecord.id.in_(
-                    pending_ids.with_only_columns(AlbumInvitationRecord.id)
-                )
+                *_pending_conditions(album_id, now),
+                AlbumInvitationRecord.invited_email == email,
             )
             .values(revoked_at=now)
             .execution_options(synchronize_session=False)
@@ -106,13 +105,19 @@ class SqlInvitationGateway:
         )
 
 
-def _pending(album_id: uuid.UUID, now: datetime) -> Select[AlbumInvitationRecord]:
-    return select(AlbumInvitationRecord).where(
+def _pending_conditions(
+    album_id: uuid.UUID, now: datetime
+) -> list[ColumnElement[bool]]:
+    return [
         AlbumInvitationRecord.album_id == album_id,
         AlbumInvitationRecord.used_at.is_(None),
         AlbumInvitationRecord.revoked_at.is_(None),
         AlbumInvitationRecord.expires_at > now,
-    )
+    ]
+
+
+def _pending(album_id: uuid.UUID, now: datetime) -> Select[AlbumInvitationRecord]:
+    return select(AlbumInvitationRecord).where(*_pending_conditions(album_id, now))
 
 
 def _to_entity(record: AlbumInvitationRecord) -> Invitation:
