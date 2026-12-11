@@ -10,11 +10,12 @@
   (portada), RN-25 y RN-66 (fecha), RN-26 (borrar el álbum borra sus
   recuerdos), RN-36 (largos), RN-14 y RN-68 (cuentas eliminadas o
   desactivadas)
-- Decisiones: D9, D13, D18, D29, D35, D39, D44, D46, D60, D63, D69, D78
+- Decisiones: D9, D13, D18, D29, D35, D39, D44, D46, D60, D63, D69, D78, D93
 - Modelo físico: memories-physical-v1.6.sql (tablas `album`, `album_member`,
   `album_invitation`, `tag`, `album_tag`, `photo`, `description`). Esta spec
   **no cambia** el modelo.
-- Estado: **borrador** (2026-12-10). Falta la aprobación del equipo.
+- Estado: A1 **aprobada** por Victor el 2026-12-10 (D93, orden por creación y
+  confirmar el borrado escribiendo el nombre). A2 a A5: por detallar.
 
 Entregas (un PR del backend y luego uno del frontend por cada una, D78):
 
@@ -69,7 +70,7 @@ entrar a uno.
   los álbumes de los que soy dueño y, desde A3, también aquellos de los que soy
   miembro. Cada uno indica mi rol (`owner`, `editor` o `viewer`, RN-03).
 - **Dado** muchos álbumes, **cuando** pido la lista, **entonces** llegan de a
-  20 (hasta 100), del más nuevo al más antiguo [PROPUESTA, ver design §2], y
+  20 (hasta 100), del más nuevo al más antiguo (por fecha de creación), y
   la siguiente página se pide con el `next_cursor` de la anterior, sin repetir
   ni saltar álbumes.
 - **Dado** dos cuentas, **cuando** cada una pide su lista, **entonces** ninguna
@@ -96,8 +97,8 @@ Como dueño, quiero corregir los datos de mi álbum.
   reglas que al crear: nombre único (409 `album_name_taken`), una sola
   categoría, largos y fechas válidas (422).
 - **Dado** un álbum en el que soy editor o lector (desde A3), **cuando**
-  intento editarlo, **entonces** recibo 403 `album_permission_denied` (RN-05)
-  [PENDIENTE: D93, ver design §1].
+  intento editarlo, **entonces** recibo 403 `album_permission_denied` (RN-05,
+  D93).
 - **Dado** un álbum de otra cuenta en el que no soy miembro, **cuando** intento
   editarlo, **entonces** recibo 404 `not_found` (D60).
 
@@ -109,11 +110,11 @@ Como dueño, quiero borrar un álbum que ya no quiero.
   todo su contenido: miembros, invitaciones, etiquetas, fotos, descripciones y
   recuerdos (RN-26). Recibo 204.
 - **Dado** un álbum en el que soy editor o lector, **cuando** intento borrarlo,
-  **entonces** recibo 403 `album_permission_denied` (RN-05) [PENDIENTE: D93].
+  **entonces** recibo 403 `album_permission_denied` (RN-05, D93).
 - **Dado** un álbum de otra cuenta, o uno que no existe, **cuando** intento
   borrarlo, **entonces** recibo 404 `not_found` (D60).
-- La app pide confirmar antes de borrar; la API no pide la contraseña (ninguna
-  regla lo exige).
+- La app pide escribir el nombre del álbum para confirmar, como al suspender
+  una cuenta; la API no pide la contraseña (ninguna regla lo exige).
 
 ## Fuera de A1
 

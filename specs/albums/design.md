@@ -4,11 +4,11 @@ Fase: Arquitectura. Clean Architecture por módulo (D69) y las reglas de
 CLAUDE.md §7. Este diseño cubre **A1**; A2 a A5 se diseñan al llegar a cada
 una.
 
-## 1. Decisiones que este diseño necesita (por registrar en el 01)
+## 1. Decisiones
 
 | # | Decisión | Por qué |
 |---|---|---|
-| D93 [PENDIENTE] | Dentro de un álbum, quien **no tiene acceso** recibe 404 `not_found` (D60). Quien **es miembro** pero su rol no permite la acción (RN-05: un editor que intenta borrar el álbum, un lector que intenta subir una foto) recibe 403 `album_permission_denied`. | D60 oculta que el álbum existe a quien no debe verlo. Un miembro ya sabe que existe, así que el 403 no revela nada y le dice a la app que muestre "no tienes permiso" en vez de "no existe". Se usa desde A3, cuando haya miembros; en A1 todo el que no es dueño recibe 404. |
+| D93 (aprobada por Victor el 2026-12-10, registrada en el 01) | Dentro de un álbum, quien **no tiene acceso** recibe 404 `not_found` (D60). Quien **es miembro** pero su rol no permite la acción (RN-05: un editor que intenta borrar el álbum, un lector que intenta subir una foto) recibe 403 `album_permission_denied`. | D60 oculta que el álbum existe a quien no debe verlo. Un miembro ya sabe que existe, así que el 403 no revela nada y le dice a la app que muestre "no tienes permiso" en vez de "no existe". Se usa desde A3, cuando haya miembros; en A1 todo el que no es dueño recibe 404. |
 
 No hace falta decidir el almacenamiento: MinIO en local y S3 después ya están
 decididos (D46, D63, 04-arquitectura §1) y llegan con A4.
@@ -73,8 +73,8 @@ Todo con `HTTPBearer` (token de acceso). Errores con el formato de siempre:
 `GET /api/v1/albums?limit=20&cursor=…` → 200 `{items: AlbumResponse[], next_cursor}`
 
 - Álbumes donde soy dueño o, desde A3, miembro. Por `id` descendente (UUIDv7:
-  del más nuevo al más antiguo). [PROPUESTA: el orden lo confirma el mockup al
-  hacer el frontend de A1; si pide "último modificado", se cambia aquí.]
+  del más nuevo al más antiguo; aprobado por Victor el 2026-12-10). No se
+  reordena al editar un álbum.
 - `limit` de 1 a 100, 20 por defecto; `cursor` es el último id de la página
   anterior (`id < cursor`). Sin `OFFSET`, igual que la lista del superusuario.
 
@@ -179,8 +179,6 @@ app/modules/albums/
 - **Archivos huérfanos (desde A4):** la cascada borra las filas de `photo` pero
   no los archivos en S3. Antes de A4 hay que decidir cómo se borran (al borrar
   el álbum, en la purga de cuentas y al borrar una foto). [PENDIENTE para A4]
-- **Orden de la lista:** queda como propuesta hasta ver el mockup en el
-  frontend de A1.
 - **Fecha y aviso anual:** si el dueño cambia la fecha de inicio,
   `last_reminder_sent_on` sigue con el último envío. Se revisa en la spec del
   aviso anual (RF-14); A1 no lo toca. [PENDIENTE para RF-14]
