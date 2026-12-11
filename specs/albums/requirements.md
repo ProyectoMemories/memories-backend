@@ -1,0 +1,122 @@
+# Spec: albums — Requisitos
+
+- Módulo: `albums` (álbumes, con sus fotos y descripciones: D13, 04-arquitectura §2)
+- Requisitos: RF-06 (gestión de álbum), RF-29 (etiquetas), RF-07, RF-21,
+  RF-27 y RF-32 (miembros e invitaciones), RF-11, RF-18 y RF-28 (fotos),
+  RF-10 (descripciones) y la parte de los roles del álbum de RF-02 (Lista de
+  requisitos)
+- Reglas vigentes: RN-03, RN-05 (jerarquía y permisos), RN-20 (campos), RN-21
+  (nombre único por dueño), RN-22 y RN-63 (categoría), RN-23 y RN-24
+  (portada), RN-25 y RN-66 (fecha), RN-26 (borrar el álbum borra sus
+  recuerdos), RN-36 (largos), RN-14 y RN-68 (cuentas eliminadas o
+  desactivadas)
+- Decisiones: D9, D13, D18, D29, D35, D39, D44, D46, D60, D63, D69, D78
+- Modelo físico: memories-physical-v1.6.sql (tablas `album`, `album_member`,
+  `album_invitation`, `tag`, `album_tag`, `photo`, `description`). Esta spec
+  **no cambia** el modelo.
+- Estado: **borrador** (2026-12-10). Falta la aprobación del equipo.
+
+Entregas (un PR del backend y luego uno del frontend por cada una, D78):
+
+- **A1 · Mis álbumes** (RF-06): crear, listar, ver, editar y borrar un álbum.
+  Sin portada: se elige entre las fotos o se sube una imagen, así que llega
+  con A4.
+- **A2 · Etiquetas** (RF-29, RN-41, RN-53). [PENDIENTE: se detalla al
+  terminar A1]
+- **A3 · Miembros** (RF-07, RF-21, RF-27, RF-32, RN-27, RN-28, RN-69, RN-70):
+  invitar como editor o lector, sacar, cambiar el rol y salir. Cierra RF-02.
+  [PENDIENTE: se detalla al terminar A2]
+- **A4 · Fotos y portada** (RF-11, RF-18, RF-28, RN-23, RN-24, RN-37 a
+  RN-40, RN-55, RN-62, RN-64), con el almacenamiento S3 (MinIO en local,
+  D46, D63). [PENDIENTE]
+- **A5 · Descripciones** (RF-10, RN-36, RN-54, RN-64). [PENDIENTE]
+
+---
+
+## HU-01 Crear un álbum (RF-06, A1)
+
+Como persona con sesión iniciada, quiero crear un álbum para guardar en él mis
+fotos y descripciones.
+
+- **Dado** un nombre, una categoría base (Familia, Amigos, Pareja, Viajes,
+  Celebraciones, Estudios, Trabajo o Personal) y, si quiero, una descripción y
+  una fecha, **cuando** creo el álbum, **entonces** queda guardado, soy su
+  dueño y recibo sus datos (RN-03, RN-20, RN-22).
+- **Dado** una categoría personalizada en vez de una base, **cuando** creo el
+  álbum, **entonces** se guarda esa categoría solo en este álbum (RN-22,
+  RN-63). Si mando las dos, o ninguna, recibo 422.
+- **Dado** un nombre que ya usé en otro de mis álbumes, aunque cambien las
+  mayúsculas o los espacios a los lados, **cuando** creo el álbum, **entonces**
+  recibo 409 `album_name_taken` (RN-21). Otra cuenta sí puede usar ese nombre.
+- **Dado** una fecha única, **cuando** creo el álbum, **entonces** se guarda
+  como fecha de inicio sin fecha de fin. **Dado** un rango, **entonces** se
+  guardan las dos (RN-25). Si la fecha de fin es anterior a la de inicio, o
+  mando fin sin inicio, recibo 422. Si inicio y fin son el mismo día, queda
+  como fecha única.
+- **Dado** un nombre vacío o de más de 100 caracteres, una categoría
+  personalizada vacía o de más de 50, o una descripción de más de 500,
+  **cuando** creo el álbum, **entonces** recibo 422 (RN-36, D39). El nombre y
+  la categoría se guardan sin los espacios de los lados.
+- **Dado** que no tengo sesión, **cuando** creo un álbum, **entonces** recibo
+  401, como en el resto de la API (D56).
+
+## HU-02 Ver mis álbumes (RF-06, A1)
+
+Como persona con sesión iniciada, quiero ver la lista de mis álbumes para
+entrar a uno.
+
+- **Dado** que tengo álbumes, **cuando** pido la lista, **entonces** recibo
+  los álbumes de los que soy dueño y, desde A3, también aquellos de los que soy
+  miembro. Cada uno indica mi rol (`owner`, `editor` o `viewer`, RN-03).
+- **Dado** muchos álbumes, **cuando** pido la lista, **entonces** llegan de a
+  20 (hasta 100), del más nuevo al más antiguo [PROPUESTA, ver design §2], y
+  la siguiente página se pide con el `next_cursor` de la anterior, sin repetir
+  ni saltar álbumes.
+- **Dado** dos cuentas, **cuando** cada una pide su lista, **entonces** ninguna
+  ve los álbumes de la otra (RNF-02, D9).
+- **Dado** que no tengo álbumes, **cuando** pido la lista, **entonces** recibo
+  una lista vacía.
+
+## HU-03 Ver un álbum (RF-06, A1)
+
+- **Dado** un álbum mío (o del que soy miembro, desde A3), **cuando** lo pido
+  por su id, **entonces** recibo sus datos y mi rol.
+- **Dado** el id de un álbum de otra cuenta, o uno que no existe, **cuando** lo
+  pido, **entonces** recibo 404 `not_found`, sin decir si existe (D60).
+
+## HU-04 Editar un álbum (RF-06, RN-05, A1)
+
+Como dueño, quiero corregir los datos de mi álbum.
+
+- **Dado** un álbum mío, **cuando** cambio el nombre, la categoría, la
+  descripción o la fecha, **entonces** se guardan solo los campos que mando y
+  recibo el álbum actualizado. Mandar `null` en la descripción o en la fecha la
+  borra.
+- **Dado** el cambio, **cuando** lo guardo, **entonces** se aplican las mismas
+  reglas que al crear: nombre único (409 `album_name_taken`), una sola
+  categoría, largos y fechas válidas (422).
+- **Dado** un álbum en el que soy editor o lector (desde A3), **cuando**
+  intento editarlo, **entonces** recibo 403 `album_permission_denied` (RN-05)
+  [PENDIENTE: D93, ver design §1].
+- **Dado** un álbum de otra cuenta en el que no soy miembro, **cuando** intento
+  editarlo, **entonces** recibo 404 `not_found` (D60).
+
+## HU-05 Borrar un álbum (RF-06, RN-26, A1)
+
+Como dueño, quiero borrar un álbum que ya no quiero.
+
+- **Dado** un álbum mío, **cuando** lo borro, **entonces** desaparece junto con
+  todo su contenido: miembros, invitaciones, etiquetas, fotos, descripciones y
+  recuerdos (RN-26). Recibo 204.
+- **Dado** un álbum en el que soy editor o lector, **cuando** intento borrarlo,
+  **entonces** recibo 403 `album_permission_denied` (RN-05) [PENDIENTE: D93].
+- **Dado** un álbum de otra cuenta, o uno que no existe, **cuando** intento
+  borrarlo, **entonces** recibo 404 `not_found` (D60).
+- La app pide confirmar antes de borrar; la API no pide la contraseña (ninguna
+  regla lo exige).
+
+## Fuera de A1
+
+Portada (A4), etiquetas (A2), miembros e invitaciones (A3), fotos (A4),
+descripciones (A5), buscar y filtrar álbumes (RF-19, después de A2) y el
+aviso anual por correo (RF-14, con el módulo `memories` o después).
