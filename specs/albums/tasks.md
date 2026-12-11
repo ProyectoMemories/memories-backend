@@ -47,7 +47,7 @@ Rama `feat/albums-members`. No cambia la `0001` ni `.env.example`. Spec
 aprobada por Victor el 2026-12-11 (D96, P1 a P8).
 
 - [x] D96 en el 01 y RN-76 a RN-80 en el 05
-- [ ] Entidad `Invitation`, tope de 10 personas y sus errores · tests de la entidad
+- [x] Entidad `Invitation`, tope de 10 personas y sus errores · tests de la entidad
 - [ ] Puertos y casos de uso `InviteMember`, `ListInvitations` y `RevokeInvitation` · tests con dobles
 - [ ] Puertos y casos de uso `PreviewInvitation` y `AcceptInvitation` · tests con dobles
 - [ ] `AlbumInvitationRecord`, `InviterRecord`, gateways y `SecretInvitationTokens` · tests contra PostgreSQL (incluye el bloqueo al aceptar)
