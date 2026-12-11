@@ -52,7 +52,7 @@ aprobada por Victor el 2026-12-11 (D96, P1 a P8).
 - [x] Puertos y casos de uso `PreviewInvitation` y `AcceptInvitation` · tests con dobles
 - [x] `AlbumInvitationRecord`, `PersonRecord`, gateways y `SecretInvitationTokens` · tests contra PostgreSQL (incluye el bloqueo al aceptar)
 - [x] Límite de 10 invitaciones por minuto por cuenta (segundo contador de D77) · tests
-- [ ] Controller de invitaciones, presenter y composición · tests de la API con tres cuentas (RNF-02)
+- [x] Controller de invitaciones, presenter y composición · tests de la API con tres cuentas (RNF-02)
 - [ ] README y guía del backend en Drive; Lista de requisitos (RF-07 y RF-21 en curso)
 - [ ] Prueba manual en `/docs` y Mailpit contra el Docker local
 

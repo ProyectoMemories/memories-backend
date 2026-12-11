@@ -175,7 +175,7 @@ type = "forbidden"
 source_modules = ["app.modules.albums"]
 forbidden_modules = ["app.modules.auth", "app.modules.users"]
 ignore_imports = [
-    "app.modules.albums.adapters.controllers.album_controller -> app.modules.auth.adapters.controllers.dependencies",
+    "app.modules.albums.adapters.controllers.dependencies -> app.modules.auth.adapters.controllers.dependencies",
 ]
 allow_indirect_imports = true
 

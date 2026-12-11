@@ -469,7 +469,9 @@ frameworks/composition.py     arma todo; el mailer recibe EmailSender y WEB_APP_
 ```
 
 - **Entre módulos:** `albums` no importa `auth` ni `users`. El correo de
-  quien invita y de quien acepta llega por `CurrentUser` (`email`); el nombre
+  quien invita y de quien acepta llega por `CurrentUser` (`email`), que se
+  importa solo en `controllers/dependencies.py` (el único `ignore_imports`
+  del contrato de import-linter); el nombre
   de quien invita se lee con `PersonRecord`, un modelo propio sobre
   `app_user`, igual que `users` lee el perfil (CLAUDE.md §7).
 - **Ya es miembro** (409): `album_member JOIN app_user` por

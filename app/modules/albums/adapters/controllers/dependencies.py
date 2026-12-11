@@ -2,18 +2,33 @@
 
 Igual que en users: `main.open_request_scope` deja en `request.state.albums`
 la fábrica de interactores de la petición (CLAUDE.md §7).
+
+`CurrentUser` se toma de auth solo aquí: es lo único que albums usa de otro
+módulo (contrato de import-linter en pyproject.toml).
 """
 
 from typing import Annotated, Protocol
 
 from fastapi import Depends, Request
 
+from app.modules.albums.use_cases.accept_invitation import (
+    AcceptInvitation,
+    PreviewInvitation,
+)
+from app.modules.albums.use_cases.album_invitations import (
+    ListInvitations,
+    RevokeInvitation,
+)
 from app.modules.albums.use_cases.album_tags import AddAlbumTag, RemoveAlbumTag
 from app.modules.albums.use_cases.create_album import CreateAlbum
 from app.modules.albums.use_cases.delete_album import DeleteAlbum
 from app.modules.albums.use_cases.get_album import GetAlbum
+from app.modules.albums.use_cases.invite_member import InviteMember
 from app.modules.albums.use_cases.list_my_albums import ListMyAlbums
 from app.modules.albums.use_cases.update_album import UpdateAlbum
+from app.modules.auth.adapters.controllers.dependencies import CurrentUser
+
+__all__ = ["CurrentUser", "UseCases"]
 
 
 class AlbumsUseCases(Protocol):
@@ -32,6 +47,16 @@ class AlbumsUseCases(Protocol):
     def add_album_tag(self) -> AddAlbumTag: ...
 
     def remove_album_tag(self) -> RemoveAlbumTag: ...
+
+    def invite_member(self) -> InviteMember: ...
+
+    def list_invitations(self) -> ListInvitations: ...
+
+    def revoke_invitation(self) -> RevokeInvitation: ...
+
+    def preview_invitation(self) -> PreviewInvitation: ...
+
+    def accept_invitation(self) -> AcceptInvitation: ...
 
 
 def get_albums_use_cases(request: Request) -> AlbumsUseCases:
