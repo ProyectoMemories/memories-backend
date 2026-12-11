@@ -385,7 +385,7 @@ No cambia el modelo físico ni la `0001`: el tope lo revisa la API.
 
 Sin cambios en el modelo: `album_invitation` y `album_member` ya están en la
 v1.7. No cambia `.env.example` (usa `WEB_APP_ORIGIN`, D65). Decisiones P1 a
-P6 en requirements.
+P8 (D96) en requirements.
 
 ### 9.1 Contrato de la API
 
@@ -403,7 +403,7 @@ P6 en requirements.
 - `email`: `EmailStr` de hasta 254, guardado en minúsculas. `role`:
   `editor` o `viewer`.
 - Errores: 422 `validation_error`, 422 `cannot_invite_yourself`, 409
-  `already_member`, 403 `album_permission_denied`, 404 `not_found`, 429
+  `already_member`, 422 `album_full` (P7), 403 `album_permission_denied`, 404 `not_found`, 429
   `too_many_requests` (clave `album_invite:<user_id>`, 10 por minuto, P5).
 - El correo se manda con `BackgroundTasks` (D74). Si falla, se registra sin
   el token y la invitación queda: el dueño puede invitar otra vez (P2).
@@ -476,10 +476,17 @@ frameworks/composition.py     arma todo; el mailer recibe EmailSender y WEB_APP_
   álbum, y después el `INSERT`. El álbum se lee con `for_update` (como A2b)
   para que dos invitaciones a la vez al mismo correo no dejen dos
   pendientes.
+- **Tope de 10 (P7):** `ALBUM_PEOPLE_LIMIT = 10` en `entities/invitation.py`
+  (un solo número, para cambiarlo por plan más adelante). Se cuenta con el
+  álbum bloqueado: 1 (dueño) + filas de `album_member` + invitaciones
+  pendientes sin vencer de **otros** correos. Al aceptar no se vuelve a
+  contar: la pendiente ya ocupaba su lugar.
 - **Aceptar:** `SELECT … FOR UPDATE` de la invitación por hash; revisa
   pendiente, vencimiento y correo; `INSERT INTO album_member … ON CONFLICT
   DO NOTHING` (si ya era miembro, su rol no cambia); `used_at` y `used_by`.
   Todo en una transacción: dos aceptaciones a la vez no la usan dos veces.
+  Después de confirmar, el correo al dueño ("Ana aceptó tu invitación…",
+  P8) sale en segundo plano; si el dueño ya no tiene cuenta, no se manda.
 - **Dueño que acepta su propia invitación:** no puede pasar (422 al
   invitarse), pero si el dueño cambiara de correo en el futuro, aceptar no lo
   agrega como miembro: responde su rol de dueño.
@@ -501,6 +508,12 @@ frameworks/composition.py     arma todo; el mailer recibe EmailSender y WEB_APP_
   (403); otra cuenta no ve las invitaciones (404). El correo sale con el
   enlace (doble de `EmailSender`) y la respuesta es igual con o sin cuenta.
 - **Límite:** la invitación 11 en un minuto da 429.
+- **Tope (P7):** con dueño + 6 miembros + 3 pendientes, una nueva da 422
+  `album_full`; reinvitar a una pendiente da 201; una pendiente vencida no
+  cuenta. Dos invitaciones a la vez con 9 personas: solo entra una (álbum
+  bloqueado).
+- **Correo al dueño al aceptar:** sale con el nombre de quien aceptó y el
+  del álbum.
 
 ### 9.5 Riesgos
 
@@ -528,3 +541,4 @@ Se detalla al terminar A3, con este contrato inicial:
   CONMIGO".
 - Al sacar a alguien o cuando sale, `find_for_user` ya deja de encontrar el
   álbum: no hace falta revocar nada más (RN-27, RN-70).
+- Al salir, correo al dueño "Ana salió del álbum…" en segundo plano (P8).

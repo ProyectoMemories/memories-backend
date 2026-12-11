@@ -18,7 +18,7 @@
   borrar las que nadie usa).
 - Estado: A1 **hecha** (D93; backend PR #40, frontend PR #30). A2 y A2b
   **hechas** (D94, D95, RN-72 a RN-75; backend PR #41 y #42, frontend PR #31
-  y #32). A3 y A3b (miembros) **para revisar**. A4 y A5: por detallar.
+  y #32). A3 y A3b (miembros) **aprobadas** por Victor el 2026-12-11 (D96). A4 y A5: por detallar.
 
 Entregas (un PR del backend y luego uno del frontend por cada una, D78):
 
@@ -226,35 +226,43 @@ aviso anual por correo (RF-14, con el módulo `memories` o después).
 Partido en dos entregas para que cada PR sea corto: sin A3 no hay miembros,
 así que A3 va primero.
 
-**Por decidir (Victor)** antes de programar. Si se aprueban, van al 01 como
-D96 y al 05 como RN-76 a RN-79:
+Decisiones **aprobadas por Victor el 2026-12-11** (D96 en el 01; RN-76 a
+RN-80 en el 05):
 
-- **P1 · La invitación es del correo** [PROPUESTA] (RN-76): solo la acepta la
+- **P1 · La invitación es del correo** (RN-76): solo la acepta la
   cuenta con ese correo (sin importar mayúsculas). Precisa "personal" de
   RN-28. Otra cuenta que abre el enlace ve "Esta invitación es para otro
   correo".
-- **P2 · Una pendiente por correo y álbum** [PROPUESTA] (RN-77): invitar otra
+- **P2 · Una pendiente por correo y álbum** (RN-77): invitar otra
   vez al mismo correo anula la anterior y manda un enlace nuevo. Sirve de
   "reenviar" y cambia el rol si el dueño se equivocó.
-- **P3 · Ver antes de aceptar** [PROPUESTA]: al abrir el enlace, la persona
+- **P3 · Ver antes de aceptar**: al abrir el enlace, la persona
   ve el álbum, quién la invita y con qué rol, y decide si acepta (el usuario
   decide, D9). No aceptarla es simplemente no tocar el botón: vence sola.
-- **P4 · Quién ve a quién** [PROPUESTA] (RN-78): todos los miembros ven la
+- **P4 · Quién ve a quién** (RN-78): todos los miembros ven la
   lista de miembros (nombre, @usuario y rol, nunca el correo). Las
   invitaciones pendientes, con su correo, solo las ve el dueño.
-- **P5 · Correo en segundo plano y con límite** [PROPUESTA]: el correo de la
+- **P5 · Correo en segundo plano y con límite**: el correo de la
   invitación sale después de responder (como D74) y cada cuenta puede
   invitar hasta 10 veces por minuto con el límite de intentos de D77. La
   respuesta es la misma si el correo tiene cuenta o no: nadie averigua qué
   correos están registrados.
-- **P6 · Cuentas en otros estados** [PROPUESTA] (RN-79): un miembro con la
+- **P6 · Cuentas en otros estados** (RN-79): un miembro con la
   cuenta desactivada o pendiente de eliminación sigue en la lista (RN-68).
   Al purgarse la cuenta, la base lo saca del álbum (cascada). Una cuenta
   suspendida no puede entrar, así que no acepta invitaciones.
+- **P7 · Hasta 10 personas por álbum** (RN-80): cuentan el dueño, los
+  miembros y las invitaciones pendientes (sin vencer). Invitar otra vez a un
+  correo pendiente no suma. En el futuro el tope dependerá del plan (gratis,
+  mensual…): eso es comercial y queda fuera del MVP; por ahora es un solo
+  número fácil de cambiar.
+- **P8 · Avisos al dueño por correo**: cuando alguien acepta su invitación
+  (A3) y cuando alguien sale del álbum (A3b). Salen en segundo plano y, si
+  fallan, no se reintentan (D74).
 
-Fuera de A3 y A3b: tope de miembros por álbum (no hay regla), avisar por
-correo al sacar a alguien o al cambiar su rol, y compartir un recuerdo
-suelto (RF-09, módulo `memories`).
+Fuera de A3 y A3b: avisar a la persona cuando la sacan o le cambian el rol
+(Victor eligió solo los dos avisos de P8). Compartir un recuerdo suelto
+(RF-09) sí es del MVP, pero va con el módulo `memories`.
 
 ### HU-10 Invitar a alguien al álbum (RF-07, RF-21, RN-28, A3)
 
@@ -270,6 +278,10 @@ Como dueño, quiero invitar por correo a alguien como editor o lector.
 - **Dado** un correo que ya es miembro del álbum, **cuando** lo invito,
   **entonces** recibo 409 `already_member`. **Dado** mi propio correo, 422
   `cannot_invite_yourself`.
+- **Dado** un álbum con 10 personas entre dueño, miembros e invitaciones
+  pendientes, **cuando** invito a un correo nuevo, **entonces** recibo 422
+  `album_full` ("Un álbum puede tener hasta 10 personas.") (P7). Invitar
+  otra vez a un correo pendiente sí se puede.
 - **Dado** un correo mal escrito o un rol que no es `editor` ni `viewer`,
   **entonces** recibo 422 `validation_error`.
 - **Dado** que soy editor o lector del álbum, **cuando** invito, **entonces**
@@ -296,7 +308,8 @@ Como persona invitada, quiero ver a qué álbum me invitan y entrar.
   (nombre y @usuario) y el rol (P3).
 - **Dado** eso, **cuando** acepto, **entonces** quedo como miembro con ese
   rol, la invitación queda usada y recibo el id del álbum y mi rol. El álbum
-  aparece en mi lista con ese rol.
+  aparece en mi lista con ese rol, y al dueño le llega un correo: "Ana
+  aceptó tu invitación al álbum Viaje a Cusco" (P8).
 - **Dado** que no tengo cuenta, **cuando** me registro con ese correo, lo
   verifico y entro antes de que venza, **entonces** puedo aceptarla
   (RN-28).
@@ -344,6 +357,7 @@ Como persona invitada, quiero ver a qué álbum me invitan y entrar.
 
 - **Dado** un álbum en el que soy editor o lector, **cuando** salgo,
   **entonces** pierdo todo acceso, lo que subí o creé se queda y recibo 204.
+  Al dueño le llega un correo: "Ana salió del álbum Viaje a Cusco" (P8).
 - **Dado** un álbum mío, **cuando** intento salir, **entonces** recibo 422
   `owner_cannot_leave`.
 - Álbum ajeno o del que ya salí: 404.

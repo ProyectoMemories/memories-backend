@@ -43,15 +43,15 @@ aprobada por Victor el 2026-12-11.
 
 ## A3 · Invitaciones (RF-07, RF-21, RN-28)
 
-Rama `feat/albums-members`. No cambia la `0001` ni `.env.example`. Spec para
-revisar.
+Rama `feat/albums-members`. No cambia la `0001` ni `.env.example`. Spec
+aprobada por Victor el 2026-12-11 (D96, P1 a P8).
 
-- [ ] D96 en el 01 y RN-76 a RN-79 en el 05 (P1 a P6, si Victor las aprueba)
-- [ ] Entidad `Invitation` y sus errores · tests de la entidad
+- [ ] D96 en el 01 y RN-76 a RN-80 en el 05
+- [ ] Entidad `Invitation`, tope de 10 personas y sus errores · tests de la entidad
 - [ ] Puertos y casos de uso `InviteMember`, `ListInvitations` y `RevokeInvitation` · tests con dobles
 - [ ] Puertos y casos de uso `PreviewInvitation` y `AcceptInvitation` · tests con dobles
 - [ ] `AlbumInvitationRecord`, `InviterRecord`, gateways y `SecretInvitationTokens` · tests contra PostgreSQL (incluye el bloqueo al aceptar)
-- [ ] Mailer de la invitación en segundo plano y límite por cuenta · tests
+- [ ] Correos en segundo plano (invitación a la persona, "aceptó" al dueño) y límite por cuenta · tests
 - [ ] Controller de invitaciones, presenter y composición · tests de la API con tres cuentas (RNF-02)
 - [ ] README y guía del backend en Drive; Lista de requisitos (RF-07 y RF-21 en curso)
 - [ ] Prueba manual en `/docs` y Mailpit contra el Docker local
