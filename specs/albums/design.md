@@ -423,7 +423,7 @@ con `revoked_at`; si ya no estaba pendiente, 204 igual).
 
 ```json
 {"album_id": "…", "album_name": "Viaje a Cusco", "role": "editor",
- "invited_by": {"first_name": "Victor", "paternal_last_name": "Vergara",
+ "invited_by": {"first_name": "Victor", "paternal_surname": "Vergara",
                 "username": "victor"},
  "expires_at": "…"}
 ```
@@ -532,7 +532,7 @@ frameworks/composition.py     arma todo; el mailer recibe EmailSender y WEB_APP_
 Se detalla al terminar A3, con este contrato inicial:
 
 - `GET /api/v1/albums/{album_id}/members` → 200 `{"items": [{"user_id",
-  "first_name", "paternal_last_name", "username", "role"}]}` con el dueño
+  "first_name", "paternal_surname", "username", "role"}]}` con el dueño
   primero (`role: "owner"`). Cualquier miembro (P4).
 - `PATCH /api/v1/albums/{album_id}/members/{user_id}` `{"role"}` → 200 (solo
   el dueño; 422 `owner_role_fixed`).

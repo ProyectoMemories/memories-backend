@@ -19,7 +19,7 @@ class Person:
 
     id: uuid.UUID
     first_name: str
-    paternal_last_name: str
+    paternal_surname: str
     username: str
     email: str
 

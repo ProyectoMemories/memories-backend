@@ -14,7 +14,7 @@ _ROLE_TEXT = {AlbumRole.EDITOR: "editor", AlbumRole.VIEWER: "lector"}
 
 
 def full_name(person: Person) -> str:
-    return f"{person.first_name} {person.paternal_last_name}"
+    return f"{person.first_name} {person.paternal_surname}"
 
 
 class InvitationMailer:
