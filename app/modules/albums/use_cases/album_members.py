@@ -39,21 +39,17 @@ class ListMembers:
         if access is None:
             raise AlbumNotFoundError
         owner = self._people.get(access.album.owner_id)
-        # El dueño siempre existe: borrar su cuenta borra el álbum (RN-14).
-        head = (
-            []
-            if owner is None
-            else [
-                AlbumMember(
-                    owner.id,
-                    owner.first_name,
-                    owner.paternal_surname,
-                    owner.username,
-                    AlbumRole.OWNER,
-                )
-            ]
+        if owner is None:
+            # Borrar la cuenta del dueño borra el álbum (RN-14): no debería pasar.
+            raise LookupError(f"El álbum {album_id} no tiene la cuenta de su dueño")
+        head = AlbumMember(
+            owner.id,
+            owner.first_name,
+            owner.paternal_surname,
+            owner.username,
+            AlbumRole.OWNER,
         )
-        return head + self._members.list_of(album_id)
+        return [head, *self._members.list_of(album_id)]
 
 
 class ChangeMemberRole:

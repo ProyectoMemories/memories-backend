@@ -594,7 +594,7 @@ Requisitos: HU-13 a HU-16 (aprobados con D96). No cambia la `0001` ni
 
 ```
 entities/errors.py            OwnerRoleFixedError, OwnerCannotLeaveError, MemberNotFoundError
-use_cases/member_ports.py     AlbumMember; MemberGateway suma list_of, role_of, set_role, remove
+use_cases/member_ports.py     AlbumMember; MemberGateway suma list_of, get, set_role, remove
 use_cases/album_members.py    ListMembers, ChangeMemberRole, RemoveMember, LeaveAlbum
 use_cases/invitation_mailer.py left(owner, member, album_name): "Ana salió del álbum…" (P8)
 use_cases/ports.py            AlbumListItem (AlbumAccess + AlbumOwner) para la lista
