@@ -546,19 +546,104 @@ frameworks/composition.py     arma todo; el mailer recibe EmailSender y WEB_APP_
 
 ## 10. A3b · Miembros
 
-Se detalla al terminar A3, con este contrato inicial:
+Requisitos: HU-13 a HU-16 (aprobados con D96). No cambia la `0001` ni
+`.env.example`: `album_member` ya tiene `role` y la cascada de RN-79.
 
-- `GET /api/v1/albums/{album_id}/members` → 200 `{"items": [{"user_id",
-  "first_name", "paternal_surname", "username", "role"}]}` con el dueño
-  primero (`role: "owner"`). Cualquier miembro (P4).
-- `PATCH /api/v1/albums/{album_id}/members/{user_id}` `{"role"}` → 200 (solo
-  el dueño; 422 `owner_role_fixed`).
-- `DELETE /api/v1/albums/{album_id}/members/{user_id}` → 204 (solo el
-  dueño; 422 `owner_cannot_leave` sobre sí mismo).
-- `DELETE /api/v1/albums/{album_id}/members/me` → 204 (salir; el dueño
-  recibe 422 `owner_cannot_leave`).
-- `AlbumSummaryResponse` suma `owner` (nombre y @usuario) para "COMPARTIDOS
-  CONMIGO".
-- Al sacar a alguien o cuando sale, `find_for_user` ya deja de encontrar el
-  álbum: no hace falta revocar nada más (RN-27, RN-70).
-- Al salir, correo al dueño "Ana salió del álbum…" en segundo plano (P8).
+### 10.1 Endpoints
+
+| Método y ruta | Quién | Respuesta |
+|---|---|---|
+| `GET /api/v1/albums/{album_id}/members` | Cualquier miembro (RN-78) | 200 `{"items": [MemberResponse]}` |
+| `PATCH /api/v1/albums/{album_id}/members/{user_id}` `{"role"}` | Dueño (RN-69) | 200 `MemberResponse` |
+| `DELETE /api/v1/albums/{album_id}/members/{user_id}` | Dueño (RN-27) | 204 |
+| `DELETE /api/v1/albums/{album_id}/members/me` | Editor o lector (RN-70) | 204 |
+
+- `MemberResponse`: `user_id`, `first_name`, `paternal_surname`, `username`
+  y `role` (`owner`, `editor` o `viewer`). Nunca el correo (RN-78).
+- Orden: el dueño primero; después los miembros por nombre, apellido
+  paterno y @usuario, sin mayúsculas. Sin paginar: son 10 como máximo (RN-80).
+- `role` del PATCH: solo `editor` o `viewer`; otro valor, 422
+  `validation_error`.
+- `/members/me` se declara antes que `/members/{user_id}` (el id es un UUID,
+  así que `me` no chocaría, pero el orden lo deja claro en el OpenAPI).
+
+### 10.2 Errores
+
+| Caso | Respuesta |
+|---|---|
+| Álbum ajeno o del que ya salí | 404 `not_found` (D60) |
+| Editor o lector que cambia un rol o saca a alguien | 403 `album_permission_denied` (D93) |
+| Cambiar el rol del dueño | 422 `owner_role_fixed` "El dueño siempre es dueño del álbum." |
+| Cambiar el rol de alguien que no es miembro | 404 `member_not_found` "Esa persona no es miembro del álbum." |
+| Sacar al dueño o que el dueño salga | 422 `owner_cannot_leave` "El dueño no puede salir de su álbum; puede borrarlo." |
+| Sacar a alguien que ya no es miembro | 204 (idempotente, como anular una invitación) |
+
+### 10.3 Lista de álbumes con el dueño (HU-13)
+
+- `GET /api/v1/albums` suma a cada álbum `owner`: `first_name`,
+  `paternal_surname` y `username`, para "COMPARTIDOS CONMIGO". En los
+  propios viene el de uno mismo; la app no lo muestra.
+- Solo la lista: `AlbumResponse` (el álbum abierto) no cambia. Por eso la
+  lista usa `AlbumListItemResponse(AlbumSummaryResponse)` con `owner`.
+- `list_for_user` se parte en dos consultas con `UNION ALL` (dueño por
+  `owner_id`, miembro por `album_member`), como pedía la revisión de A1
+  (§6): el `OR` sobre el outer join no usa índices. Se une a `PersonRecord`
+  por `owner_id` para el nombre.
+
+### 10.4 Capas
+
+```
+entities/errors.py            OwnerRoleFixedError, OwnerCannotLeaveError, MemberNotFoundError
+use_cases/member_ports.py     AlbumMember; MemberGateway suma list_of, role_of, set_role, remove
+use_cases/album_members.py    ListMembers, ChangeMemberRole, RemoveMember, LeaveAlbum
+use_cases/invitation_mailer.py left(owner, member, album_name): "Ana salió del álbum…" (P8)
+use_cases/ports.py            AlbumListItem (AlbumAccess + AlbumOwner) para la lista
+adapters/gateways/            SqlMemberGateway (las cuatro), SqlAlbumGateway.list_for_user
+adapters/controllers/         member_controller.py (los cuatro endpoints)
+adapters/presenters/          MemberResponse, MemberListResponse, AlbumListItemResponse
+```
+
+- **Bloqueo:** cambiar el rol, sacar y salir leen el álbum con
+  `find_for_user(..., for_update=True)`. Las acciones de un editor que
+  escriben (poner etiquetas, más adelante subir fotos) también bloquean esa
+  fila, así que no se cruzan con un cambio de rol: o pasan antes con el rol
+  viejo o después con el nuevo. Cierra el riesgo de §6.
+- **Dueño en la lista:** `ListMembers` lee al dueño con `PeopleDirectory` y
+  a los miembros con `MemberGateway.list_of` (un `JOIN` con `PersonRecord`).
+- **Salir (RN-70):** borra la fila de `album_member`; después de confirmar,
+  el correo al dueño sale en segundo plano (D74). Lo que subió se queda: hoy
+  solo etiquetas (`added_by` sigue apuntando a su cuenta, RN-72).
+- **Sacar (RN-27):** igual, sin correo (P8 solo avisa al salir). Su próxima
+  petición recibe 404: `find_for_user` ya no lo encuentra.
+- Un miembro con la cuenta desactivada o pendiente de eliminación sale en
+  la lista y se le puede cambiar el rol o sacar (RN-79).
+
+### 10.5 Pruebas (A3b)
+
+- **Casos de uso con dobles:** lista (dueño primero, orden por nombre),
+  cambiar rol (200, mismo rol, dueño 422, no miembro 404, editor 403, ajeno
+  404), sacar (204, idempotente, dueño 422, editor 403), salir (204 y correo
+  al dueño; dueño 422; ajeno 404).
+- **Gateways contra PostgreSQL:** `list_of` con el orden, `set_role`,
+  `remove`, y `list_for_user` con `UNION ALL` (propios y compartidos, sin
+  repetir, por páginas, con el dueño).
+- **API contra PostgreSQL con tres cuentas (RNF-02):** el dueño invita a
+  dos; los tres ven la lista sin correos; el editor no cambia roles ni saca
+  (403); el dueño pasa al editor a lector y ese lector ya no puede poner
+  etiquetas (403); el dueño saca al lector y este recibe 404 en el álbum y
+  ya no lo ve en su lista; el otro sale y al dueño le llega el correo; una
+  cuenta ajena recibe 404 en los cuatro endpoints; 401 sin sesión.
+- **Correo:** "salió" con el nombre de quien sale y el del álbum, en una
+  sola línea el asunto.
+
+### 10.6 Riesgos
+
+- **El dueño se va a un rol menor:** imposible, `owner_role_fixed`.
+- **Salir y volver a invitar:** quien salió puede ser invitado otra vez;
+  vuelve con el rol nuevo. Sus etiquetas viejas siguen siendo suyas.
+- **Correo que no llega:** el dueño igual ve la lista actualizada (D74).
+- **Avisar a quien sacan o le cambian el rol:** fuera de A3b (Victor eligió
+  solo los dos avisos de P8).
+- **Dueño pendiente de eliminación:** sus álbumes siguen visibles para los
+  miembros hasta la purga (RN-79 lo cubre para miembros; para el dueño se
+  decide con los recuerdos, módulo `memories`, por RN-14). [PENDIENTE]
