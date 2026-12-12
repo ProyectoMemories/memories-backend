@@ -1,4 +1,4 @@
-"""Puertos de miembros e invitaciones (A3). Aparte de ports.py, que ya
+"""Puertos de miembros e invitaciones (A3 y A3b). Aparte de ports.py, que ya
 llegaba a las 90 líneas."""
 
 import uuid
@@ -72,7 +72,36 @@ class InvitationGateway(Protocol):
         ...
 
 
+@dataclass(frozen=True)
+class AlbumMember:
+    """Una persona del álbum como la ven los demás: sin correo (RN-78)."""
+
+    user_id: uuid.UUID
+    first_name: str
+    paternal_surname: str
+    username: str
+    role: AlbumRole
+
+
 class MemberGateway(Protocol):
+    def list_of(self, album_id: uuid.UUID) -> list[AlbumMember]:
+        """Los miembros, sin el dueño, por nombre, apellido y @usuario."""
+        ...
+
+    def get(self, album_id: uuid.UUID, user_id: uuid.UUID) -> AlbumMember | None:
+        """El miembro, o None si esa cuenta no lo es (el dueño tampoco)."""
+        ...
+
+    def set_role(
+        self, album_id: uuid.UUID, user_id: uuid.UUID, role: AlbumRole
+    ) -> None:
+        """Cambia el rol de un miembro (RN-69)."""
+        ...
+
+    def remove(self, album_id: uuid.UUID, user_id: uuid.UUID) -> None:
+        """Lo saca del álbum; si ya no era miembro, no hace nada (RN-27, RN-70)."""
+        ...
+
     def count(self, album_id: uuid.UUID) -> int:
         """Miembros del álbum, sin contar al dueño."""
         ...

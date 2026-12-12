@@ -81,3 +81,20 @@ class InvitationForAnotherAccountError(ForbiddenError):
     # RN-76: solo la acepta la cuenta del correo invitado.
     code = "invitation_for_another_account"
     message = "Esta invitación es para otro correo."
+
+
+class OwnerRoleFixedError(BusinessRuleError):
+    # RN-03: cada álbum tiene un solo dueño, quien lo creó.
+    code = "owner_role_fixed"
+    message = "El dueño siempre es dueño del álbum."
+
+
+class OwnerCannotLeaveError(BusinessRuleError):
+    # RN-70: el dueño no sale de su álbum; puede borrarlo.
+    code = "owner_cannot_leave"
+    message = "El dueño no puede salir de su álbum; puede borrarlo."
+
+
+class MemberNotFoundError(NotFoundError):
+    code = "member_not_found"
+    message = "Esa persona no es miembro del álbum."

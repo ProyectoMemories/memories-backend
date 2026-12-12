@@ -59,12 +59,12 @@ aprobada por Victor el 2026-12-11 (D96, P1 a P8).
 ## A3b · Miembros (RF-27, RF-32, RN-27, RN-69, RN-70)
 
 Rama `feat/albums-members-manage`. No cambia la `0001` ni `.env.example`.
-Requisitos aprobados con D96; diseño (§10) por aprobar.
+Requisitos aprobados con D96; diseño (§10) aprobado por Victor el 2026-12-11.
 
-- [ ] Errores `owner_role_fixed`, `owner_cannot_leave` y `member_not_found` · tests
-- [ ] `AlbumMember` y `MemberGateway` (`list_of`, `role_of`, `set_role`, `remove`) en los puertos; `ListMembers` y `ChangeMemberRole` · tests con dobles
-- [ ] `RemoveMember`, `LeaveAlbum` y el correo "salió" (`InvitationMailer.left`) · tests con dobles
-- [ ] `SqlMemberGateway` con las cuatro · tests contra PostgreSQL
+- [x] Errores `owner_role_fixed`, `owner_cannot_leave` y `member_not_found` · tests
+- [x] `AlbumMember` y `MemberGateway` (`list_of`, `role_of`, `set_role`, `remove`) en los puertos; `ListMembers` y `ChangeMemberRole` · tests con dobles
+- [x] `RemoveMember`, `LeaveAlbum` y el correo "salió" (`InvitationMailer.left`) · tests con dobles
+- [x] `SqlMemberGateway` con las cuatro · tests contra PostgreSQL
 - [ ] `list_for_user` con `UNION ALL` y el dueño (`AlbumListItem`) · tests del gateway y de `ListMyAlbums`
 - [ ] Controller de miembros, presenters, `owner` en la lista y composición · tests de la API con tres cuentas (RNF-02)
 - [ ] README y guía del backend en Drive; Lista de requisitos (RF-27 y RF-32 en curso)
