@@ -598,7 +598,8 @@ use_cases/member_ports.py     AlbumMember; MemberGateway suma list_of, role_of, 
 use_cases/album_members.py    ListMembers, ChangeMemberRole, RemoveMember, LeaveAlbum
 use_cases/invitation_mailer.py left(owner, member, album_name): "Ana salió del álbum…" (P8)
 use_cases/ports.py            AlbumListItem (AlbumAccess + AlbumOwner) para la lista
-adapters/gateways/            SqlMemberGateway (las cuatro), SqlAlbumGateway.list_for_user
+adapters/gateways/            SqlMemberGateway (las cuatro); album_list.py: la consulta de
+                              SqlAlbumGateway.list_for_user (aparte, por largo)
 adapters/controllers/         member_controller.py (los cuatro endpoints)
 adapters/presenters/          MemberResponse, MemberListResponse, AlbumListItemResponse
 ```

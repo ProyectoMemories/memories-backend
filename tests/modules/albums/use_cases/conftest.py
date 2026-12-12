@@ -36,7 +36,7 @@ from app.modules.albums.use_cases.member_ports import (
     FoundInvitation,
     Person,
 )
-from app.modules.albums.use_cases.ports import AlbumAccess
+from app.modules.albums.use_cases.ports import AlbumAccess, AlbumListItem, AlbumOwner
 from app.modules.albums.use_cases.update_album import UpdateAlbum
 from app.shared.use_cases.ports import EmailMessage
 
@@ -50,6 +50,7 @@ class FakeAlbumGateway:
         self.albums: dict[uuid.UUID, Album] = {}
         self.members: dict[tuple[uuid.UUID, uuid.UUID], AlbumRole] = {}
         self.locked: list[uuid.UUID] = []
+        self.people: FakePeople | None = None  # para el dueño en la lista
 
     def add(self, album: Album) -> None:
         if self.owner_has_name(album.owner_id, album.name):
@@ -85,14 +86,20 @@ class FakeAlbumGateway:
 
     def list_for_user(
         self, user_id: uuid.UUID, limit: int, before: uuid.UUID | None
-    ) -> list[AlbumAccess]:
+    ) -> list[AlbumListItem]:
         found = [
-            access
+            AlbumListItem(access.album, access.role, self._owner(access.album))
             for album_id in sorted(self.albums, reverse=True)
             if (before is None or album_id < before)
             and (access := self.find_for_user(album_id, user_id)) is not None
         ]
         return found[:limit]
+
+    def _owner(self, album: Album) -> AlbumOwner:
+        person = self.people.get(album.owner_id) if self.people else None
+        if person is None:
+            return AlbumOwner("Sin", "Nombre", "sin.nombre")
+        return AlbumOwner(person.first_name, person.paternal_surname, person.username)
 
     def save(self, album: Album) -> Album:
         assert self.albums[album.id].owner_id == album.owner_id
@@ -292,6 +299,7 @@ class AlbumsKit:
         self.now = NOW
         self.clock = lambda: self.now
         self.people = FakePeople()
+        self.albums.people = self.people
         self.invitations = FakeInvitationGateway(self.albums)
         self.members = FakeMemberGateway(self.albums, self.people)
         self.tokens = FakeTokens()

@@ -65,7 +65,7 @@ Requisitos aprobados con D96; diseño (§10) aprobado por Victor el 2026-12-11.
 - [x] `AlbumMember` y `MemberGateway` (`list_of`, `role_of`, `set_role`, `remove`) en los puertos; `ListMembers` y `ChangeMemberRole` · tests con dobles
 - [x] `RemoveMember`, `LeaveAlbum` y el correo "salió" (`InvitationMailer.left`) · tests con dobles
 - [x] `SqlMemberGateway` con las cuatro · tests contra PostgreSQL
-- [ ] `list_for_user` con `UNION ALL` y el dueño (`AlbumListItem`) · tests del gateway y de `ListMyAlbums`
+- [x] `list_for_user` con `UNION ALL` y el dueño (`AlbumListItem`) · tests del gateway y de `ListMyAlbums`
 - [ ] Controller de miembros, presenters, `owner` en la lista y composición · tests de la API con tres cuentas (RNF-02)
 - [ ] README y guía del backend en Drive; Lista de requisitos (RF-27 y RF-32 en curso)
 - [ ] Prueba manual en `/docs` y Mailpit contra el Docker local

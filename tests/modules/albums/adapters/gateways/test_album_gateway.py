@@ -179,6 +179,46 @@ def test_lista_por_paginas_del_mas_nuevo(
     assert ids == sorted((a.id for a in albums), reverse=True)
 
 
+def test_lista_propios_y_compartidos_por_paginas_con_su_dueno(
+    session: Session, gateway: SqlAlbumGateway
+) -> None:
+    # A3b: dos consultas con UNION ALL; cada álbum una vez, con su dueño.
+    ana, luis, eva = (
+        _user(session, "ana"),
+        _user(session, "luis"),
+        _user(session, "eva"),
+    )
+    own_old, shared, own_new = (
+        _album(ana, "Mío 1"),
+        _album(luis, "De Luis"),
+        _album(ana, "Mío 2"),
+    )
+    foreign = _album(eva, "De Eva")  # Ana no es miembro: no sale
+    for album in (own_old, shared, own_new, foreign):
+        gateway.add(album)
+    session.execute(
+        text(
+            "INSERT INTO album_member (album_id, user_id, role)"
+            " VALUES (:a, :u, 'editor')"
+        ),
+        {"a": shared.id, "u": ana},
+    )
+
+    first = gateway.list_for_user(ana, 2, None)
+    rest = gateway.list_for_user(ana, 2, first[-1].album.id)
+
+    listed = [(i.album.id, i.role, i.owner.username) for i in first + rest]
+    assert listed == [
+        (own_new.id, AlbumRole.OWNER, "ana"),
+        (shared.id, AlbumRole.EDITOR, "luis"),
+        (own_old.id, AlbumRole.OWNER, "ana"),
+    ]
+    assert (first[0].owner.first_name, first[0].owner.paternal_surname) == (
+        "Ana",
+        "Ríos",
+    )
+
+
 def test_guardar_cambios_actualiza_updated_at(
     session: Session, gateway: SqlAlbumGateway
 ) -> None:

@@ -3,7 +3,7 @@
 import uuid
 from dataclasses import dataclass
 
-from app.modules.albums.use_cases.ports import AlbumAccess, AlbumGateway
+from app.modules.albums.use_cases.ports import AlbumGateway, AlbumListItem
 
 DEFAULT_PAGE_SIZE = 20
 MAX_PAGE_SIZE = 100
@@ -11,7 +11,7 @@ MAX_PAGE_SIZE = 100
 
 @dataclass(frozen=True)
 class AlbumPage:
-    items: list[AlbumAccess]
+    items: list[AlbumListItem]
     next_cursor: uuid.UUID | None
 
 

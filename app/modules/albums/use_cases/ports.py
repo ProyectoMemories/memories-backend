@@ -16,6 +16,22 @@ class AlbumAccess:
     role: AlbumRole
 
 
+@dataclass(frozen=True)
+class AlbumOwner:
+    """Quién es el dueño, para "COMPARTIDOS CONMIGO" (HU-13). Sin correo."""
+
+    first_name: str
+    paternal_surname: str
+    username: str
+
+
+@dataclass(frozen=True)
+class AlbumListItem(AlbumAccess):
+    """Un álbum de la lista de Inicio: con su dueño (A3b)."""
+
+    owner: AlbumOwner
+
+
 class AlbumGateway(Protocol):
     def add(self, album: Album) -> None:
         """Guarda un álbum nuevo. Lanza AlbumNameTakenError si el dueño ya
@@ -37,8 +53,9 @@ class AlbumGateway(Protocol):
 
     def list_for_user(
         self, user_id: uuid.UUID, limit: int, before: uuid.UUID | None
-    ) -> list[AlbumAccess]:
-        """Álbumes donde es dueño o miembro, del más nuevo al más antiguo."""
+    ) -> list[AlbumListItem]:
+        """Álbumes donde es dueño o miembro, del más nuevo al más antiguo, con
+        el nombre de su dueño."""
         ...
 
     def save(self, album: Album) -> Album:

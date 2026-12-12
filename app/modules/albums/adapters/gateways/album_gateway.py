@@ -12,6 +12,7 @@ from sqlalchemy import Row, Select, delete, exists, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.modules.albums.adapters.gateways.album_list import albums_of, to_list_item
 from app.modules.albums.adapters.gateways.orm_models import (
     AlbumMemberRecord,
     AlbumRecord,
@@ -19,7 +20,7 @@ from app.modules.albums.adapters.gateways.orm_models import (
 )
 from app.modules.albums.entities.album import Album, AlbumDates, AlbumRole, Category
 from app.modules.albums.entities.errors import AlbumNameTakenError
-from app.modules.albums.use_cases.ports import AlbumAccess
+from app.modules.albums.use_cases.ports import AlbumAccess, AlbumListItem
 
 _UNIQUE_VIOLATION = "23505"
 _NAME_INDEX = "uq_album_owner_name_ci"
@@ -62,12 +63,9 @@ class SqlAlbumGateway:
 
     def list_for_user(
         self, user_id: uuid.UUID, limit: int, before: uuid.UUID | None
-    ) -> list[AlbumAccess]:
-        # Por id (UUIDv7) y no con OFFSET: un álbum nuevo no corre las páginas.
-        query = _visible_to(user_id).order_by(AlbumRecord.id.desc()).limit(limit)
-        if before is not None:
-            query = query.where(AlbumRecord.id < before)
-        return [_to_access(row, user_id) for row in self._session.execute(query)]
+    ) -> list[AlbumListItem]:
+        query = albums_of(user_id, limit, before)
+        return [to_list_item(row, _to_entity) for row in self._session.execute(query)]
 
     def save(self, album: Album) -> Album:
         # También por dueño: ninguna escritura depende solo de que el caso de
