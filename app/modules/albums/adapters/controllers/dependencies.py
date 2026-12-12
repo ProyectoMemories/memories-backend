@@ -19,6 +19,12 @@ from app.modules.albums.use_cases.album_invitations import (
     ListInvitations,
     RevokeInvitation,
 )
+from app.modules.albums.use_cases.album_members import (
+    ChangeMemberRole,
+    LeaveAlbum,
+    ListMembers,
+    RemoveMember,
+)
 from app.modules.albums.use_cases.album_tags import AddAlbumTag, RemoveAlbumTag
 from app.modules.albums.use_cases.create_album import CreateAlbum
 from app.modules.albums.use_cases.delete_album import DeleteAlbum
@@ -57,6 +63,14 @@ class AlbumsUseCases(Protocol):
     def preview_invitation(self) -> PreviewInvitation: ...
 
     def accept_invitation(self) -> AcceptInvitation: ...
+
+    def list_members(self) -> ListMembers: ...
+
+    def change_member_role(self) -> ChangeMemberRole: ...
+
+    def remove_member(self) -> RemoveMember: ...
+
+    def leave_album(self) -> LeaveAlbum: ...
 
 
 def get_albums_use_cases(request: Request) -> AlbumsUseCases:

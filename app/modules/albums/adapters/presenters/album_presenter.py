@@ -1,6 +1,8 @@
 """Álbumes y etiquetas → respuestas. No expone owner_id ni el último aviso anual."""
 
 from app.modules.albums.adapters.presenters.responses import (
+    AlbumListItemResponse,
+    AlbumOwnerResponse,
     AlbumPageResponse,
     AlbumResponse,
     AlbumSummaryResponse,
@@ -8,7 +10,12 @@ from app.modules.albums.adapters.presenters.responses import (
     TagResponse,
 )
 from app.modules.albums.use_cases.list_my_albums import AlbumPage
-from app.modules.albums.use_cases.ports import AlbumAccess, AlbumDetail, VisibleTag
+from app.modules.albums.use_cases.ports import (
+    AlbumAccess,
+    AlbumDetail,
+    AlbumListItem,
+    VisibleTag,
+)
 
 
 def present_album_summary(access: AlbumAccess | AlbumDetail) -> AlbumSummaryResponse:
@@ -41,8 +48,20 @@ def present_album_tags(tags: tuple[VisibleTag, ...]) -> AlbumTagsResponse:
 
 def present_album_page(page: AlbumPage) -> AlbumPageResponse:
     return AlbumPageResponse(
-        items=[present_album_summary(access) for access in page.items],
+        items=[_present_list_item(item) for item in page.items],
         next_cursor=page.next_cursor,
+    )
+
+
+def _present_list_item(item: AlbumListItem) -> AlbumListItemResponse:
+    owner = item.owner
+    return AlbumListItemResponse(
+        **present_album_summary(item).model_dump(),
+        owner=AlbumOwnerResponse(
+            first_name=owner.first_name,
+            paternal_surname=owner.paternal_surname,
+            username=owner.username,
+        ),
     )
 
 

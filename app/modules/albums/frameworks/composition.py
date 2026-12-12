@@ -22,6 +22,12 @@ from app.modules.albums.use_cases.album_invitations import (
     ListInvitations,
     RevokeInvitation,
 )
+from app.modules.albums.use_cases.album_members import (
+    ChangeMemberRole,
+    LeaveAlbum,
+    ListMembers,
+    RemoveMember,
+)
 from app.modules.albums.use_cases.album_tags import AddAlbumTag, RemoveAlbumTag
 from app.modules.albums.use_cases.create_album import CreateAlbum
 from app.modules.albums.use_cases.delete_album import DeleteAlbum
@@ -111,6 +117,24 @@ class AlbumsUseCaseFactory:
             self._mailer,
             self._unit_of_work,
             self._clock,
+        )
+
+    def list_members(self) -> ListMembers:
+        return ListMembers(self._albums, self._members, self._people)
+
+    def change_member_role(self) -> ChangeMemberRole:
+        return ChangeMemberRole(self._albums, self._members, self._unit_of_work)
+
+    def remove_member(self) -> RemoveMember:
+        return RemoveMember(self._albums, self._members, self._unit_of_work)
+
+    def leave_album(self) -> LeaveAlbum:
+        return LeaveAlbum(
+            self._albums,
+            self._members,
+            self._people,
+            self._mailer,
+            self._unit_of_work,
         )
 
 

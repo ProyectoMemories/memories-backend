@@ -18,6 +18,12 @@ from app.modules.albums.use_cases.album_invitations import (
     ListInvitations,
     RevokeInvitation,
 )
+from app.modules.albums.use_cases.album_members import (
+    ChangeMemberRole,
+    LeaveAlbum,
+    ListMembers,
+    RemoveMember,
+)
 from app.modules.albums.use_cases.album_tags import AddAlbumTag, RemoveAlbumTag
 from app.modules.albums.use_cases.create_album import CreateAlbum, NewAlbum
 from app.modules.albums.use_cases.delete_album import DeleteAlbum
@@ -25,8 +31,12 @@ from app.modules.albums.use_cases.get_album import GetAlbum
 from app.modules.albums.use_cases.invitation_mailer import InvitationMailer
 from app.modules.albums.use_cases.invite_member import InviteMember
 from app.modules.albums.use_cases.list_my_albums import ListMyAlbums
-from app.modules.albums.use_cases.member_ports import FoundInvitation, Person
-from app.modules.albums.use_cases.ports import AlbumAccess
+from app.modules.albums.use_cases.member_ports import (
+    AlbumMember,
+    FoundInvitation,
+    Person,
+)
+from app.modules.albums.use_cases.ports import AlbumAccess, AlbumListItem, AlbumOwner
 from app.modules.albums.use_cases.update_album import UpdateAlbum
 from app.shared.use_cases.ports import EmailMessage
 
@@ -40,6 +50,7 @@ class FakeAlbumGateway:
         self.albums: dict[uuid.UUID, Album] = {}
         self.members: dict[tuple[uuid.UUID, uuid.UUID], AlbumRole] = {}
         self.locked: list[uuid.UUID] = []
+        self.people: FakePeople | None = None  # para el dueño en la lista
 
     def add(self, album: Album) -> None:
         if self.owner_has_name(album.owner_id, album.name):
@@ -75,14 +86,20 @@ class FakeAlbumGateway:
 
     def list_for_user(
         self, user_id: uuid.UUID, limit: int, before: uuid.UUID | None
-    ) -> list[AlbumAccess]:
+    ) -> list[AlbumListItem]:
         found = [
-            access
+            AlbumListItem(access.album, access.role, self._owner(access.album))
             for album_id in sorted(self.albums, reverse=True)
             if (before is None or album_id < before)
             and (access := self.find_for_user(album_id, user_id)) is not None
         ]
         return found[:limit]
+
+    def _owner(self, album: Album) -> AlbumOwner:
+        person = self.people.get(album.owner_id) if self.people else None
+        if person is None:
+            return AlbumOwner("Sin", "Nombre", "sin.nombre")
+        return AlbumOwner(person.first_name, person.paternal_surname, person.username)
 
     def save(self, album: Album) -> Album:
         assert self.albums[album.id].owner_id == album.owner_id
@@ -188,6 +205,39 @@ class FakeMemberGateway:
     def add(self, album_id: uuid.UUID, user_id: uuid.UUID, role: AlbumRole) -> None:
         self._albums.members.setdefault((album_id, user_id), role)
 
+    def list_of(self, album_id: uuid.UUID) -> list[AlbumMember]:
+        found = [
+            member
+            for album, user in self._albums.members
+            if album == album_id and (member := self.get(album, user)) is not None
+        ]
+        return sorted(
+            found,
+            key=lambda m: (
+                m.first_name.lower(),
+                m.paternal_surname.lower(),
+                m.username,
+            ),
+        )
+
+    def get(self, album_id: uuid.UUID, user_id: uuid.UUID) -> AlbumMember | None:
+        role = self._albums.members.get((album_id, user_id))
+        person = self._people.get(user_id)
+        if role is None or person is None:
+            return None
+        return AlbumMember(
+            user_id, person.first_name, person.paternal_surname, person.username, role
+        )
+
+    def set_role(
+        self, album_id: uuid.UUID, user_id: uuid.UUID, role: AlbumRole
+    ) -> None:
+        assert (album_id, user_id) in self._albums.members
+        self._albums.members[(album_id, user_id)] = role
+
+    def remove(self, album_id: uuid.UUID, user_id: uuid.UUID) -> None:
+        self._albums.members.pop((album_id, user_id), None)
+
 
 class FakePeople:
     """Cumple PeopleDirectory."""
@@ -249,6 +299,7 @@ class AlbumsKit:
         self.now = NOW
         self.clock = lambda: self.now
         self.people = FakePeople()
+        self.albums.people = self.people
         self.invitations = FakeInvitationGateway(self.albums)
         self.members = FakeMemberGateway(self.albums, self.people)
         self.tokens = FakeTokens()
@@ -311,6 +362,20 @@ class AlbumsKit:
             self.albums, self.invitations, self.unit_of_work, self.clock
         )
 
+    def list_members(self) -> ListMembers:
+        return ListMembers(self.albums, self.members, self.people)
+
+    def change_member_role(self) -> ChangeMemberRole:
+        return ChangeMemberRole(self.albums, self.members, self.unit_of_work)
+
+    def remove_member(self) -> RemoveMember:
+        return RemoveMember(self.albums, self.members, self.unit_of_work)
+
+    def leave_album(self) -> LeaveAlbum:
+        return LeaveAlbum(
+            self.albums, self.members, self.people, self.mailer, self.unit_of_work
+        )
+
 
 @pytest.fixture
 def kit() -> AlbumsKit:
@@ -341,8 +406,10 @@ class Scene:
         user_email = self.kit.people.email_of(user) or "x@ejemplo.pe"
         self.kit.invite_member().execute(user, user_email, self.album, email, role)
 
-    def join(self, email: str, role: AlbumRole = AlbumRole.VIEWER) -> uuid.UUID:
-        user = self.kit.people.register(email)
+    def join(
+        self, email: str, role: AlbumRole = AlbumRole.VIEWER, first_name: str = "Ana"
+    ) -> uuid.UUID:
+        user = self.kit.people.register(email, first_name)
         self.kit.albums.members[(self.album, user)] = role
         return user
 

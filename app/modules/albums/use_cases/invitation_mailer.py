@@ -1,4 +1,4 @@
-"""Correos de las invitaciones (RN-28, D96).
+"""Correos de las invitaciones y de los miembros (RN-28, D96).
 
 Se mandan por el EmailSender diferido de la petición: salen después de
 responder y, si fallan, no se reintentan (D74).
@@ -58,6 +58,20 @@ class InvitationMailer:
                     f"Hola, {owner.first_name}:\n\n{full_name(member)} "
                     f"(@{member.username}) aceptó tu invitación al álbum "
                     f'"{album_name}".\n'
+                ),
+            )
+        )
+
+    def left(self, owner: Person, member: Person, album_name: str) -> None:
+        """D96 (P8): avisa al dueño que alguien salió de su álbum."""
+        self._email_sender.send(
+            EmailMessage(
+                to=owner.email,
+                subject=_one_line(f"{full_name(member)} salió de tu álbum"),
+                text=(
+                    f"Hola, {owner.first_name}:\n\n{full_name(member)} "
+                    f'(@{member.username}) salió del álbum "{album_name}". '
+                    "Lo que subió se queda en el álbum.\n"
                 ),
             )
         )

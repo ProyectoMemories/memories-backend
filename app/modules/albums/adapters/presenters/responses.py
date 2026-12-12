@@ -42,8 +42,24 @@ class AlbumTagsResponse(BaseModel):
     tags: list[TagResponse]
 
 
+class AlbumOwnerResponse(BaseModel):
+    """El dueño del álbum, sin su correo (RN-78)."""
+
+    first_name: str
+    paternal_surname: str
+    username: str
+
+
+class AlbumListItemResponse(AlbumSummaryResponse):
+    """Un álbum de la lista: con su dueño, para "COMPARTIDOS CONMIGO" (A3b)."""
+
+    owner: AlbumOwnerResponse = Field(
+        description="En los tuyos eres tú; la app lo muestra en los compartidos."
+    )
+
+
 class AlbumPageResponse(BaseModel):
-    items: list[AlbumSummaryResponse]
+    items: list[AlbumListItemResponse]
     next_cursor: uuid.UUID | None = Field(
         description="Para pedir la página siguiente; null en la última."
     )

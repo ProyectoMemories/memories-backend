@@ -1,4 +1,4 @@
-"""Correos de las invitaciones (RN-28, D96)."""
+"""Correos de las invitaciones y de los miembros (RN-28, D96)."""
 
 import uuid
 
@@ -20,9 +20,11 @@ def test_un_salto_de_linea_en_el_nombre_no_rompe_el_asunto() -> None:
         "eva@ejemplo.pe", "Viaje", _person("Ana\r\nBcc: x"), AlbumRole.EDITOR, "t"
     )
     mailer.accepted(_person("Luis"), _person("Ana\nMaría"), "Viaje")
+    mailer.left(_person("Luis"), _person("Eva\rLuz"), "Viaje")
 
     subjects = [email.subject for email in sender.sent]
     assert subjects == [
         "Ana Bcc: x Pérez te invita a un álbum en Memories",
         "Ana María Pérez aceptó tu invitación",
+        "Eva Luz Pérez salió de tu álbum",
     ]
