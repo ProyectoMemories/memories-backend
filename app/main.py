@@ -22,6 +22,7 @@ from app.modules.albums.adapters.controllers.album_controller import (
 from app.modules.albums.adapters.controllers.invitation_controller import (
     invitations_router,
 )
+from app.modules.albums.adapters.controllers.member_controller import members_router
 from app.modules.albums.frameworks.composition import AlbumsModule
 from app.modules.auth.adapters.controllers.admin_controller import admin_router
 from app.modules.auth.adapters.controllers.legal_controller import legal_router
@@ -108,6 +109,7 @@ def create_app(
     app.include_router(users_router)
     app.include_router(albums_router)
     app.include_router(invitations_router)
+    app.include_router(members_router)
     return app
 
 

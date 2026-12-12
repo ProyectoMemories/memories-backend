@@ -465,7 +465,8 @@ segunda cuenta para probar el acceso entre cuentas.
    (RN-26) y el `GET` da **404**.
 
 La portada llega con las fotos (A4). Un miembro sin permiso recibirá **403**
-`album_permission_denied` (D93) cuando existan miembros (A3).
+`album_permission_denied` (D93); se prueba con las invitaciones y los
+miembros de abajo.
 
 ### Etiquetas (A2)
 
@@ -524,6 +525,34 @@ correos se leen en Mailpit (http://localhost:8025).
    correo, **422** `cannot_invite_yourself`; con 10 personas entre dueña,
    miembros e invitaciones pendientes, **422** `album_full` (RN-80); más de
    10 invitaciones en un minuto, **429** (D96).
+
+### Miembros (A3b)
+
+Con el álbum de las invitaciones: la dueña, la invitada que aceptó como
+editora y una lectora (invítala y acepta igual que arriba, con `"role":
+"viewer"`).
+
+1. `GET /api/v1/albums/{id}/members` con cualquiera de las tres: **200** con
+   la dueña primero y luego los miembros por nombre, cada uno con nombre,
+   apellido, @usuario y rol, **sin correo** (RN-78). Copia los `user_id`.
+2. `GET /api/v1/albums` con la editora: cada álbum trae `owner` (nombre y
+   @usuario de la dueña), para "COMPARTIDOS CONMIGO".
+3. **Con la editora:** `PATCH /api/v1/albums/{id}/members/{user_id de la
+   lectora}` con `{"role": "editor"}` o el `DELETE` de esa ruta: **403**
+   `album_permission_denied` (RN-05, D93).
+4. **Con la dueña:** el mismo `PATCH` sobre la editora con
+   `{"role": "viewer"}`: **200**. Ahora esa cuenta no puede poner etiquetas
+   (**403**). Sobre su propio `user_id`: **422** `owner_role_fixed`; sobre un
+   id que no es miembro: **404** `member_not_found`.
+5. **Con la dueña:** `DELETE /api/v1/albums/{id}/members/{user_id de la
+   lectora}`: **204**. La lectora ya no ve el álbum: el `GET` da **404** y su
+   lista no lo trae (RN-27). Repetirlo da **204**.
+6. **Con la otra miembro:** `DELETE /api/v1/albums/{id}/members/me`: **204**
+   y a la dueña le llega "… salió de tu álbum" en Mailpit (D96). Repetirlo
+   da **404**.
+7. **Con la dueña:** `DELETE /api/v1/albums/{id}/members/me` o sobre su
+   propio `user_id`: **422** `owner_cannot_leave` (RN-70: puede borrar el
+   álbum). Una cuenta que no es miembro recibe **404** en las cuatro rutas.
 
 ### Leer la política de privacidad
 

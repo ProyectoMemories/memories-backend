@@ -1,4 +1,4 @@
-"""Esquemas de entrada de las invitaciones (A3, D96)."""
+"""Esquemas de entrada de las invitaciones y los miembros (A3 y A3b, D96)."""
 
 from typing import Annotated, Literal
 
@@ -26,3 +26,15 @@ class InvitationTokenRequest(BaseModel):
 
     # token_urlsafe(32) tiene 43 caracteres; el tope solo corta textos enormes.
     token: str = Field(min_length=1, max_length=200)
+
+
+class MemberRoleRequest(BaseModel):
+    """Cambiar el rol de un miembro (A3b, RN-69)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # Solo editor o lector: el dueño es uno solo (RN-03).
+    role: Literal["editor", "viewer"]
+
+    def album_role(self) -> AlbumRole:
+        return AlbumRole(self.role)
