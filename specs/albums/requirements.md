@@ -38,7 +38,7 @@ Entregas (un PR del backend y luego uno del frontend por cada una, D78):
   RN-40, RN-55, RN-62, RN-64), con el almacenamiento S3 (MinIO en local,
   D46, D63). D97 la parte en tres:
   - **A4a · Fotos y portada** (RF-11 y la portada de RF-06): subir, ver y
-    borrar fotos y elegir la portada. En revisión (abajo).
+    borrar fotos y elegir la portada. Aprobada (D97, D98).
   - **A4b · Ubicación y mapa** (RF-18, RN-34, RN-35) y editar la fecha y el
     lugar de una foto. [PENDIENTE]
   - **A4c · Descargar fotos** (RF-28, RN-40). [PENDIENTE]
@@ -377,13 +377,15 @@ Como persona invitada, quiero ver a qué álbum me invitan y entrar.
   y RN-62 (fecha), RN-58 (los recuerdos no cambian), RN-15 (cuenta eliminada).
 - Decisiones: D46, D63 (MinIO local, un solo adaptador S3), D60, D93, D97
   (subir por la API y borrar los archivos al confirmar, con una limpieza
-  periódica).
-- Modelo: v1.7, tablas `photo` y `album` (`cover_photo_id`,
-  `cover_upload_key`, `ck_album_one_cover`, `fk_album_cover_photo`). **No
-  cambia la `0001`.**
+  periódica) y D98 (P1 a P6 de abajo).
+- Reglas nuevas: RN-81 (se guarda si se conoce el día de la foto).
+- Modelo: **v1.8** (D98), tablas `photo` (con `taken_on_day_known` y
+  `ck_photo_unknown_day_first`) y `album` (`cover_photo_id`,
+  `cover_upload_key`, `ck_album_one_cover`, `fk_album_cover_photo`). **Cambia
+  la `0001`**: cada integrante recrea su base local (D64).
 - Fuera de A4a: la ubicación y editar la fecha (A4b), descargar (A4c), la
   descripción ligada a una foto (A5, RN-54, RN-64) y el calendario (RF-13).
-- Estado: **en revisión**. Victor aprobó D97 el 2026-12-15; faltan P1 a P6.
+- Estado: **aprobada** por Victor el 2026-12-15 (D97; P1 a P6 como se proponen abajo, D98).
 
 ### HU-17 Subir una foto (RF-11, RN-37 a RN-39, RN-55, RN-62)
 
@@ -392,7 +394,7 @@ Como persona invitada, quiero ver a qué álbum me invitan y entrar.
   **entonces** recibo 201 con la foto: id, fecha, ancho, alto, quién la subió
   y cuándo. Se guarda en el almacenamiento y queda en el álbum.
 - Sin día, la fecha se guarda como el día 1 y la respuesta dice que el día
-  no se conoce (RN-62), para que la app muestre "marzo de 2026".
+  no se conoce (RN-62, RN-81), para que la app muestre "marzo de 2026".
 - **Dado** un archivo de otro tipo aunque diga ser JPEG (se revisa el
   contenido, no el nombre ni el tipo declarado), **entonces** 422
   `unsupported_photo_type` "Sube una foto JPEG, PNG o WebP." (RN-37, RN-39).
@@ -446,7 +448,7 @@ Como persona invitada, quiero ver a qué álbum me invitan y entrar.
   **entonces** la limpieza periódica lo borra después de un margen, para no
   tocar una subida en curso (P5).
 
-### Preguntas para Victor (A4a)
+### Decisiones de A4a (P1 a P6, aprobadas el 2026-12-15, D98)
 
 - **P1 · Cómo ve la app las fotos.** [PROPUESTA] La API entrega el archivo
   (`GET …/photos/{id}/file` y `…/thumbnail`) después de revisar el acceso, y

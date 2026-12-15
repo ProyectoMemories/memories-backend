@@ -651,11 +651,11 @@ adapters/presenters/          MemberResponse, MemberListResponse, AlbumListItemR
 
 ## 11. A4a · Fotos y portada
 
-Requisitos: HU-17 a HU-21 (en revisión, P1 a P6). D97. No cambia la `0001`
-(salvo que P6 pida la v1.8);
-`.env.example` suma `STORAGE_CLEANUP_INTERVAL_MINUTES` (P5) y las variables
-del adaptador S3 que la API todavía no lee (endpoint, región y credenciales;
-D63).
+Requisitos: HU-17 a HU-21 (aprobados, D97 y D98). **Cambia la `0001`**:
+modelo v1.8, `photo.taken_on_day_known` y `ck_photo_unknown_day_first`
+(RN-81, D64). `.env.example` suma `STORAGE_CLEANUP_INTERVAL_MINUTES` (P5) y
+las variables del adaptador S3 que la API todavía no lee (endpoint, región y
+credenciales; D63).
 
 ### 11.1 Endpoints
 
@@ -680,8 +680,7 @@ D63).
   `GET …/cover`.
 - Los archivos se entregan con su `Content-Type`, `Cache-Control: private,
   max-age=3600` y `ETag` (la clave no cambia: una foto no se edita).
-- `day_known` depende de P6: con la columna nueva sale de la base; sin
-  ella, es `false` siempre que el día sea 1.
+- `day_known` sale de `photo.taken_on_day_known` (RN-81).
 
 ### 11.2 Subir (D97)
 
