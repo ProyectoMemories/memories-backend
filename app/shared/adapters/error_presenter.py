@@ -3,6 +3,7 @@
 Aquí, y solo aquí, cada categoría de error se convierte en un código HTTP.
 """
 
+import logging
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -17,9 +18,13 @@ from app.shared.entities.errors import (
     ForbiddenError,
     InvalidRequestError,
     NotFoundError,
+    PayloadTooLargeError,
+    ServiceUnavailableError,
     TooManyRequestsError,
     UnauthorizedError,
 )
+
+logger = logging.getLogger(__name__)
 
 _STATUS_BY_CATEGORY: dict[type[AppError], int] = {
     InvalidRequestError: 400,
@@ -27,8 +32,10 @@ _STATUS_BY_CATEGORY: dict[type[AppError], int] = {
     ForbiddenError: 403,
     NotFoundError: 404,
     ConflictError: 409,
+    PayloadTooLargeError: 413,
     BusinessRuleError: 422,
     TooManyRequestsError: 429,
+    ServiceUnavailableError: 503,
 }
 
 
@@ -76,9 +83,13 @@ def register_error_handlers(app: FastAPI) -> None:
 
 
 def _app_error(_: Request, error: AppError) -> JSONResponse:
+    status = status_for(error)
+    if status >= 500:
+        # No es culpa del usuario: queda en el log con su causa.
+        logger.error("Error %s (%s)", status, error.code, exc_info=error)
     body = ErrorResponse(code=error.code, message=error.message)
     return JSONResponse(
-        body.model_dump(), status_code=status_for(error), headers=headers_for(error)
+        body.model_dump(), status_code=status, headers=headers_for(error)
     )
 
 

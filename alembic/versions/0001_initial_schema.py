@@ -1,6 +1,6 @@
-"""Esquema inicial: modelo físico v1.7 (D53, D56, D64, D92, D94).
+"""Esquema inicial: modelo físico v1.8 (D53, D56, D64, D92, D94, D98).
 
-El SQL de cada sección es una copia literal de memories-physical-v1.7.sql
+El SQL de cada sección es una copia literal de memories-physical-v1.8.sql
 (Drive, carpeta "Proyecto Recuerdos"), sin el BEGIN/COMMIT: Alembic maneja la
 transacción. Se escribe a mano y no con --autogenerate porque este no reproduce
 los triggers, `ON DELETE SET NULL (columna)` ni todos los CHECK (CLAUDE.md §8).
@@ -274,6 +274,7 @@ CREATE TABLE photo (
   width_px      integer       NOT NULL,
   height_px     integer       NOT NULL,
   taken_on      date          NOT NULL,        -- RN-55, RN-62: day 1 when only month and year are known
+  taken_on_day_known boolean  NOT NULL,        -- RN-81, D98: false = only month and year
   location_name text,
   latitude      numeric(9,6),
   longitude     numeric(9,6),
@@ -295,7 +296,9 @@ CREATE TABLE photo (
   CONSTRAINT ck_photo_coordinates_pair
     CHECK ((latitude IS NULL) = (longitude IS NULL)),
   CONSTRAINT ck_photo_location_name_not_blank
-    CHECK (location_name IS NULL OR btrim(location_name) <> '')
+    CHECK (location_name IS NULL OR btrim(location_name) <> ''),
+  CONSTRAINT ck_photo_unknown_day_first
+    CHECK (taken_on_day_known OR extract(day FROM taken_on) = 1)               -- RN-62, RN-81
 );
 CREATE INDEX ix_photo_album_taken_on ON photo (album_id, taken_on);          -- album calendar (RN-61); also serves FK album_id
 CREATE INDEX ix_photo_uploaded_by    ON photo (uploaded_by);
@@ -475,6 +478,8 @@ COMMENT ON COLUMN album.custom_category IS
   'Custom category written by the owner, max 50 characters. Exactly one of base_category or custom_category is set (RN-63).';
 COMMENT ON COLUMN photo.taken_on IS
   'Date the photo was taken. If only month and year are known, day 1 is stored and hidden from the user (RN-55, RN-62).';
+COMMENT ON COLUMN photo.taken_on_day_known IS
+  'True when the user gave the day; false when only month and year are known and taken_on is day 1 (RN-81, D98).';
 COMMENT ON COLUMN photo.updated_at IS
   'Last edit of the photo data (date or location). Editing a photo never changes memories already generated (RN-58).';
 COMMENT ON COLUMN album_member.updated_at IS

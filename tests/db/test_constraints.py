@@ -1,4 +1,4 @@
-"""Restricciones clave del modelo físico v1.7.
+"""Restricciones clave del modelo físico v1.8.
 
 Cada prueba confirma que la base rechaza un dato inválido con la restricción
 exacta del modelo, o que un borrado hace lo que dicen las reglas de negocio.
@@ -244,6 +244,24 @@ def test_rechaza_fotos_invalidas(
         f"UPDATE photo SET {column} = %s WHERE id = %s",  # noqa: S608
         (value, photo_id),
     )
+
+
+def test_dia_desconocido_exige_el_dia_1(conn: psycopg.Connection) -> None:
+    # RN-62, RN-81: sin día se guarda el 1; con día, cualquiera (también el 1).
+    owner_id = new_user(conn)
+    photo_id = new_photo(conn, new_album(conn, owner_id), owner_id)
+    assert_violates(
+        conn,
+        "ck_photo_unknown_day_first",
+        "UPDATE photo SET taken_on = '2026-03-15' WHERE id = %s",
+        (photo_id,),
+    )
+    conn.execute(
+        "UPDATE photo SET taken_on = '2026-03-15', taken_on_day_known = true "
+        "WHERE id = %s",
+        (photo_id,),
+    )
+    conn.execute("UPDATE photo SET taken_on = '2026-01-01' WHERE id = %s", (photo_id,))
 
 
 def test_borrar_foto_respeta_las_reglas(conn: psycopg.Connection) -> None:

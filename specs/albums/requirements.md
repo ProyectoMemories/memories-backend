@@ -36,7 +36,12 @@ Entregas (un PR del backend y luego uno del frontend por cada una, D78):
   RF-02 y RF-07.
 - **A4 · Fotos y portada** (RF-11, RF-18, RF-28, RN-23, RN-24, RN-37 a
   RN-40, RN-55, RN-62, RN-64), con el almacenamiento S3 (MinIO en local,
-  D46, D63). [PENDIENTE]
+  D46, D63). D97 la parte en tres:
+  - **A4a · Fotos y portada** (RF-11 y la portada de RF-06): subir, ver y
+    borrar fotos y elegir la portada. Aprobada (D97, D98).
+  - **A4b · Ubicación y mapa** (RF-18, RN-34, RN-35) y editar la fecha y el
+    lugar de una foto. [PENDIENTE]
+  - **A4c · Descargar fotos** (RF-28, RN-40). [PENDIENTE]
 - **A5 · Descripciones** (RF-10, RN-36, RN-54, RN-64). [PENDIENTE]
 
 ---
@@ -361,3 +366,118 @@ Como persona invitada, quiero ver a qué álbum me invitan y entrar.
 - **Dado** un álbum mío, **cuando** intento salir, **entonces** recibo 422
   `owner_cannot_leave`.
 - Álbum ajeno o del que ya salí: 404.
+
+---
+
+## A4a · Fotos y portada
+
+- Requisitos: RF-11 (fotos del álbum) y la portada de RF-06.
+- Reglas: RN-05 (permisos), RN-23 y RN-24 (portada), RN-37 a RN-39 (formato,
+  tamaño y validación), RN-54 (cada uno borra lo suyo; el dueño, todo), RN-55
+  y RN-62 (fecha), RN-58 (los recuerdos no cambian), RN-15 (cuenta eliminada).
+- Decisiones: D46, D63 (MinIO local, un solo adaptador S3), D60, D93, D97
+  (subir por la API y borrar los archivos al confirmar, con una limpieza
+  periódica) y D98 (P1 a P6 de abajo).
+- Reglas nuevas: RN-81 (se guarda si se conoce el día de la foto).
+- Modelo: **v1.8** (D98), tablas `photo` (con `taken_on_day_known` y
+  `ck_photo_unknown_day_first`) y `album` (`cover_photo_id`,
+  `cover_upload_key`, `ck_album_one_cover`, `fk_album_cover_photo`). **Cambia
+  la `0001`**: cada integrante recrea su base local (D64).
+- Fuera de A4a: la ubicación y editar la fecha (A4b), descargar (A4c), la
+  descripción ligada a una foto (A5, RN-54, RN-64) y el calendario (RF-13).
+- Estado: **aprobada** por Victor el 2026-12-15 (D97; P1 a P6 como se proponen abajo, D98).
+
+### HU-17 Subir una foto (RF-11, RN-37 a RN-39, RN-55, RN-62)
+
+- **Dado** un álbum en el que soy dueño o editor, **cuando** subo una foto
+  JPEG, PNG o WebP de hasta 5 MB con su mes y año (y el día si lo sé),
+  **entonces** recibo 201 con la foto: id, fecha, ancho, alto, quién la subió
+  y cuándo. Se guarda en el almacenamiento y queda en el álbum.
+- Sin día, la fecha se guarda como el día 1 y la respuesta dice que el día
+  no se conoce (RN-62, RN-81), para que la app muestre "marzo de 2026".
+- **Dado** un archivo de otro tipo aunque diga ser JPEG (se revisa el
+  contenido, no el nombre ni el tipo declarado), **entonces** 422
+  `unsupported_photo_type` "Sube una foto JPEG, PNG o WebP." (RN-37, RN-39).
+- **Dado** un archivo de más de 5 MB, **entonces** 413 `photo_too_large`
+  "La foto pesa más de 5 MB." (RN-38, RN-39). No se guarda nada.
+- **Dado** una fecha futura o un mes o día inválido, **entonces** 422
+  `invalid_photo_date` "Elige una fecha válida que no esté en el futuro."
+- Lector: 403 `album_permission_denied` (D93). Álbum ajeno: 404 (D60).
+- Las fotos se suben de a una (RN-39); reintentar después de un error no
+  deja archivos sueltos (D97).
+
+### HU-18 Ver las fotos de un álbum (RF-11)
+
+- **Dado** un álbum al que tengo acceso (cualquier rol), **cuando** pido sus
+  fotos, **entonces** recibo la lista de la más reciente a la más antigua
+  por fecha de la foto, de a 30 con "cargar más" (P4).
+- Puedo ver cada foto en tamaño completo y en miniatura (P1, P2).
+- **Dado** que me sacaron del álbum, **entonces** ya no veo ni la lista ni
+  los archivos: 404.
+
+### HU-19 Borrar una foto (RF-11, RN-54, RN-24, RN-58)
+
+- **Dado** una foto que subí, **cuando** la borro, **entonces** recibo 204,
+  la foto sale del álbum y su archivo y miniatura se borran del
+  almacenamiento (D97). Los recuerdos ya generados no cambian (RN-58).
+- El dueño borra cualquier foto, también las de una cuenta eliminada
+  (`uploaded_by` vacío, RN-15). Un editor solo las suyas: las de otros, 403.
+- **Dado** que era la portada, **entonces** el álbum queda sin portada
+  (RN-24).
+- Lector: 403. Álbum ajeno o foto que no existe: 404.
+
+### HU-20 Elegir la portada (RN-23, RN-24, RF-06)
+
+- **Dado** un álbum mío, **cuando** elijo una de sus fotos como portada,
+  **entonces** el álbum (y la lista de álbumes) muestra esa foto.
+- **Cuando** subo una imagen que no está en el álbum, **entonces** queda
+  como portada con las mismas reglas de formato y tamaño (RN-23, P3); no
+  aparece entre las fotos.
+- **Cuando** quito la portada, **entonces** el álbum queda sin portada.
+- Cambiar o quitar la portada borra del almacenamiento la imagen subida
+  que se reemplaza (no las fotos del álbum).
+- Una foto de otro álbum: 404. Editor o lector: 403. Álbum ajeno: 404.
+
+### HU-21 Archivos sin foto (D97)
+
+- **Dado** que borro un álbum o que se purga una cuenta, **entonces** los
+  archivos de sus fotos y su portada se borran del almacenamiento: al
+  momento si se borra el álbum, y en la limpieza periódica si vienen de la
+  purga (auth no puede depender de albums, D69).
+- **Dado** un archivo que quedó sin fila (falló algo a mitad de camino),
+  **entonces** la limpieza periódica lo borra después de un margen, para no
+  tocar una subida en curso (P5).
+
+### Decisiones de A4a (P1 a P6, aprobadas el 2026-12-15, D98)
+
+- **P1 · Cómo ve la app las fotos.** [PROPUESTA] La API entrega el archivo
+  (`GET …/photos/{id}/file` y `…/thumbnail`) después de revisar el acceso, y
+  la app lo pide con su sesión. Así el permiso se revisa en cada foto y
+  funciona igual en Chrome y en el emulador. La otra opción, enlaces
+  firmados de MinIO, ahorra trabajo a la API pero el enlace sirve a
+  cualquiera mientras no vence y su dirección (`localhost:9010`) no existe
+  en el emulador.
+- **P2 · Miniatura.** [PROPUESTA] La API la genera al subir: JPEG de lado
+  largo 480 px, para la cuadrícula del álbum. El modelo ya la exige
+  (`thumbnail_key`). Necesita **Pillow** (abrir y achicar imágenes, y de
+  paso leer ancho, alto y el tipo real); es la librería estándar de Python
+  para esto y está mantenida.
+- **P3 · Portada subida.** [PROPUESTA] Se guarda como una sola imagen (sin
+  miniatura aparte) con las mismas reglas que una foto, y la API la entrega
+  en `GET /albums/{id}/cover`. La lista de álbumes dice si hay portada y de
+  qué tipo, sin URL.
+- **P4 · Orden y páginas.** [PROPUESTA] De la fecha de la foto más reciente
+  a la más antigua (empate: la última subida primero), de a 30 con cursor,
+  como la lista de álbumes. Sin tope de fotos por álbum en el MVP (las
+  reglas no lo piden); queda anotado como riesgo de espacio.
+- **P5 · Limpieza periódica.** [PROPUESTA] Corre dentro de la API como la
+  purga de cuentas (D89), cada `STORAGE_CLEANUP_INTERVAL_MINUTES` (60 por
+  defecto; **variable nueva en `.env.example`**) y con un comando para
+  correrla a mano. Solo borra archivos sin fila con más de 1 hora.
+- **P6 · ¿El día se eligió o no?** RN-62 guarda "solo mes y año" como el
+  día 1, pero el modelo no dice si ese 1 lo eligió la persona: una foto del
+  1 de enero se vería como "enero de 2026". [PROPUESTA] Agregar
+  `taken_on_day_known boolean NOT NULL` a `photo` en una v1.8 del modelo
+  (D64: se edita la `0001` y cada uno recrea su base local). Si no, se
+  acepta que el día 1 siempre se muestre como mes y año.
+

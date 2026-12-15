@@ -4,7 +4,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Protocol
 
-from app.modules.albums.entities.album import Album, AlbumRole
+from app.modules.albums.entities.album import Album, AlbumCover, AlbumRole
 from app.modules.albums.entities.tag import AlbumTag, TagName
 
 
@@ -67,6 +67,11 @@ class AlbumGateway(Protocol):
     def delete(self, album_id: uuid.UUID, owner_id: uuid.UUID) -> None:
         """Borra el álbum si es de ese dueño; la base borra en cascada su
         contenido (RN-26)."""
+        ...
+
+    def set_cover(self, album_id: uuid.UUID, cover: AlbumCover | None) -> None:
+        """Cambia o quita la portada (RN-23). Una foto de portada debe ser
+        del mismo álbum (fk_album_cover_photo)."""
         ...
 
 

@@ -20,3 +20,9 @@ uuid6==2025.0.1
 # Redis: contador compartido del límite de intentos (D77). Las sesiones siguen
 # en PostgreSQL (D56).
 redis==8.1.0
+# Fotos (A4a, D63, D98): cliente S3 sin funciones propias de MinIO, Pillow
+# para revisar el tipo real, leer el tamaño y hacer la miniatura, y
+# python-multipart para recibir archivos en FastAPI.
+boto3==1.44.15
+pillow==13.0.0
+python-multipart==0.0.34

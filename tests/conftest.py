@@ -2,21 +2,26 @@
 
 import os
 from collections.abc import Iterator
+from dataclasses import dataclass
 from pathlib import Path
 
+import boto3
 import psycopg
 import pytest
 import redis
 from alembic import command
 from alembic.config import Config
+from botocore.exceptions import BotoCoreError, ClientError
 from fastapi.testclient import TestClient
 from psycopg import sql
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
 from app.main import create_app
+from app.modules.albums.adapters.services.s3_photo_storage import S3PhotoStorage
 from app.shared.frameworks.config import Settings
 from app.shared.use_cases.ports import EmailDeliveryError, EmailMessage
+from tests.modules.albums.use_cases.photo_fakes import FakePhotoStorage
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -41,6 +46,8 @@ def make_settings(database_url: str = DATABASE_URL) -> Settings:
         account_purge_interval_minutes=0,
         # Ni el archivo local de superusuarios (D90): se prueba aparte.
         superusers_file="",
+        # Ni la limpieza de archivos (D97): se prueba aparte.
+        storage_cleanup_interval_minutes=0,
     )
 
 
@@ -66,8 +73,17 @@ def settings() -> Settings:
 
 
 @pytest.fixture
-def client(settings: Settings) -> TestClient:
-    return TestClient(create_app(settings, email_sender=FakeEmailSender()))
+def photo_storage() -> FakePhotoStorage:
+    """S3 en memoria para la API; el adaptador real se prueba contra MinIO."""
+    return FakePhotoStorage()
+
+
+@pytest.fixture
+def client(settings: Settings, photo_storage: FakePhotoStorage) -> TestClient:
+    app = create_app(
+        settings, email_sender=FakeEmailSender(), photo_storage=photo_storage
+    )
+    return TestClient(app)
 
 
 # ─── Base de pruebas (PostgreSQL real) ─────────────────────────────────────
@@ -80,6 +96,14 @@ class _TestDatabaseSettings(BaseSettings):
 
     test_database_url: str | None = None
     test_redis_url: str | None = None
+    # MinIO de pruebas (A4a). En local basta TEST_S3_ENDPOINT_URL: usa el
+    # usuario de MinIO del mismo .env y un bucket propio.
+    test_s3_endpoint_url: str | None = None
+    test_s3_bucket: str = "memories-photos-test"
+    test_s3_access_key_id: str | None = None
+    test_s3_secret_access_key: str | None = None
+    minio_root_user: str = ""
+    minio_root_password: str = ""
 
 
 def _alembic_config(url: str) -> Config:
@@ -151,13 +175,20 @@ def outbox() -> FakeEmailSender:
 
 @pytest.fixture
 def db_client(
-    migrated_db: str, database_url: str, outbox: FakeEmailSender
+    migrated_db: str,
+    database_url: str,
+    outbox: FakeEmailSender,
+    photo_storage: FakePhotoStorage,
 ) -> Iterator[TestClient]:
     """Cliente con la API conectada a la base de pruebas.
 
     La API confirma sus transacciones, así que al terminar se vacían las tablas.
     """
-    app = create_app(make_settings(database_url), email_sender=outbox)
+    app = create_app(
+        make_settings(database_url),
+        email_sender=outbox,
+        photo_storage=photo_storage,
+    )
     with TestClient(app) as test_client:
         yield test_client
     app.state.sessionmaker.kw["bind"].dispose()
@@ -190,3 +221,59 @@ def redis_client() -> Iterator[redis.Redis]:
         pytest.skip(f"No se pudo conectar a Redis: {error}")
     yield client
     client.close()
+
+
+# ─── MinIO de pruebas (A4a, D63) ───────────────────────────────────────────
+# Bucket propio y una carpeta nueva por test: nunca toca el de desarrollo.
+
+
+@dataclass(frozen=True)
+class S3TestConfig:
+    endpoint_url: str
+    bucket: str
+    access_key_id: str
+    secret_access_key: str
+
+
+@pytest.fixture(scope="session")
+def s3_settings() -> S3TestConfig:
+    env = _TestDatabaseSettings()
+    if not env.test_s3_endpoint_url:
+        if os.environ.get("CI"):
+            pytest.fail("En el CI falta TEST_S3_ENDPOINT_URL")
+        pytest.skip(
+            "Falta TEST_S3_ENDPOINT_URL en tu .env. Levanta MinIO con "
+            "`docker compose up -d minio` (ver README)."
+        )
+    return S3TestConfig(
+        endpoint_url=env.test_s3_endpoint_url,
+        bucket=env.test_s3_bucket,
+        access_key_id=env.test_s3_access_key_id or env.minio_root_user,
+        secret_access_key=env.test_s3_secret_access_key or env.minio_root_password,
+    )
+
+
+@pytest.fixture(scope="session")
+def s3_storage(s3_settings: S3TestConfig) -> S3PhotoStorage:
+    client = boto3.client(
+        "s3",
+        endpoint_url=s3_settings.endpoint_url,
+        region_name="us-east-1",
+        aws_access_key_id=s3_settings.access_key_id,
+        aws_secret_access_key=s3_settings.secret_access_key,
+    )
+    try:
+        client.head_bucket(Bucket=s3_settings.bucket)
+    except ClientError:
+        client.create_bucket(Bucket=s3_settings.bucket)
+    except BotoCoreError as error:
+        if os.environ.get("CI"):
+            raise
+        pytest.skip(f"No se pudo conectar a MinIO: {error}")
+    return S3PhotoStorage(
+        bucket=s3_settings.bucket,
+        endpoint_url=s3_settings.endpoint_url,
+        region="us-east-1",
+        access_key_id=s3_settings.access_key_id,
+        secret_access_key=s3_settings.secret_access_key,
+    )

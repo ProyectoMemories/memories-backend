@@ -6,7 +6,13 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.modules.albums.entities.album import Album, AlbumDates, AlbumRole, Category
+from app.modules.albums.entities.album import (
+    Album,
+    AlbumCover,
+    AlbumDates,
+    AlbumRole,
+    Category,
+)
 from app.modules.albums.entities.errors import AlbumNameTakenError
 from app.modules.albums.entities.invitation import Invitation
 from app.modules.albums.entities.tag import AlbumTag, TagName
@@ -39,6 +45,11 @@ from app.modules.albums.use_cases.member_ports import (
 from app.modules.albums.use_cases.ports import AlbumAccess, AlbumListItem, AlbumOwner
 from app.modules.albums.use_cases.update_album import UpdateAlbum
 from app.shared.use_cases.ports import EmailMessage
+from tests.modules.albums.use_cases.photo_fakes import (
+    FakePhotoGateway,
+    FakePhotoStorage,
+)
+from tests.modules.albums.use_cases.photo_scene import Photos
 
 NOW = datetime(2026, 12, 10, 15, 0, tzinfo=UTC)
 
@@ -110,6 +121,9 @@ class FakeAlbumGateway:
     def delete(self, album_id: uuid.UUID, owner_id: uuid.UUID) -> None:
         if self.albums[album_id].owner_id == owner_id:
             self.albums.pop(album_id)
+
+    def set_cover(self, album_id: uuid.UUID, cover: AlbumCover | None) -> None:
+        self.albums[album_id] = replace(self.albums[album_id], cover=cover)
 
 
 class FakeTagGateway:
@@ -305,6 +319,8 @@ class AlbumsKit:
         self.tokens = FakeTokens()
         self.emails = FakeEmailSender()
         self.mailer = InvitationMailer(self.emails, "http://localhost:3000")
+        self.photos = FakePhotoGateway(self.people)
+        self.storage = FakePhotoStorage()
 
     def create_album(self) -> CreateAlbum:
         return CreateAlbum(self.albums, self.unit_of_work, self.clock)
@@ -319,7 +335,7 @@ class AlbumsKit:
         return UpdateAlbum(self.albums, self.tags, self.unit_of_work)
 
     def delete_album(self) -> DeleteAlbum:
-        return DeleteAlbum(self.albums, self.unit_of_work)
+        return DeleteAlbum(self.albums, self.photos, self.storage, self.unit_of_work)
 
     def add_album_tag(self) -> AddAlbumTag:
         return AddAlbumTag(self.albums, self.tags, self.unit_of_work)
@@ -421,3 +437,9 @@ class Scene:
 @pytest.fixture
 def scene(kit: AlbumsKit) -> Scene:
     return Scene(kit)
+
+
+@pytest.fixture
+def photos(scene: Scene) -> Photos:
+    """El álbum de Scene con un editor, un lector y fotos en memoria (A4a)."""
+    return Photos(scene)

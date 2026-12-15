@@ -1,7 +1,6 @@
 """Miembros contra PostgreSQL con tres cuentas (A3b: HU-13 a HU-16; RN-27,
 RN-69, RN-70, RN-78, D60, D93, D96, RNF-02)."""
 
-import re
 import uuid
 from typing import Any
 
@@ -9,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tests.conftest import FakeEmailSender
+from tests.modules.albums.adapters.controllers.album_accounts import join_album
 from tests.modules.users.adapters.controllers.accounts import (
     bearer,
     register_and_log_in,
@@ -42,32 +42,6 @@ def album(db_client: TestClient, ana: Tokens) -> str:
     return album_id
 
 
-def _join(
-    api: TestClient,
-    outbox: FakeEmailSender,
-    owner: Tokens,
-    album_id: str,
-    who: tuple[Tokens, str],
-    role: str,
-) -> None:
-    """El dueño invita y la cuenta acepta con el enlace del correo."""
-    tokens, email = who
-    invite = api.post(
-        f"{ALBUMS}/{album_id}/invitations",
-        headers=bearer(owner),
-        json={"email": email, "role": role},
-    )
-    assert invite.status_code == 201, invite.text
-    match = re.search(r"/invitations\?token=(\S+)", outbox.sent[-1].text)
-    assert match
-    accept = api.post(
-        f"{ALBUMS}/invitations/accept",
-        headers=bearer(tokens),
-        json={"token": match.group(1)},
-    )
-    assert accept.status_code == 200, accept.text
-
-
 @pytest.fixture
 def shared(
     db_client: TestClient,
@@ -78,8 +52,8 @@ def shared(
     album: str,
 ) -> dict[str, str]:
     """Luis entra como editor y María como lectora; devuelve los user_id."""
-    _join(db_client, outbox, ana, album, (luis, "luis.paz@correo.com"), "editor")
-    _join(db_client, outbox, ana, album, (maria, "maria.sol@correo.com"), "viewer")
+    join_album(db_client, outbox, ana, album, (luis, "luis.paz@correo.com"), "editor")
+    join_album(db_client, outbox, ana, album, (maria, "maria.sol@correo.com"), "viewer")
     members = _members(db_client, ana, album).json()["items"]
     return {m["username"]: m["user_id"] for m in members}
 

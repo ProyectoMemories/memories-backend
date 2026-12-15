@@ -1,8 +1,9 @@
-"""Modelos ORM de album, album_member, album_invitation, tag y album_tag
-(migración 0001).
+"""Modelos ORM de album, album_member, album_invitation, tag, album_tag y
+photo (migración 0001).
 
-Solo mapean las columnas que usan A1 a A3; la portada (A4) y el último aviso anual
-(RF-14) se agregan cuando haga falta. Las tablas las crea la migración.
+Solo mapean las columnas que usan A1 a A4a; la ubicación de la foto (A4b) y
+el último aviso anual (RF-14) se agregan cuando haga falta. Las tablas las
+crea la migración.
 """
 
 import uuid
@@ -49,6 +50,26 @@ class AlbumRecord(Base):
     created_at: Mapped[datetime]
     # Lo cambia el trigger trg_album_updated_at.
     updated_at: Mapped[datetime] = mapped_column(server_onupdate=FetchedValue())
+    # Una foto del álbum o una imagen subida, nunca las dos (ck_album_one_cover).
+    cover_photo_id: Mapped[uuid.UUID | None]
+    cover_upload_key: Mapped[str | None]
+
+
+class PhotoRecord(Base):
+    __tablename__ = "photo"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    album_id: Mapped[uuid.UUID]
+    uploaded_by: Mapped[uuid.UUID | None]
+    file_key: Mapped[str]
+    thumbnail_key: Mapped[str]
+    mime_type: Mapped[str]
+    size_bytes: Mapped[int]
+    width_px: Mapped[int]
+    height_px: Mapped[int]
+    taken_on: Mapped[date]
+    taken_on_day_known: Mapped[bool]
+    created_at: Mapped[datetime]
 
 
 class AlbumMemberRecord(Base):

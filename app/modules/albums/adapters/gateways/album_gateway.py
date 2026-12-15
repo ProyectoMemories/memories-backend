@@ -8,7 +8,7 @@ import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from sqlalchemy import Row, Select, delete, exists, func, or_, select
+from sqlalchemy import Row, Select, delete, exists, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -18,7 +18,13 @@ from app.modules.albums.adapters.gateways.orm_models import (
     AlbumRecord,
     MemberRole,
 )
-from app.modules.albums.entities.album import Album, AlbumDates, AlbumRole, Category
+from app.modules.albums.entities.album import (
+    Album,
+    AlbumCover,
+    AlbumDates,
+    AlbumRole,
+    Category,
+)
 from app.modules.albums.entities.errors import AlbumNameTakenError
 from app.modules.albums.use_cases.ports import AlbumAccess, AlbumListItem
 
@@ -92,6 +98,16 @@ class SqlAlbumGateway:
             .execution_options(synchronize_session=False)
         )
 
+    def set_cover(self, album_id: uuid.UUID, cover: AlbumCover | None) -> None:
+        self._session.execute(
+            update(AlbumRecord)
+            .where(AlbumRecord.id == album_id)
+            .values(
+                cover_photo_id=cover.photo_id if cover else None,
+                cover_upload_key=cover.upload_key if cover else None,
+            )
+        )
+
     @contextmanager
     def _name_conflicts(self) -> Iterator[None]:
         try:
@@ -158,4 +174,11 @@ def _to_entity(record: AlbumRecord) -> Album:
         dates=AlbumDates(record.date_start, record.date_end),
         created_at=record.created_at,
         updated_at=record.updated_at,
+        cover=_cover(record),
     )
+
+
+def _cover(record: AlbumRecord) -> AlbumCover | None:
+    if record.cover_photo_id is None and record.cover_upload_key is None:
+        return None
+    return AlbumCover(record.cover_photo_id, record.cover_upload_key)

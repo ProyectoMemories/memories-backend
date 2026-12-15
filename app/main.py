@@ -7,10 +7,10 @@ configuración. Uvicorn la llama con `--factory`.
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Coroutine, Iterator
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -19,11 +19,18 @@ from pydantic import BaseModel
 from app.modules.albums.adapters.controllers.album_controller import (
     router as albums_router,
 )
+from app.modules.albums.adapters.controllers.cover_controller import cover_router
 from app.modules.albums.adapters.controllers.invitation_controller import (
     invitations_router,
 )
 from app.modules.albums.adapters.controllers.member_controller import members_router
+from app.modules.albums.adapters.controllers.photo_controller import photos_router
 from app.modules.albums.frameworks.composition import AlbumsModule
+from app.modules.albums.frameworks.storage_cleanup import (
+    build_photo_storage,
+    clean_up_periodically,
+)
+from app.modules.albums.use_cases.photo_ports import PhotoStorage
 from app.modules.auth.adapters.controllers.admin_controller import admin_router
 from app.modules.auth.adapters.controllers.legal_controller import legal_router
 from app.modules.auth.adapters.controllers.router import router as auth_router
@@ -72,7 +79,9 @@ def open_request_scope(
 
 
 def create_app(
-    settings: Settings | None = None, email_sender: EmailSender | None = None
+    settings: Settings | None = None,
+    email_sender: EmailSender | None = None,
+    photo_storage: PhotoStorage | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     _configure_app_logging()
@@ -98,7 +107,10 @@ def create_app(
     app.state.email_sender = email_sender
     app.state.auth_module = AuthModule(settings, email_sender)
     app.state.users_module = UsersModule()
-    app.state.albums_module = AlbumsModule(settings.web_app_origin)
+    app.state.photo_storage = photo_storage or build_photo_storage(settings)
+    app.state.albums_module = AlbumsModule(
+        settings.web_app_origin, app.state.photo_storage
+    )
 
     _add_cors(app, settings)
     register_error_handlers(app)
@@ -110,6 +122,8 @@ def create_app(
     app.include_router(albums_router)
     app.include_router(invitations_router)
     app.include_router(members_router)
+    app.include_router(photos_router)
+    app.include_router(cover_router)
     return app
 
 
@@ -142,9 +156,10 @@ def _configure_app_logging() -> None:
 @asynccontextmanager
 async def _background_lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Al arrancar aplica el archivo de superusuarios (D90); mientras la API
-    corre, purga las cuentas eliminadas cada cierto tiempo (D89)."""
+    corre, purga las cuentas eliminadas (D89) y limpia los archivos de fotos
+    sin fila (D98) cada cierto tiempo."""
     await _seed_superusers(app)
-    async with _account_purge(app):
+    async with _account_purge(app), _storage_cleanup(app):
         yield
 
 
@@ -169,10 +184,35 @@ async def _seed_superusers(app: FastAPI) -> None:
 async def _account_purge(app: FastAPI) -> AsyncIterator[None]:
     """Con ACCOUNT_PURGE_INTERVAL_MINUTES=0 no corre."""
     interval = app.state.settings.account_purge_interval_minutes
+    async with _repeating(
+        interval, lambda: purge_periodically(app.state.sessionmaker, interval)
+    ):
+        yield
+
+
+@asynccontextmanager
+async def _storage_cleanup(app: FastAPI) -> AsyncIterator[None]:
+    """Con STORAGE_CLEANUP_INTERVAL_MINUTES=0 no corre."""
+    state = app.state
+    interval = state.settings.storage_cleanup_interval_minutes
+    async with _repeating(
+        interval,
+        lambda: clean_up_periodically(
+            state.sessionmaker, state.photo_storage, interval
+        ),
+    ):
+        yield
+
+
+@asynccontextmanager
+async def _repeating(
+    interval: int, start: Callable[[], Coroutine[Any, Any, None]]
+) -> AsyncIterator[None]:
+    """Corre la tarea mientras la API está arriba; con intervalo 0, no corre."""
     if interval == 0:
         yield
         return
-    task = asyncio.create_task(purge_periodically(app.state.sessionmaker, interval))
+    task = asyncio.create_task(start())
     try:
         yield
     finally:
