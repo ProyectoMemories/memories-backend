@@ -733,8 +733,9 @@ frameworks/storage_cleanup.py   tarea periódica y comando
 - **Dependencias nuevas:** `boto3` (cliente S3 estándar y mantenido; D63 pide
   un adaptador S3 sin funciones propias de MinIO) y `Pillow` (P2). Las dos
   con versión fijada en `requirements.txt`.
-- `boto3` es síncrono: las llamadas van en `run_in_threadpool`, como el
-  envío de correos.
+- `boto3` es síncrono: los endpoints de fotos y portada son `def` (no
+  `async def`), así FastAPI los corre en su grupo de hilos y no bloquean el
+  bucle de eventos.
 
 ### 11.6 Pruebas
 

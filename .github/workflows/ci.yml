@@ -76,6 +76,10 @@ jobs:
       DATABASE_URL: postgresql+psycopg://memories:memories@localhost:5432/memories
       TEST_DATABASE_URL: postgresql+psycopg://memories:memories@localhost:5432/memories_test
       TEST_REDIS_URL: redis://localhost:6379/0
+      # MinIO de pruebas (A4a): lo levanta el paso "Levantar MinIO".
+      TEST_S3_ENDPOINT_URL: http://localhost:9000
+      TEST_S3_ACCESS_KEY_ID: memories
+      TEST_S3_SECRET_ACCESS_KEY: memories-ci-only
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -87,6 +91,19 @@ jobs:
             requirements-dev.txt
       - name: Instalar herramientas
         run: pip install -r requirements-dev.txt
+      # MinIO no va en `services`: necesita el comando `server /data`, que
+      # los servicios de Actions no permiten. Misma imagen que docker-compose.
+      - name: Levantar MinIO
+        run: |
+          docker run -d --name minio -p 9000:9000 \
+            -e MINIO_ROOT_USER=memories -e MINIO_ROOT_PASSWORD=memories-ci-only \
+            docker.io/pgsty/silo:RELEASE.2026-09-16T00-00-00Z server /data
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost:9000/minio/health/ready && exit 0
+            sleep 2
+          done
+          docker logs minio
+          exit 1
       - name: "Migraciones: upgrade → downgrade → upgrade"
         run: |
           alembic upgrade head

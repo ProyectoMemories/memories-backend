@@ -81,9 +81,9 @@ Rama `feat/albums-photos`. **Cambia la `0001`** (modelo v1.8, D98) y
 - [x] `boto3` y `Pillow` fijados; variables S3 en la configuración, `.env.example` y `docker-compose.yml`
 - [x] Entidad `Photo` y `PhotoDate`, y los errores nuevos · tests de la entidad
 - [x] Puertos (`photo_ports.py`) y `UploadPhoto`, `ListPhotos`, `GetPhotoFile`, `DeletePhoto` · tests con dobles
-- [ ] `SetCoverPhoto`, `UploadCover`, `RemoveCover`, `GetCover`; `DeleteAlbum` borra los archivos · tests con dobles
-- [ ] `PillowPhotoInspector` y `S3PhotoStorage` · tests con archivos reales y contra MinIO (también en el CI)
-- [ ] `SqlPhotoGateway` y la portada en el gateway del álbum · tests contra PostgreSQL
+- [x] `SetCoverPhoto`, `UploadCover`, `RemoveCover`, `GetCover`; `DeleteAlbum` borra los archivos · tests con dobles
+- [x] `PillowPhotoInspector` y `S3PhotoStorage` · tests con archivos reales y contra MinIO (también en el CI)
+- [x] `SqlPhotoGateway` y la portada en el gateway del álbum · tests contra PostgreSQL
 - [ ] Controllers de fotos y portada, presenters, `cover` en las respuestas y composición · tests de la API con cuatro cuentas (RNF-02)
 - [ ] `CleanUpStorage`, la tarea periódica y el comando · tests
 - [ ] README y guía del backend en Drive; Lista de requisitos (RF-11 y RF-06 en curso)

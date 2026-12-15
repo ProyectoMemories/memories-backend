@@ -2,7 +2,8 @@
 
 Reglas: RN-20 (campos), RN-22 y RN-63 (una categoría base o una
 personalizada, nunca las dos), RN-25 (fecha única o rango), RN-36 y D39
-(largos). La portada llega con las fotos (A4).
+(largos). La portada (RN-23, RN-24) es una foto del álbum o una imagen subida
+(A4a, D98).
 """
 
 import uuid
@@ -91,6 +92,19 @@ class AlbumDates:
 
 
 @dataclass(frozen=True)
+class AlbumCover:
+    """Una foto del álbum o una imagen subida, nunca las dos
+    (ck_album_one_cover, RN-23)."""
+
+    photo_id: uuid.UUID | None = None
+    upload_key: str | None = None
+
+    def __post_init__(self) -> None:
+        if (self.photo_id is None) == (self.upload_key is None):
+            raise ValueError("la portada es una foto o una imagen subida")
+
+
+@dataclass(frozen=True)
 class Album:
     id: uuid.UUID
     owner_id: uuid.UUID
@@ -100,6 +114,7 @@ class Album:
     dates: AlbumDates
     created_at: datetime
     updated_at: datetime
+    cover: AlbumCover | None = None
 
     @classmethod
     def create(

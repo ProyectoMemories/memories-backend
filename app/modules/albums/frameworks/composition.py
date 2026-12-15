@@ -10,6 +10,7 @@ from app.modules.albums.adapters.gateways.member_gateway import (
     SqlMemberGateway,
     SqlPeopleDirectory,
 )
+from app.modules.albums.adapters.gateways.photo_gateway import SqlPhotoGateway
 from app.modules.albums.adapters.gateways.tag_gateway import SqlTagGateway
 from app.modules.albums.adapters.services.secret_invitation_tokens import (
     SecretInvitationTokens,
@@ -35,6 +36,7 @@ from app.modules.albums.use_cases.get_album import GetAlbum
 from app.modules.albums.use_cases.invitation_mailer import InvitationMailer
 from app.modules.albums.use_cases.invite_member import InviteMember
 from app.modules.albums.use_cases.list_my_albums import ListMyAlbums
+from app.modules.albums.use_cases.photo_ports import PhotoStorage
 from app.modules.albums.use_cases.update_album import UpdateAlbum
 from app.shared.adapters.sql_unit_of_work import SqlUnitOfWork
 from app.shared.entities.clock import Clock, utc_now
@@ -50,8 +52,11 @@ class AlbumsUseCaseFactory:
         clock: Clock,
         tokens: SecretInvitationTokens,
         mailer: InvitationMailer,
+        storage: PhotoStorage,
     ) -> None:
         self._albums = SqlAlbumGateway(session)
+        self._photos = SqlPhotoGateway(session)
+        self._storage = storage
         self._tags = SqlTagGateway(session)
         self._members = SqlMemberGateway(session)
         self._invitations = SqlInvitationGateway(session)
@@ -74,7 +79,9 @@ class AlbumsUseCaseFactory:
         return UpdateAlbum(self._albums, self._tags, self._unit_of_work)
 
     def delete_album(self) -> DeleteAlbum:
-        return DeleteAlbum(self._albums, self._unit_of_work)
+        return DeleteAlbum(
+            self._albums, self._photos, self._storage, self._unit_of_work
+        )
 
     def add_album_tag(self) -> AddAlbumTag:
         return AddAlbumTag(self._albums, self._tags, self._unit_of_work)
@@ -139,9 +146,12 @@ class AlbumsUseCaseFactory:
 
 
 class AlbumsModule:
-    def __init__(self, web_app_origin: str, clock: Clock = utc_now) -> None:
+    def __init__(
+        self, web_app_origin: str, storage: PhotoStorage, clock: Clock = utc_now
+    ) -> None:
         # El enlace de la invitación abre la app web (D65).
         self._web_app_origin = web_app_origin
+        self._storage = storage
         self._clock = clock
         self._tokens = SecretInvitationTokens()
 
@@ -151,4 +161,6 @@ class AlbumsModule:
         """email_sender es el diferido de la petición: los correos salen
         después de responder (D74)."""
         mailer = InvitationMailer(email_sender, self._web_app_origin)
-        return AlbumsUseCaseFactory(session, self._clock, self._tokens, mailer)
+        return AlbumsUseCaseFactory(
+            session, self._clock, self._tokens, mailer, self._storage
+        )

@@ -123,3 +123,8 @@ class InvalidPhotoDateError(BusinessRuleError):
     # RN-55: mes y año obligatorios, día opcional; nunca en el futuro.
     code = "invalid_photo_date"
     message = "Elige una fecha válida que no esté en el futuro."
+
+
+class CoverNotFoundError(NotFoundError):
+    code = "not_found"
+    message = "Este álbum no tiene portada."

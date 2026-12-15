@@ -23,7 +23,9 @@ from app.modules.albums.adapters.controllers.invitation_controller import (
     invitations_router,
 )
 from app.modules.albums.adapters.controllers.member_controller import members_router
+from app.modules.albums.adapters.services.s3_photo_storage import S3PhotoStorage
 from app.modules.albums.frameworks.composition import AlbumsModule
+from app.modules.albums.use_cases.photo_ports import PhotoStorage
 from app.modules.auth.adapters.controllers.admin_controller import admin_router
 from app.modules.auth.adapters.controllers.legal_controller import legal_router
 from app.modules.auth.adapters.controllers.router import router as auth_router
@@ -72,7 +74,9 @@ def open_request_scope(
 
 
 def create_app(
-    settings: Settings | None = None, email_sender: EmailSender | None = None
+    settings: Settings | None = None,
+    email_sender: EmailSender | None = None,
+    photo_storage: PhotoStorage | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     _configure_app_logging()
@@ -98,7 +102,9 @@ def create_app(
     app.state.email_sender = email_sender
     app.state.auth_module = AuthModule(settings, email_sender)
     app.state.users_module = UsersModule()
-    app.state.albums_module = AlbumsModule(settings.web_app_origin)
+    app.state.albums_module = AlbumsModule(
+        settings.web_app_origin, photo_storage or _build_photo_storage(settings)
+    )
 
     _add_cors(app, settings)
     register_error_handlers(app)
@@ -124,6 +130,17 @@ def _build_rate_limiter(settings: Settings, limit: int = 5) -> RateLimit:
         return in_memory
     client = connect_redis(settings.redis_url.get_secret_value())
     return RedisRateLimiter(client, fallback=in_memory, limit=limit)
+
+
+def _build_photo_storage(settings: Settings) -> PhotoStorage:
+    """S3 o MinIO según S3_ENDPOINT_URL (D46). No se conecta hasta usarlo."""
+    return S3PhotoStorage(
+        bucket=settings.s3_bucket,
+        endpoint_url=settings.s3_endpoint_url,
+        region=settings.s3_region,
+        access_key_id=settings.s3_access_key_id,
+        secret_access_key=settings.s3_secret_access_key.get_secret_value(),
+    )
 
 
 def _configure_app_logging() -> None:

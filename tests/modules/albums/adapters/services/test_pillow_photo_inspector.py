@@ -1,0 +1,87 @@
+"""PillowPhotoInspector con imágenes reales (RN-37, RN-39, D98)."""
+
+import io
+
+import pytest
+from PIL import Image
+
+from app.modules.albums.adapters.services.pillow_photo_inspector import (
+    MAX_PIXELS,
+    THUMBNAIL_SIDE,
+    PillowPhotoInspector,
+)
+from app.modules.albums.entities.errors import UnsupportedPhotoTypeError
+from app.modules.albums.entities.photo import ImageFacts, PhotoType
+from tests.modules.albums.adapters.services.images import image_bytes
+
+inspector = PillowPhotoInspector()
+
+
+@pytest.mark.parametrize(
+    ("image_format", "expected"),
+    [("JPEG", PhotoType.JPEG), ("PNG", PhotoType.PNG), ("WEBP", PhotoType.WEBP)],
+)
+def test_reconoce_el_tipo_real_y_el_tamano(
+    image_format: str, expected: PhotoType
+) -> None:
+    facts = inspector.inspect(image_bytes(image_format))
+    assert facts == ImageFacts(expected, 64, 48)
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        image_bytes("GIF"),
+        image_bytes("BMP"),
+        b"hola, soy un texto con nombre de foto.jpg",
+        image_bytes("JPEG")[:200],  # cortada a la mitad
+        b"",
+    ],
+    ids=["gif", "bmp", "texto", "jpeg-cortado", "vacio"],
+)
+def test_rechaza_lo_que_no_es_jpeg_png_ni_webp(data: bytes) -> None:
+    with pytest.raises(UnsupportedPhotoTypeError):
+        inspector.inspect(data)
+
+
+def test_una_foto_girada_por_exif_da_el_tamano_como_se_ve() -> None:
+    # Orientación 6: el teléfono la guardó acostada y se muestra de pie.
+    facts = inspector.inspect(image_bytes("JPEG", (64, 48), orientation=6))
+    assert (facts.width_px, facts.height_px) == (48, 64)
+
+
+def test_rechaza_una_imagen_con_demasiados_pixeles(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "app.modules.albums.adapters.services.pillow_photo_inspector.MAX_PIXELS",
+        64 * 48 - 1,
+    )
+    with pytest.raises(UnsupportedPhotoTypeError):
+        inspector.inspect(image_bytes("PNG"))
+    assert MAX_PIXELS == 50_000_000
+
+
+def _open(data: bytes) -> Image.Image:
+    image = Image.open(io.BytesIO(data))
+    image.load()
+    return image
+
+
+def test_la_miniatura_es_jpeg_de_lado_largo_480() -> None:
+    thumb = _open(inspector.thumbnail(image_bytes("PNG", (1200, 900))))
+    assert thumb.format == "JPEG"
+    assert thumb.size == (THUMBNAIL_SIDE, 360)
+
+
+def test_la_miniatura_de_una_foto_chica_no_se_agranda() -> None:
+    assert _open(inspector.thumbnail(image_bytes("WEBP"))).size == (64, 48)
+
+
+def test_la_miniatura_sale_girada_y_un_png_transparente_va_sobre_blanco() -> None:
+    rotated = _open(inspector.thumbnail(image_bytes("JPEG", orientation=6)))
+    assert rotated.size == (48, 64)
+
+    clear = _open(inspector.thumbnail(image_bytes("PNG", mode="RGBA")))
+    red, green, blue = clear.getpixel((10, 10))  # type: ignore[misc]
+    assert min(red, green, blue) > 240
