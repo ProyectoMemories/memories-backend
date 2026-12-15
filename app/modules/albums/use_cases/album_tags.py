@@ -8,11 +8,9 @@ sin permiso: 403 (D93).
 import uuid
 
 from app.modules.albums.entities.album import AlbumRole
-from app.modules.albums.entities.errors import (
-    AlbumNotFoundError,
-    AlbumPermissionDeniedError,
-)
+from app.modules.albums.entities.errors import AlbumPermissionDeniedError
 from app.modules.albums.entities.tag import TagName, can_add_tags, check_room_for
+from app.modules.albums.use_cases.owner_access import member_access
 from app.modules.albums.use_cases.ports import (
     AlbumAccess,
     AlbumGateway,
@@ -32,15 +30,6 @@ def visible_tags(
     )
 
 
-def _member_access(
-    albums: AlbumGateway, album_id: uuid.UUID, user_id: uuid.UUID
-) -> AlbumAccess:
-    access = albums.find_for_user(album_id, user_id, for_update=True)
-    if access is None:
-        raise AlbumNotFoundError
-    return access
-
-
 class AddAlbumTag:
     def __init__(
         self, albums: AlbumGateway, tags: TagGateway, unit_of_work: UnitOfWork
@@ -52,7 +41,7 @@ class AddAlbumTag:
     def execute(
         self, user_id: uuid.UUID, album_id: uuid.UUID, name: TagName
     ) -> tuple[VisibleTag, ...]:
-        access = _member_access(self._albums, album_id, user_id)
+        access = member_access(self._albums, album_id, user_id, for_update=True)
         if not can_add_tags(access.role):
             raise AlbumPermissionDeniedError
         # La fila del álbum está bloqueada: dos pedidos cuentan de a uno (RN-75).
@@ -71,7 +60,7 @@ class RemoveAlbumTag:
         self._unit_of_work = unit_of_work
 
     def execute(self, user_id: uuid.UUID, album_id: uuid.UUID, name: TagName) -> None:
-        access = _member_access(self._albums, album_id, user_id)
+        access = member_access(self._albums, album_id, user_id, for_update=True)
         if access.role is AlbumRole.VIEWER:
             raise AlbumPermissionDeniedError
         current = next(
