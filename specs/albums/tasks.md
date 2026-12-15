@@ -85,6 +85,6 @@ Rama `feat/albums-photos`. **Cambia la `0001`** (modelo v1.8, D98) y
 - [x] `PillowPhotoInspector` y `S3PhotoStorage` · tests con archivos reales y contra MinIO (también en el CI)
 - [x] `SqlPhotoGateway` y la portada en el gateway del álbum · tests contra PostgreSQL
 - [x] Controllers de fotos y portada, presenters, `cover` en las respuestas y composición · tests de la API con cuatro cuentas (RNF-02)
-- [ ] `CleanUpStorage`, la tarea periódica y el comando · tests
+- [x] `CleanUpStorage`, la tarea periódica y el comando · tests
 - [ ] README y guía del backend en Drive; Lista de requisitos (RF-11 y RF-06 en curso)
 - [ ] Prueba manual en `/docs` contra el Docker local

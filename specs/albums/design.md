@@ -730,7 +730,8 @@ adapters/gateways/photo_gateway.py   SqlPhotoGateway (PhotoRecord)
 adapters/services/s3_photo_storage.py S3PhotoStorage (boto3), configurado solo por variables (D63)
 adapters/services/pillow_photo_inspector.py PillowPhotoInspector
 adapters/controllers/photo_controller.py, cover_controller.py, file_responses.py
-frameworks/storage_cleanup.py   tarea periódica y comando
+frameworks/storage_cleanup.py   el almacenamiento desde la configuración y la tarea periódica
+frameworks/clean_up_storage.py  el comando
 ```
 
 - **Dependencias nuevas:** `boto3` (cliente S3 estándar y mantenido; D63 pide
