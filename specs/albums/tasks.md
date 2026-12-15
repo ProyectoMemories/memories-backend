@@ -72,7 +72,19 @@ Requisitos aprobados con D96; diseño (§10) aprobado por Victor el 2026-12-11.
 
 ## A4a · Fotos y portada (RF-11, RF-06, RN-23, RN-24, RN-37 a RN-39, RN-54, RN-62)
 
-Rama `feat/albums-photos`. No cambia la `0001`; `.env.example` suma la
-limpieza periódica y las variables S3 (§11). D97 aprobada por Victor el
-2026-12-15. Las tareas se escriben al aprobar P1 a P5 y el diseño (§11).
+Rama `feat/albums-photos`. **Cambia la `0001`** (modelo v1.8, D98) y
+`.env.example` (variables S3 y la limpieza periódica). Requisitos y diseño
+(§11) aprobados por Victor el 2026-12-15 (D97, D98).
 
+- [x] D97 y D98 en el 01, RN-81 en el 05 y memories-physical-v1.8.sql en Drive
+- [ ] Modelo v1.8 en la `0001` y CLAUDE.md al día · test de `ck_photo_unknown_day_first`
+- [ ] `boto3` y `Pillow` fijados; variables S3 en la configuración y en `.env.example`; MinIO en el job de pytest del CI
+- [ ] Entidad `Photo` y `PhotoDate`, y los errores nuevos · tests de la entidad
+- [ ] Puertos (`photo_ports.py`) y `UploadPhoto`, `ListPhotos`, `GetPhotoFile`, `DeletePhoto` · tests con dobles
+- [ ] `SetCoverPhoto`, `UploadCover`, `RemoveCover`, `GetCover`; `DeleteAlbum` borra los archivos · tests con dobles
+- [ ] `PillowPhotoInspector` y `S3PhotoStorage` · tests con archivos reales y contra MinIO
+- [ ] `SqlPhotoGateway` y la portada en el gateway del álbum · tests contra PostgreSQL
+- [ ] Controllers de fotos y portada, presenters, `cover` en las respuestas y composición · tests de la API con cuatro cuentas (RNF-02)
+- [ ] `CleanUpStorage`, la tarea periódica y el comando · tests
+- [ ] README y guía del backend en Drive; Lista de requisitos (RF-11 y RF-06 en curso)
+- [ ] Prueba manual en `/docs` contra el Docker local
