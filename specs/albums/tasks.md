@@ -26,7 +26,7 @@ recrea su base local.
 - [x] `TagRecord`, `AlbumTagRecord` y `SqlTagGateway` (insertar sin fallar a la vez, reintento ante la carrera) · tests contra PostgreSQL
 - [x] `POST /albums/{id}/tags`, `DELETE /albums/{id}/tags/{name}` y `tags` en el detalle · tests de la API con dos cuentas (RNF-02)
 - [x] README y guía del backend en Drive; Lista de requisitos (RF-29 en curso)
-- [ ] Prueba manual en `/docs` contra el Docker local
+- [x] Prueba manual en `/docs` contra el Docker local
 
 ## A2b · Tope de etiquetas (RF-29, RN-75)
 
@@ -39,7 +39,7 @@ aprobada por Victor el 2026-12-11.
 - [x] 422 `too_many_tags` en el POST y en el OpenAPI · tests de la API contra PostgreSQL
 - [x] README y guía del backend en Drive
 - [x] Hallazgos del reviewer: prueba del bloqueo contra PostgreSQL, otra cuenta con 10 (404) y el orden de los errores en design §8.1
-- [ ] Prueba manual en `/docs` contra el Docker local
+- [x] Prueba manual en `/docs` contra el Docker local
 
 ## A3 · Invitaciones (RF-07, RF-21, RN-28)
 
@@ -54,7 +54,7 @@ aprobada por Victor el 2026-12-11 (D96, P1 a P8).
 - [x] Límite de 10 invitaciones por minuto por cuenta (segundo contador de D77) · tests
 - [x] Controller de invitaciones, presenter y composición · tests de la API con tres cuentas (RNF-02)
 - [x] README y guía del backend en Drive; Lista de requisitos (RF-07 y RF-21 en curso)
-- [ ] Prueba manual en `/docs` y Mailpit contra el Docker local
+- [x] Prueba manual en `/docs` y Mailpit contra el Docker local
 
 ## A3b · Miembros (RF-27, RF-32, RN-27, RN-69, RN-70)
 
@@ -68,7 +68,7 @@ Requisitos aprobados con D96; diseño (§10) aprobado por Victor el 2026-12-11.
 - [x] `list_for_user` con `UNION ALL` y el dueño (`AlbumListItem`) · tests del gateway y de `ListMyAlbums`
 - [x] Controller de miembros, presenters, `owner` en la lista y composición · tests de la API con tres cuentas (RNF-02)
 - [x] README y guía del backend en Drive; Lista de requisitos (RF-27 y RF-32 en curso)
-- [ ] Prueba manual en `/docs` y Mailpit contra el Docker local
+- [x] Prueba manual en `/docs` y Mailpit contra el Docker local
 
 ## A4a · Fotos y portada (RF-11, RF-06, RN-23, RN-24, RN-37 a RN-39, RN-54, RN-62)
 
@@ -87,4 +87,4 @@ Rama `feat/albums-photos`. **Cambia la `0001`** (modelo v1.8, D98) y
 - [x] Controllers de fotos y portada, presenters, `cover` en las respuestas y composición · tests de la API con cuatro cuentas (RNF-02)
 - [x] `CleanUpStorage`, la tarea periódica y el comando · tests
 - [x] README y guía del backend en Drive; Lista de requisitos (RF-11 y RF-06 en curso)
-- [ ] Prueba manual en `/docs` contra el Docker local
+- [x] Prueba manual en `/docs` contra el Docker local

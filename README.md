@@ -124,11 +124,17 @@ TEST_REDIS_URL=redis://:cambiame123@127.0.0.1:6380/0
 ```
 
 **Si tu `.env` es de antes del PR de fotos (A4a)**, agrégale estas líneas
-(están en `.env.example`). La primera es el MinIO de las pruebas; la segunda,
-cada cuántos minutos la API borra los archivos que quedaron sin foto:
+(están en `.env.example`). `TEST_S3_ENDPOINT_URL` es el MinIO de las pruebas;
+las `S3_*` solo las usa la API cuando corre fuera de Docker (las credenciales
+son las de `MINIO_ROOT_*`); la última dice cada cuántos minutos la API borra
+los archivos que quedaron sin foto:
 
 ```
 TEST_S3_ENDPOINT_URL=http://127.0.0.1:9010
+S3_ENDPOINT_URL=http://127.0.0.1:9010
+S3_REGION=us-east-1
+S3_ACCESS_KEY_ID=memories
+S3_SECRET_ACCESS_KEY=cambiame123
 STORAGE_CLEANUP_INTERVAL_MINUTES=60
 ```
 
@@ -581,7 +587,9 @@ fotos JPEG, PNG o WebP de tu PC.
    `photo_too_large` (RN-38); `year=2999`: **422** `invalid_photo_date`.
 3. **Con la lectora:** el mismo `POST`: **403** `album_permission_denied`.
    `GET /api/v1/albums/{id}/photos`: **200**, de la fecha más reciente a la
-   más antigua, de 30 en 30 (`next_cursor`).
+   más antigua, de 30 en 30. `next_cursor` es un texto: mándalo tal cual en
+   `cursor` para la página siguiente; uno inventado da **400**
+   `invalid_cursor`.
 4. `GET …/photos/{photo_id}/file` y `…/thumbnail`: **200** con la imagen
    (la miniatura en JPEG de hasta 480 px) y `Cache-Control: private,
    max-age=3600`.
@@ -597,6 +605,10 @@ fotos JPEG, PNG o WebP de tu PC.
    …/photos/{photo_id}`: **204**; la de la dueña: **403**, RN-54). La dueña
    borra cualquiera. Si era la portada, el álbum queda sin portada. Los
    archivos desaparecen de MinIO.
+
+Si MinIO está apagado (`docker compose stop minio`), subir o ver un archivo
+da **503** `storage_unavailable`; la lista sigue funcionando. Vuelve a
+levantarlo con `docker compose start minio`.
 
 Los archivos que quedan en MinIO sin foto (por ejemplo, si la base falló
 justo después de subir) los borra la API cada
