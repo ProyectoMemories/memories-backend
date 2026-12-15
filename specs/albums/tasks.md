@@ -69,3 +69,10 @@ Requisitos aprobados con D96; diseño (§10) aprobado por Victor el 2026-12-11.
 - [x] Controller de miembros, presenters, `owner` en la lista y composición · tests de la API con tres cuentas (RNF-02)
 - [x] README y guía del backend en Drive; Lista de requisitos (RF-27 y RF-32 en curso)
 - [ ] Prueba manual en `/docs` y Mailpit contra el Docker local
+
+## A4a · Fotos y portada (RF-11, RF-06, RN-23, RN-24, RN-37 a RN-39, RN-54, RN-62)
+
+Rama `feat/albums-photos`. No cambia la `0001`; `.env.example` suma la
+limpieza periódica y las variables S3 (§11). D97 aprobada por Victor el
+2026-12-15. Las tareas se escriben al aprobar P1 a P5 y el diseño (§11).
+

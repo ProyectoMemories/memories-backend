@@ -648,3 +648,117 @@ adapters/presenters/          MemberResponse, MemberListResponse, AlbumListItemR
 - **Dueño pendiente de eliminación:** sus álbumes siguen visibles para los
   miembros hasta la purga (RN-79 lo cubre para miembros; para el dueño se
   decide con los recuerdos, módulo `memories`, por RN-14). [PENDIENTE]
+
+## 11. A4a · Fotos y portada
+
+Requisitos: HU-17 a HU-21 (en revisión, P1 a P5). D97. No cambia la `0001`;
+`.env.example` suma `STORAGE_CLEANUP_INTERVAL_MINUTES` (P5) y las variables
+del adaptador S3 que la API todavía no lee (endpoint, región y credenciales;
+D63).
+
+### 11.1 Endpoints
+
+| Método y ruta | Quién | Respuesta |
+|---|---|---|
+| `POST /api/v1/albums/{album_id}/photos` (multipart: `file`, `year`, `month`, `day?`) | Dueño o editor | 201 `PhotoResponse` |
+| `GET /api/v1/albums/{album_id}/photos?cursor=` | Cualquier miembro | 200 `{"items": [PhotoResponse], "next_cursor"}` |
+| `GET /api/v1/albums/{album_id}/photos/{photo_id}/file` | Cualquier miembro | 200 bytes (P1) |
+| `GET /api/v1/albums/{album_id}/photos/{photo_id}/thumbnail` | Cualquier miembro | 200 bytes JPEG (P2) |
+| `DELETE /api/v1/albums/{album_id}/photos/{photo_id}` | Quien la subió o el dueño (RN-54) | 204 |
+| `PUT /api/v1/albums/{album_id}/cover` `{"photo_id"}` | Dueño | 200 `AlbumResponse` |
+| `PUT /api/v1/albums/{album_id}/cover/upload` (multipart: `file`) | Dueño | 200 `AlbumResponse` (P3) |
+| `DELETE /api/v1/albums/{album_id}/cover` | Dueño | 204 |
+| `GET /api/v1/albums/{album_id}/cover` | Cualquier miembro | 200 bytes (foto o imagen subida) |
+
+- `PhotoResponse`: `id`, `taken_on` (fecha), `day_known` (bool, RN-62),
+  `width_px`, `height_px`, `uploaded_by` (`first_name`, `paternal_surname`,
+  `username`, o `null` si la cuenta ya no existe), `created_at`. Nunca la
+  clave del archivo.
+- `AlbumResponse` y la lista de álbumes suman `cover`: `null`, `"photo"` o
+  `"upload"`, y `cover_photo_id` cuando es una foto. La app pide los bytes a
+  `GET …/cover`.
+- Los archivos se entregan con su `Content-Type`, `Cache-Control: private,
+  max-age=3600` y `ETag` (la clave no cambia: una foto no se edita).
+- `day_known` no existe en el modelo: con la regla de RN-62 no se puede
+  saber si el día 1 lo eligió el usuario. [PENDIENTE: o se acepta que el día
+  1 siempre se muestra como "marzo de 2026", o se pide a Victor una columna
+  `taken_on_day_known` en la v1.8 del modelo (D64).]
+
+### 11.2 Subir (D97)
+
+1. El controller lee el archivo con un tope de 5 MB + 1 byte: si pasa,
+   413 sin leer el resto (RN-39).
+2. `PhotoInspector` (Pillow) abre la imagen y da el tipo real, el ancho y el
+   alto; si no es JPEG, PNG o WebP, 422. Genera la miniatura.
+3. Se revisa el permiso con el bloqueo del álbum (como las etiquetas).
+4. Se suben archivo y miniatura a S3 con claves nuevas
+   (`albums/{album_id}/photos/{uuid}` y `…/{uuid}-thumb.jpg`) y **después**
+   se inserta la fila y se confirma. Si la base falla, se borran los dos
+   archivos; si eso también falla, los borra la limpieza (§11.4).
+
+### 11.3 Borrar (D97)
+
+- Foto: se borra la fila (la portada se suelta sola por
+  `fk_album_cover_photo … SET NULL`), se confirma y **después** se borran
+  los archivos. Un error de S3 se registra y no cambia la respuesta (204):
+  lo recoge la limpieza.
+- Álbum (A1): `DeleteAlbum` junta las claves de sus fotos y de la portada
+  antes de borrar, confirma y luego las borra.
+- Purga de cuentas (auth): no cambia; la cascada borra las filas y la
+  limpieza borra los archivos (auth no conoce albums, D69).
+
+### 11.4 Limpieza periódica (HU-21, P5)
+
+- `CleanUpStorage` lista las claves bajo `albums/` con más de 1 hora y
+  borra las que no están en `photo.file_key`, `photo.thumbnail_key` ni
+  `album.cover_upload_key`. Va por páginas de 1000 (S3 lista así).
+- Corre en la API cada `STORAGE_CLEANUP_INTERVAL_MINUTES` (0 la apaga),
+  como la purga de cuentas, y a mano con
+  `python -m app.modules.albums.frameworks.clean_up_storage`.
+
+### 11.5 Capas
+
+```
+entities/photo.py               Photo, PhotoDate (mes y año obligatorios, día opcional, no futura)
+entities/errors.py              UnsupportedPhotoTypeError, PhotoTooLargeError, PhotoNotFoundError
+use_cases/photo_ports.py        PhotoGateway, PhotoStorage (put, get, delete, list_older_than), PhotoInspector
+use_cases/album_photos.py       UploadPhoto, ListPhotos, GetPhotoFile, DeletePhoto
+use_cases/album_cover.py        SetCoverPhoto, UploadCover, RemoveCover, GetCover
+use_cases/clean_up_storage.py   CleanUpStorage
+adapters/gateways/photo_gateway.py   SqlPhotoGateway (PhotoRecord)
+adapters/services/s3_storage.py      S3PhotoStorage (boto3), configurado solo por variables (D63)
+adapters/services/pillow_inspector.py PillowPhotoInspector
+adapters/controllers/photo_controller.py, cover_controller.py
+frameworks/storage_cleanup.py   tarea periódica y comando
+```
+
+- **Dependencias nuevas:** `boto3` (cliente S3 estándar y mantenido; D63 pide
+  un adaptador S3 sin funciones propias de MinIO) y `Pillow` (P2). Las dos
+  con versión fijada en `requirements.txt`.
+- `boto3` es síncrono: las llamadas van en `run_in_threadpool`, como el
+  envío de correos.
+
+### 11.6 Pruebas
+
+- Entidad: `PhotoDate` (sin día → día 1; mes 13, fecha futura → error).
+- Casos de uso con dobles de `PhotoStorage` y `PhotoInspector`: permisos
+  por rol (RN-05, RN-54), orden subir-archivo-y-después-fila, borrar
+  archivos después de confirmar, error de S3 al borrar → 204 igual.
+- `PillowPhotoInspector` con archivos reales pequeños: JPEG, PNG, WebP, un
+  GIF y un texto renombrado a `.jpg` (422).
+- `S3PhotoStorage` contra el MinIO del Docker (como Redis: `TEST_S3_BUCKET`
+  propio, nunca el bucket de desarrollo).
+- API: tres cuentas (dueño, editor, lector) y una ajena (RNF-02): subir,
+  listar, ver archivo, borrar ajenas y portada; 413 y 422.
+- `CleanUpStorage`: borra solo lo viejo y sin fila.
+
+### 11.7 Riesgos
+
+- **Espacio:** sin tope de fotos por álbum (P4). 10 personas por álbum y
+  fotos de ~1 MB lo hacen manejable en el MVP; se revisa con el despliegue.
+- **Memoria:** leer 5 MB por subida en la API está bien con pocos usuarios;
+  Pillow se protege de "bombas de descompresión" con
+  `Image.MAX_IMAGE_PIXELS`.
+- **CI:** las pruebas de S3 necesitan MinIO en el job de pytest (hoy solo
+  está en el de docker-compose).
+
