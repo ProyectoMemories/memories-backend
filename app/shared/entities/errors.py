@@ -40,6 +40,10 @@ class BusinessRuleError(AppError):
     """Los datos tienen buen formato pero incumplen una regla de negocio."""
 
 
+class PayloadTooLargeError(AppError):
+    """Lo que se envía pesa más de lo permitido (por ejemplo, una foto)."""
+
+
 class TooManyRequestsError(AppError):
     code = "too_many_requests"
     message = "Hiciste demasiados intentos. Espera un minuto y vuelve a probar."

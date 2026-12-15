@@ -79,7 +79,7 @@ Rama `feat/albums-photos`. **Cambia la `0001`** (modelo v1.8, D98) y
 - [x] D97 y D98 en el 01, RN-81 en el 05 y memories-physical-v1.8.sql en Drive
 - [x] Modelo v1.8 en la `0001` y CLAUDE.md al día · test de `ck_photo_unknown_day_first`
 - [x] `boto3` y `Pillow` fijados; variables S3 en la configuración, `.env.example` y `docker-compose.yml`
-- [ ] Entidad `Photo` y `PhotoDate`, y los errores nuevos · tests de la entidad
+- [x] Entidad `Photo` y `PhotoDate`, y los errores nuevos · tests de la entidad
 - [ ] Puertos (`photo_ports.py`) y `UploadPhoto`, `ListPhotos`, `GetPhotoFile`, `DeletePhoto` · tests con dobles
 - [ ] `SetCoverPhoto`, `UploadCover`, `RemoveCover`, `GetCover`; `DeleteAlbum` borra los archivos · tests con dobles
 - [ ] `PillowPhotoInspector` y `S3PhotoStorage` · tests con archivos reales y contra MinIO (también en el CI)

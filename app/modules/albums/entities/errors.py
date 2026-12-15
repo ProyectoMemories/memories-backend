@@ -6,6 +6,7 @@ from app.shared.entities.errors import (
     ForbiddenError,
     InvalidRequestError,
     NotFoundError,
+    PayloadTooLargeError,
 )
 
 
@@ -98,3 +99,27 @@ class OwnerCannotLeaveError(BusinessRuleError):
 class MemberNotFoundError(NotFoundError):
     code = "member_not_found"
     message = "Esa persona no es miembro del álbum."
+
+
+class PhotoNotFoundError(NotFoundError):
+    # Igual si no existe o es de otro álbum (D60).
+    code = "not_found"
+    message = "No encontramos esa foto."
+
+
+class UnsupportedPhotoTypeError(BusinessRuleError):
+    # RN-37, RN-39: se revisa el contenido, no lo que dice el archivo.
+    code = "unsupported_photo_type"
+    message = "Sube una foto JPEG, PNG o WebP."
+
+
+class PhotoTooLargeError(PayloadTooLargeError):
+    # RN-38, RN-39: 5 MB en el servidor.
+    code = "photo_too_large"
+    message = "La foto pesa más de 5 MB."
+
+
+class InvalidPhotoDateError(BusinessRuleError):
+    # RN-55: mes y año obligatorios, día opcional; nunca en el futuro.
+    code = "invalid_photo_date"
+    message = "Elige una fecha válida que no esté en el futuro."

@@ -17,6 +17,7 @@ from app.shared.entities.errors import (
     ForbiddenError,
     InvalidRequestError,
     NotFoundError,
+    PayloadTooLargeError,
     TooManyRequestsError,
     UnauthorizedError,
 )
@@ -27,6 +28,7 @@ _STATUS_BY_CATEGORY: dict[type[AppError], int] = {
     ForbiddenError: 403,
     NotFoundError: 404,
     ConflictError: 409,
+    PayloadTooLargeError: 413,
     BusinessRuleError: 422,
     TooManyRequestsError: 429,
 }

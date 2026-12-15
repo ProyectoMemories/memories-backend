@@ -400,8 +400,8 @@ Como persona invitada, quiero ver a qué álbum me invitan y entrar.
   `unsupported_photo_type` "Sube una foto JPEG, PNG o WebP." (RN-37, RN-39).
 - **Dado** un archivo de más de 5 MB, **entonces** 413 `photo_too_large`
   "La foto pesa más de 5 MB." (RN-38, RN-39). No se guarda nada.
-- **Dado** una fecha futura o un mes inválido, **entonces** 422
-  `validation_error`.
+- **Dado** una fecha futura o un mes o día inválido, **entonces** 422
+  `invalid_photo_date` "Elige una fecha válida que no esté en el futuro."
 - Lector: 403 `album_permission_denied` (D93). Álbum ajeno: 404 (D60).
 - Las fotos se suben de a una (RN-39); reintentar después de un error no
   deja archivos sueltos (D97).
