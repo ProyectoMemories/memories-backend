@@ -261,9 +261,7 @@ def test_dia_desconocido_exige_el_dia_1(conn: psycopg.Connection) -> None:
         "WHERE id = %s",
         (photo_id,),
     )
-    conn.execute(
-        "UPDATE photo SET taken_on = '2026-01-01' WHERE id = %s", (photo_id,)
-    )
+    conn.execute("UPDATE photo SET taken_on = '2026-01-01' WHERE id = %s", (photo_id,))
 
 
 def test_borrar_foto_respeta_las_reglas(conn: psycopg.Connection) -> None:
