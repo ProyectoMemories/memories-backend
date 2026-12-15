@@ -123,6 +123,15 @@ REDIS_URL=redis://:cambiame123@127.0.0.1:6380/0
 TEST_REDIS_URL=redis://:cambiame123@127.0.0.1:6380/0
 ```
 
+**Si tu `.env` es de antes del PR de fotos (A4a)**, agrégale estas líneas
+(están en `.env.example`). La primera es el MinIO de las pruebas; la segunda,
+cada cuántos minutos la API borra los archivos que quedaron sin foto:
+
+```
+TEST_S3_ENDPOINT_URL=http://127.0.0.1:9010
+STORAGE_CLEANUP_INTERVAL_MINUTES=60
+```
+
 `SECRET_KEY` firma los tokens de sesión y de los correos. El valor de ejemplo
 sirve en tu PC; si quieres una propia:
 `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
@@ -205,13 +214,15 @@ pytest
 ```
 
 `lint-imports` revisa la regla de dependencias de Clean Architecture (ver
-CLAUDE.md §7): debe decir `Contracts: 10 kept, 0 broken`. `mypy` revisa los
+CLAUDE.md §7): debe decir `Contracts: 14 kept, 0 broken`. `mypy` revisa los
 tipos (por ejemplo, que cada adaptador cumpla su puerto): debe decir
 `Success: no issues found`.
 
 Debes ver `All checks passed!`, los archivos ya formateados y todas las
-pruebas en verde, **ninguna `skipped`**. Si salen `skipped`, la base o Redis no
-están levantados, o falta `TEST_DATABASE_URL` o `TEST_REDIS_URL` en tu `.env`.
+pruebas en verde, **ninguna `skipped`**. Si salen `skipped`, la base, Redis o
+MinIO no están levantados, o falta `TEST_DATABASE_URL`, `TEST_REDIS_URL` o
+`TEST_S3_ENDPOINT_URL` en tu `.env`. Las pruebas de fotos usan su propio
+bucket (`memories-photos-test`) y no tocan el de desarrollo.
 
 ### 9. Comprueba en el navegador
 
@@ -464,7 +475,7 @@ segunda cuenta para probar el acceso entre cuentas.
 7. `DELETE /api/v1/albums/{id}`: **204**. Se borra con todo su contenido
    (RN-26) y el `GET` da **404**.
 
-La portada llega con las fotos (A4). Un miembro sin permiso recibirá **403**
+La portada se prueba con las fotos (A4a, más abajo). Un miembro sin permiso recibirá **403**
 `album_permission_denied` (D93); se prueba con las invitaciones y los
 miembros de abajo.
 
@@ -553,6 +564,47 @@ editora y una lectora (invítala y acepta igual que arriba, con `"role":
 7. **Con la dueña:** `DELETE /api/v1/albums/{id}/members/me` o sobre su
    propio `user_id`: **422** `owner_cannot_leave` (RN-70: puede borrar el
    álbum). Una cuenta que no es miembro recibe **404** en las cuatro rutas.
+
+### Fotos y portada (A4a)
+
+Con el álbum de los miembros: la dueña, una editora, una lectora y una cuenta
+que no es miembro. En `/docs` los endpoints de fotos piden un archivo: usa
+fotos JPEG, PNG o WebP de tu PC.
+
+1. **Con la editora:** `POST /api/v1/albums/{id}/photos` con `file`,
+   `year=2025` y `month=3` (sin `day`): **201** con `taken_on` `2025-03-01`
+   y `day_known` `false` (RN-55, RN-81), las medidas y `uploaded_by`. En la
+   consola de MinIO (http://localhost:9011), el bucket `memories-photos`
+   tiene `albums/{id}/photos/…` y su `…-thumb.jpg`.
+2. Sube otra con la dueña y `day=29`. Un PDF renombrado a `.jpg`: **422**
+   `unsupported_photo_type` (RN-37); una de más de 5 MB: **413**
+   `photo_too_large` (RN-38); `year=2999`: **422** `invalid_photo_date`.
+3. **Con la lectora:** el mismo `POST`: **403** `album_permission_denied`.
+   `GET /api/v1/albums/{id}/photos`: **200**, de la fecha más reciente a la
+   más antigua, de 30 en 30 (`next_cursor`).
+4. `GET …/photos/{photo_id}/file` y `…/thumbnail`: **200** con la imagen
+   (la miniatura en JPEG de hasta 480 px) y `Cache-Control: private,
+   max-age=3600`.
+5. **Con la cuenta que no es miembro:** todo lo anterior da **404**
+   `not_found` (D60).
+6. **Portada, con la dueña:** `PUT /api/v1/albums/{id}/cover` con
+   `{"photo_id": "…"}`: **200** con `cover` `"photo"`. `GET
+   /api/v1/albums/{id}/cover` (con cualquier miembro) da la imagen.
+   `PUT …/cover/upload` con `file`: **200** con `cover` `"upload"` (la
+   imagen no entra a las fotos). `DELETE …/cover`: **204** y `cover` vuelve a
+   `null`. La editora o la lectora: **403**.
+7. **Borrar:** la editora borra solo las suyas (`DELETE
+   …/photos/{photo_id}`: **204**; la de la dueña: **403**, RN-54). La dueña
+   borra cualquiera. Si era la portada, el álbum queda sin portada. Los
+   archivos desaparecen de MinIO.
+
+Los archivos que quedan en MinIO sin foto (por ejemplo, si la base falló
+justo después de subir) los borra la API cada
+`STORAGE_CLEANUP_INTERVAL_MINUTES`, cuando tienen más de una hora. A mano:
+
+```powershell
+docker compose exec api python -m app.modules.albums.frameworks.clean_up_storage
+```
 
 ### Leer la política de privacidad
 
