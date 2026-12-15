@@ -651,7 +651,8 @@ adapters/presenters/          MemberResponse, MemberListResponse, AlbumListItemR
 
 ## 11. A4a · Fotos y portada
 
-Requisitos: HU-17 a HU-21 (en revisión, P1 a P5). D97. No cambia la `0001`;
+Requisitos: HU-17 a HU-21 (en revisión, P1 a P6). D97. No cambia la `0001`
+(salvo que P6 pida la v1.8);
 `.env.example` suma `STORAGE_CLEANUP_INTERVAL_MINUTES` (P5) y las variables
 del adaptador S3 que la API todavía no lee (endpoint, región y credenciales;
 D63).
@@ -679,10 +680,8 @@ D63).
   `GET …/cover`.
 - Los archivos se entregan con su `Content-Type`, `Cache-Control: private,
   max-age=3600` y `ETag` (la clave no cambia: una foto no se edita).
-- `day_known` no existe en el modelo: con la regla de RN-62 no se puede
-  saber si el día 1 lo eligió el usuario. [PENDIENTE: o se acepta que el día
-  1 siempre se muestra como "marzo de 2026", o se pide a Victor una columna
-  `taken_on_day_known` en la v1.8 del modelo (D64).]
+- `day_known` depende de P6: con la columna nueva sale de la base; sin
+  ella, es `false` siempre que el día sea 1.
 
 ### 11.2 Subir (D97)
 

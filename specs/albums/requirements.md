@@ -383,7 +383,7 @@ Como persona invitada, quiero ver a qué álbum me invitan y entrar.
   cambia la `0001`.**
 - Fuera de A4a: la ubicación y editar la fecha (A4b), descargar (A4c), la
   descripción ligada a una foto (A5, RN-54, RN-64) y el calendario (RF-13).
-- Estado: **en revisión**. Victor aprobó D97 el 2026-12-15; faltan P1 a P5.
+- Estado: **en revisión**. Victor aprobó D97 el 2026-12-15; faltan P1 a P6.
 
 ### HU-17 Subir una foto (RF-11, RN-37 a RN-39, RN-55, RN-62)
 
@@ -472,3 +472,10 @@ Como persona invitada, quiero ver a qué álbum me invitan y entrar.
   purga de cuentas (D89), cada `STORAGE_CLEANUP_INTERVAL_MINUTES` (60 por
   defecto; **variable nueva en `.env.example`**) y con un comando para
   correrla a mano. Solo borra archivos sin fila con más de 1 hora.
+- **P6 · ¿El día se eligió o no?** RN-62 guarda "solo mes y año" como el
+  día 1, pero el modelo no dice si ese 1 lo eligió la persona: una foto del
+  1 de enero se vería como "enero de 2026". [PROPUESTA] Agregar
+  `taken_on_day_known boolean NOT NULL` a `photo` en una v1.8 del modelo
+  (D64: se edita la `0001` y cada uno recrea su base local). Si no, se
+  acepta que el día 1 siempre se muestre como mes y año.
+
