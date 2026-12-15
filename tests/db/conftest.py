@@ -70,8 +70,10 @@ def new_photo(
     conn.execute(
         """
         INSERT INTO photo (id, album_id, uploaded_by, file_key, thumbnail_key,
-                           mime_type, size_bytes, width_px, height_px, taken_on)
-        VALUES (%s, %s, %s, %s, %s, 'image/jpeg', 1000, 800, 600, '2026-03-01')
+                           mime_type, size_bytes, width_px, height_px, taken_on,
+                           taken_on_day_known)
+        VALUES (%s, %s, %s, %s, %s, 'image/jpeg', 1000, 800, 600, '2026-03-01',
+                false)
         """,
         (photo_id, album_id, uploaded_by, f"p/{photo_id}", f"t/{photo_id}"),
     )
