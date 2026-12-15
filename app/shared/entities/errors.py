@@ -44,6 +44,10 @@ class PayloadTooLargeError(AppError):
     """Lo que se envía pesa más de lo permitido (por ejemplo, una foto)."""
 
 
+class ServiceUnavailableError(AppError):
+    """Un servicio del que depende la API no respondió (por ejemplo, S3)."""
+
+
 class TooManyRequestsError(AppError):
     code = "too_many_requests"
     message = "Hiciste demasiados intentos. Espera un minuto y vuelve a probar."

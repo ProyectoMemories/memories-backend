@@ -2,12 +2,13 @@
 
 import uuid
 from collections.abc import Iterable, Iterator, Sequence
-from datetime import datetime
+from datetime import date, datetime
 
 from app.modules.albums.entities.errors import UnsupportedPhotoTypeError
 from app.modules.albums.entities.photo import ImageFacts, Photo, PhotoType
 from app.modules.albums.use_cases.member_ports import PeopleDirectory
 from app.modules.albums.use_cases.photo_ports import (
+    PhotoCursor,
     PhotoUploader,
     PhotoView,
     StorageError,
@@ -43,20 +44,24 @@ class FakePhotoGateway:
         return self._view(photo) if photo else None
 
     def list_of(
-        self, album_id: uuid.UUID, limit: int, after: uuid.UUID | None
+        self, album_id: uuid.UUID, limit: int, after: PhotoCursor | None
     ) -> list[PhotoView]:
+        def order(photo: Photo) -> tuple[date, datetime, uuid.UUID]:
+            return (photo.taken_on.value, photo.created_at, photo.id)
+
         ordered = sorted(
             (p for p in self.photos.values() if p.album_id == album_id),
-            key=lambda p: (p.taken_on.value, p.created_at, p.id),
+            key=order,
             reverse=True,
         )
         if after is not None:
-            index = next(i for i, p in enumerate(ordered) if p.id == after)
-            ordered = ordered[index + 1 :]
+            last = (after.taken_on, after.created_at, after.photo_id)
+            ordered = [p for p in ordered if order(p) < last]
         return [self._view(p) for p in ordered[:limit]]
 
-    def delete(self, photo_id: uuid.UUID) -> None:
-        self.photos.pop(photo_id, None)
+    def delete(self, album_id: uuid.UUID, photo_id: uuid.UUID) -> None:
+        if self.find(album_id, photo_id):
+            del self.photos[photo_id]
 
     def keys_of_album(self, album_id: uuid.UUID) -> list[str]:
         return [

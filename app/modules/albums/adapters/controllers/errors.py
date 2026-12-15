@@ -16,6 +16,10 @@ FORBIDDEN: dict[str, Any] = {
     "model": ErrorResponse,
     "description": "Eres miembro, pero tu rol no lo permite (RN-05, D93)",
 }
+STORAGE_DOWN: dict[str, Any] = {
+    "model": ErrorResponse,
+    "description": "storage_unavailable: el almacenamiento de fotos no respondió",
+}
 ONLY_OWNER: dict[str, Any] = {
     "model": ErrorResponse,
     "description": "Eres miembro, pero solo el dueño puede (RN-05, D93)",

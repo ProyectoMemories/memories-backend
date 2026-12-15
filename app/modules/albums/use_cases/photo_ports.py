@@ -3,10 +3,11 @@
 import uuid
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Protocol
 
 from app.modules.albums.entities.photo import ImageFacts, Photo
+from app.shared.entities.errors import ServiceUnavailableError
 
 
 @dataclass(frozen=True)
@@ -25,9 +26,26 @@ class PhotoView:
 
 
 @dataclass(frozen=True)
+class PhotoCursor:
+    """Dónde quedó la página anterior, con los tres valores del orden (D98).
+
+    No depende de que esa foto siga existiendo: si alguien la borra, la
+    página siguiente igual empieza en el lugar correcto.
+    """
+
+    taken_on: date
+    created_at: datetime
+    photo_id: uuid.UUID
+
+    @classmethod
+    def after(cls, photo: Photo) -> "PhotoCursor":
+        return cls(photo.taken_on.value, photo.created_at, photo.id)
+
+
+@dataclass(frozen=True)
 class PhotoPage:
     items: list[PhotoView]
-    next_cursor: uuid.UUID | None
+    next_cursor: PhotoCursor | None
 
 
 @dataclass(frozen=True)
@@ -36,8 +54,20 @@ class StoredFile:
     content_type: str
 
 
-class StorageError(Exception):
-    """El almacenamiento no respondió o rechazó la operación."""
+class StorageError(ServiceUnavailableError):
+    """El almacenamiento no respondió o rechazó la operación: 503 (D97).
+
+    `detail` dice qué se intentaba, solo para el log.
+    """
+
+    code = "storage_unavailable"
+    message = "No pudimos acceder a las fotos. Intenta de nuevo en un momento."
+
+    def __init__(self, detail: str = "") -> None:
+        super().__init__()
+        self.detail = detail
+        if detail:
+            self.add_note(detail)
 
 
 class PhotoGateway(Protocol):
@@ -52,14 +82,14 @@ class PhotoGateway(Protocol):
         ...
 
     def list_of(
-        self, album_id: uuid.UUID, limit: int, after: uuid.UUID | None
+        self, album_id: uuid.UUID, limit: int, after: PhotoCursor | None
     ) -> list[PhotoView]:
         """Por fecha de la foto, de la más reciente a la más antigua; empate:
-        la última subida primero (D98). `after`: la última foto de la página
+        la última subida primero (D98). `after`: dónde quedó la página
         anterior."""
         ...
 
-    def delete(self, photo_id: uuid.UUID) -> None:
+    def delete(self, album_id: uuid.UUID, photo_id: uuid.UUID) -> None:
         """Borra la fila; si era la portada, el álbum queda sin ella (RN-24)."""
         ...
 

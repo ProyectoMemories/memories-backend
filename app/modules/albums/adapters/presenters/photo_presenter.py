@@ -1,5 +1,6 @@
 """Fotos → respuestas."""
 
+from app.modules.albums.adapters.presenters.photo_cursor import encode_cursor
 from app.modules.albums.adapters.presenters.photo_responses import (
     PhotoPageResponse,
     PhotoResponse,
@@ -32,5 +33,5 @@ def present_photo(view: PhotoView) -> PhotoResponse:
 def present_photo_page(page: PhotoPage) -> PhotoPageResponse:
     return PhotoPageResponse(
         items=[present_photo(view) for view in page.items],
-        next_cursor=page.next_cursor,
+        next_cursor=encode_cursor(page.next_cursor),
     )

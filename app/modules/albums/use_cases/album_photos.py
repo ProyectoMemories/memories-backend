@@ -5,9 +5,7 @@ confirmar el borrado de la fila (D97). Si S3 falla al borrar, la respuesta no
 cambia: la limpieza periódica recoge lo que quedó (HU-21).
 """
 
-import logging
 import uuid
-from collections.abc import Iterable
 from dataclasses import dataclass
 
 from app.modules.albums.entities.album import AlbumRole
@@ -23,20 +21,22 @@ from app.modules.albums.entities.photo import (
     check_photo_size,
 )
 from app.modules.albums.use_cases.owner_access import member_access
+from app.modules.albums.use_cases.photo_access import (
+    delete_files_quietly,
+    find_photo,
+)
 from app.modules.albums.use_cases.photo_ports import (
+    PhotoCursor,
     PhotoGateway,
     PhotoInspector,
     PhotoPage,
     PhotoStorage,
     PhotoView,
-    StorageError,
     StoredFile,
 )
 from app.modules.albums.use_cases.ports import AlbumGateway
 from app.shared.entities.clock import Clock
 from app.shared.use_cases.ports import UnitOfWork
-
-logger = logging.getLogger(__name__)
 
 THUMBNAIL_TYPE = "image/jpeg"
 
@@ -47,22 +47,6 @@ class NewPhoto:
     year: int
     month: int
     day: int | None
-
-
-def delete_files_quietly(storage: PhotoStorage, keys: Iterable[str]) -> None:
-    """Borra archivos de S3 sin cambiar la respuesta si falla (D97)."""
-    keys = list(keys)
-    try:
-        storage.delete(keys)
-    except StorageError:
-        logger.warning("No se borraron %d archivos; los borra la limpieza", len(keys))
-
-
-def find_photo(photos: PhotoGateway, album_id: uuid.UUID, photo_id: uuid.UUID) -> Photo:
-    photo = photos.find(album_id, photo_id)
-    if photo is None:
-        raise PhotoNotFoundError
-    return photo
 
 
 class UploadPhoto:
@@ -107,9 +91,13 @@ class UploadPhoto:
 
     def _store(self, photo: Photo, data: bytes) -> None:
         self._storage.put(photo.file_key, data, photo.photo_type.value)
-        self._storage.put(
-            photo.thumbnail_key, self._inspector.thumbnail(data), THUMBNAIL_TYPE
-        )
+        try:
+            self._storage.put(
+                photo.thumbnail_key, self._inspector.thumbnail(data), THUMBNAIL_TYPE
+            )
+        except Exception:
+            delete_files_quietly(self._storage, [photo.file_key])
+            raise
         try:
             self._photos.add(photo)
             self._unit_of_work.commit()
@@ -125,13 +113,14 @@ class ListPhotos:
         self._photos = photos
 
     def execute(
-        self, user_id: uuid.UUID, album_id: uuid.UUID, after: uuid.UUID | None
+        self, user_id: uuid.UUID, album_id: uuid.UUID, after: PhotoCursor | None
     ) -> PhotoPage:
         access = member_access(self._albums, album_id, user_id)
         items = self._photos.list_of(access.album.id, PHOTOS_PAGE_SIZE + 1, after)
         has_more = len(items) > PHOTOS_PAGE_SIZE
         items = items[:PHOTOS_PAGE_SIZE]
-        return PhotoPage(items, items[-1].photo.id if has_more else None)
+        next_cursor = PhotoCursor.after(items[-1].photo) if has_more else None
+        return PhotoPage(items, next_cursor)
 
 
 class GetPhotoFile:
@@ -177,6 +166,6 @@ class DeletePhoto:
         photo = find_photo(self._photos, access.album.id, photo_id)
         if not photo.can_be_deleted_by(user_id, access.role):
             raise AlbumPermissionDeniedError
-        self._photos.delete(photo.id)
+        self._photos.delete(photo.album_id, photo.id)
         self._unit_of_work.commit()
         delete_files_quietly(self._storage, photo.keys)

@@ -128,3 +128,10 @@ class InvalidPhotoDateError(BusinessRuleError):
 class CoverNotFoundError(NotFoundError):
     code = "not_found"
     message = "Este álbum no tiene portada."
+
+
+class InvalidCursorError(InvalidRequestError):
+    """El cursor de la página no es uno que haya dado la API."""
+
+    code = "invalid_cursor"
+    message = "No pudimos seguir la lista. Vuelve a cargarla."

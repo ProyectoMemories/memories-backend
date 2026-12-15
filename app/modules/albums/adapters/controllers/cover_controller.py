@@ -16,6 +16,7 @@ from app.modules.albums.adapters.controllers.dependencies import (
 from app.modules.albums.adapters.controllers.errors import (
     FORBIDDEN,
     NOT_FOUND,
+    STORAGE_DOWN,
     UNAUTHORIZED,
 )
 from app.modules.albums.adapters.controllers.file_responses import (
@@ -53,6 +54,7 @@ def set_cover_photo(
         403: FORBIDDEN,
         404: NOT_FOUND,
         413: _TOO_LARGE,
+        503: STORAGE_DOWN,
         422: _UNSUPPORTED,
     },
 )
@@ -83,7 +85,12 @@ def remove_cover(
 @cover_router.get(
     "",
     response_class=Response,
-    responses={200: FILE_RESPONSE, 401: UNAUTHORIZED, 404: NOT_FOUND},
+    responses={
+        200: FILE_RESPONSE,
+        401: UNAUTHORIZED,
+        404: NOT_FOUND,
+        503: STORAGE_DOWN,
+    },
 )
 def get_cover(
     album_id: uuid.UUID, request: Request, user: CurrentUser, use_cases: UseCases

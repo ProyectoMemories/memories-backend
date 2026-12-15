@@ -16,7 +16,11 @@ from app.modules.albums.adapters.gateways.orm_models import (
     PhotoRecord,
 )
 from app.modules.albums.entities.photo import Photo, PhotoDate, PhotoType
-from app.modules.albums.use_cases.photo_ports import PhotoUploader, PhotoView
+from app.modules.albums.use_cases.photo_ports import (
+    PhotoCursor,
+    PhotoUploader,
+    PhotoView,
+)
 
 ViewRow = Row[PhotoRecord, str | None, str | None, str | None]
 
@@ -45,27 +49,22 @@ class SqlPhotoGateway:
         return _to_view(row) if row else None
 
     def list_of(
-        self, album_id: uuid.UUID, limit: int, after: uuid.UUID | None
+        self, album_id: uuid.UUID, limit: int, after: PhotoCursor | None
     ) -> list[PhotoView]:
         order = (PhotoRecord.taken_on, PhotoRecord.created_at, PhotoRecord.id)
         query = _views().where(PhotoRecord.album_id == album_id)
         if after is not None:
-            # El cursor es la última foto de la página anterior: se sigue
-            # después de ella en el mismo orden, sin OFFSET.
-            last = (
-                select(*order)
-                .where(PhotoRecord.id == after, PhotoRecord.album_id == album_id)
-                .subquery()
-            )
-            query = query.where(tuple_(*order) < tuple_(*last.c))
+            # Sigue después de donde quedó la página anterior, sin OFFSET.
+            last = (after.taken_on, after.created_at, after.photo_id)
+            query = query.where(tuple_(*order) < tuple_(*last))
         query = query.order_by(*(column.desc() for column in order)).limit(limit)
         return [_to_view(row) for row in self._session.execute(query)]
 
-    def delete(self, photo_id: uuid.UUID) -> None:
+    def delete(self, album_id: uuid.UUID, photo_id: uuid.UUID) -> None:
         # Si era la portada, fk_album_cover_photo deja cover_photo_id en NULL.
         self._session.execute(
             delete(PhotoRecord)
-            .where(PhotoRecord.id == photo_id)
+            .where(PhotoRecord.id == photo_id, PhotoRecord.album_id == album_id)
             .execution_options(synchronize_session=False)
         )
 

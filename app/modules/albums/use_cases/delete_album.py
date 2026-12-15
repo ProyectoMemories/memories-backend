@@ -7,8 +7,8 @@ portada se borran de S3 después de confirmar (D97, HU-21).
 
 import uuid
 
-from app.modules.albums.use_cases.album_photos import delete_files_quietly
 from app.modules.albums.use_cases.owner_access import owner_access
+from app.modules.albums.use_cases.photo_access import delete_files_quietly
 from app.modules.albums.use_cases.photo_ports import PhotoGateway, PhotoStorage
 from app.modules.albums.use_cases.ports import AlbumGateway
 from app.shared.use_cases.ports import UnitOfWork

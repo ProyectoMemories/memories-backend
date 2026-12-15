@@ -30,6 +30,9 @@ class PhotoResponse(BaseModel):
 
 class PhotoPageResponse(BaseModel):
     items: list[PhotoResponse]
-    next_cursor: uuid.UUID | None = Field(
-        description="Para pedir la página siguiente; null en la última."
+    next_cursor: str | None = Field(
+        description=(
+            "Texto opaco para pedir la página siguiente (se manda tal cual en "
+            "cursor); null en la última."
+        )
     )

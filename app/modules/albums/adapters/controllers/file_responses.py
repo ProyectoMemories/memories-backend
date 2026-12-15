@@ -27,7 +27,12 @@ def read_upload(file: UploadFile) -> bytes:
 
 def file_response(request: Request, stored: StoredFile) -> Response:
     etag = f'"{hashlib.sha256(stored.data).hexdigest()[:32]}"'
-    headers = {"Cache-Control": _CACHE_CONTROL, "ETag": etag}
+    # nosniff: el navegador usa el tipo que revisó la API, nunca adivina otro.
+    headers = {
+        "Cache-Control": _CACHE_CONTROL,
+        "ETag": etag,
+        "X-Content-Type-Options": "nosniff",
+    }
     if request.headers.get("if-none-match") == etag:
         return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers=headers)
     return Response(stored.data, media_type=stored.content_type, headers=headers)

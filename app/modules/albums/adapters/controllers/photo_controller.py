@@ -17,6 +17,7 @@ from app.modules.albums.adapters.controllers.dependencies import (
 from app.modules.albums.adapters.controllers.errors import (
     FORBIDDEN,
     NOT_FOUND,
+    STORAGE_DOWN,
     UNAUTHORIZED,
 )
 from app.modules.albums.adapters.controllers.file_responses import (
@@ -24,6 +25,7 @@ from app.modules.albums.adapters.controllers.file_responses import (
     file_response,
     read_upload,
 )
+from app.modules.albums.adapters.presenters.photo_cursor import decode_cursor
 from app.modules.albums.adapters.presenters.photo_presenter import (
     present_photo,
     present_photo_page,
@@ -38,6 +40,10 @@ from app.shared.adapters.error_presenter import ErrorResponse, ValidationErrorRe
 photos_router = APIRouter(prefix="/api/v1/albums/{album_id}/photos", tags=["photos"])
 
 _TOO_LARGE = {"model": ErrorResponse, "description": "Pesa más de 5 MB (RN-38)"}
+_INVALID_CURSOR = {
+    "model": ErrorResponse,
+    "description": "invalid_cursor: el cursor no es uno que haya dado la API",
+}
 _INVALID_PHOTO = {
     "model": ValidationErrorResponse | ErrorResponse,
     "description": (
@@ -55,6 +61,7 @@ _INVALID_PHOTO = {
         403: FORBIDDEN,
         404: NOT_FOUND,
         413: _TOO_LARGE,
+        503: STORAGE_DOWN,
         422: _INVALID_PHOTO,
     },
 )
@@ -72,24 +79,33 @@ def upload_photo(
     return present_photo(use_cases.upload_photo().execute(user.id, album_id, new))
 
 
-@photos_router.get("", responses={401: UNAUTHORIZED, 404: NOT_FOUND})
+@photos_router.get(
+    "", responses={400: _INVALID_CURSOR, 401: UNAUTHORIZED, 404: NOT_FOUND}
+)
 def list_photos(
     album_id: uuid.UUID,
     user: CurrentUser,
     use_cases: UseCases,
     cursor: Annotated[
-        uuid.UUID | None, Query(description="next_cursor de la página anterior.")
+        str | None,
+        Query(max_length=200, description="next_cursor de la página anterior."),
     ] = None,
 ) -> PhotoPageResponse:
     """De la más reciente a la más antigua por su fecha, de 30 en 30 (HU-18)."""
-    page = use_cases.list_photos().execute(user.id, album_id, cursor)
+    after = decode_cursor(cursor)
+    page = use_cases.list_photos().execute(user.id, album_id, after)
     return present_photo_page(page)
 
 
 @photos_router.get(
     "/{photo_id}/file",
     response_class=Response,
-    responses={200: FILE_RESPONSE, 401: UNAUTHORIZED, 404: NOT_FOUND},
+    responses={
+        200: FILE_RESPONSE,
+        401: UNAUTHORIZED,
+        404: NOT_FOUND,
+        503: STORAGE_DOWN,
+    },
 )
 def get_photo_file(
     album_id: uuid.UUID,
@@ -106,7 +122,12 @@ def get_photo_file(
 @photos_router.get(
     "/{photo_id}/thumbnail",
     response_class=Response,
-    responses={200: FILE_RESPONSE, 401: UNAUTHORIZED, 404: NOT_FOUND},
+    responses={
+        200: FILE_RESPONSE,
+        401: UNAUTHORIZED,
+        404: NOT_FOUND,
+        503: STORAGE_DOWN,
+    },
 )
 def get_photo_thumbnail(
     album_id: uuid.UUID,

@@ -10,12 +10,12 @@ from dataclasses import replace
 from app.modules.albums.entities.album import AlbumCover
 from app.modules.albums.entities.errors import CoverNotFoundError
 from app.modules.albums.entities.photo import check_photo_size, cover_upload_key
-from app.modules.albums.use_cases.album_photos import (
+from app.modules.albums.use_cases.album_tags import visible_tags
+from app.modules.albums.use_cases.owner_access import member_access, owner_access
+from app.modules.albums.use_cases.photo_access import (
     delete_files_quietly,
     find_photo,
 )
-from app.modules.albums.use_cases.album_tags import visible_tags
-from app.modules.albums.use_cases.owner_access import member_access, owner_access
 from app.modules.albums.use_cases.photo_ports import (
     PhotoGateway,
     PhotoInspector,
@@ -49,14 +49,21 @@ class CoverChanger:
     def apply(
         self, access: AlbumAccess, user_id: uuid.UUID, cover: AlbumCover | None
     ) -> AlbumDetail:
+        return self.present(self.save(access, cover), user_id)
+
+    def save(self, access: AlbumAccess, cover: AlbumCover | None) -> AlbumAccess:
+        """Guarda y confirma; después borra de S3 la imagen subida que se
+        reemplazó (D97)."""
         old = access.album.cover
         self._albums.set_cover(access.album.id, cover)
         self._unit_of_work.commit()
         if old is not None and old.upload_key is not None:
             delete_files_quietly(self._storage, [old.upload_key])
-        changed = AlbumAccess(replace(access.album, cover=cover), access.role)
-        tags = visible_tags(self._tags, changed, user_id)
-        return AlbumDetail(changed.album, changed.role, tags)
+        return AlbumAccess(replace(access.album, cover=cover), access.role)
+
+    def present(self, access: AlbumAccess, user_id: uuid.UUID) -> AlbumDetail:
+        tags = visible_tags(self._tags, access, user_id)
+        return AlbumDetail(access.album, access.role, tags)
 
 
 class SetCoverPhoto:
@@ -99,10 +106,13 @@ class UploadCover:
         self._storage.put(key, data, facts.photo_type.value)
         try:
             access = owner_access(self._albums, album_id, user_id)
-            return self._changer.apply(access, user_id, AlbumCover(upload_key=key))
+            saved = self._changer.save(access, AlbumCover(upload_key=key))
         except Exception:
+            # Sin confirmar, la imagen nueva sobra. Ya confirmada, está en uso
+            # y nunca se borra (D97).
             delete_files_quietly(self._storage, [key])
             raise
+        return self._changer.present(saved, user_id)
 
 
 class RemoveCover:

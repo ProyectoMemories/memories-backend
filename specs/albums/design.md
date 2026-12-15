@@ -679,8 +679,15 @@ modelo v1.8, `photo.taken_on_day_known` y `ck_photo_unknown_day_first`
   `"upload"`, y `cover_photo_id` cuando es una foto. La app pide los bytes a
   `GET …/cover`.
 - Los archivos se entregan con su `Content-Type`, `Cache-Control: private,
-  max-age=3600` y un `ETag` sacado del contenido; con `If-None-Match` igual
-  responde 304 sin cuerpo.
+  max-age=3600`, `X-Content-Type-Options: nosniff` y un `ETag` sacado del
+  contenido; con `If-None-Match` igual responde 304 sin cuerpo.
+- `next_cursor` es un texto opaco que la app devuelve tal cual en `cursor`.
+  Lleva la fecha, el momento de subida y el id de la última foto, así que
+  sigue sirviendo aunque esa foto se borre. Uno inventado: 400
+  `invalid_cursor`.
+- Si S3 no responde al subir o al entregar un archivo: 503
+  `storage_unavailable` (se registra con su causa). La lista sale de la base
+  y no depende de S3.
 - `day_known` sale de `photo.taken_on_day_known` (RN-81).
 
 ### 11.2 Subir (D97)
@@ -690,16 +697,26 @@ modelo v1.8, `photo.taken_on_day_known` y `ck_photo_unknown_day_first`
    archivo temporal; el tope del cuerpo de la petición lo pondrá el proxy
    del despliegue [PENDIENTE].
 2. `PhotoInspector` (Pillow) abre la imagen y da el tipo real, el ancho y el
-   alto; si no es JPEG, PNG o WebP, 422. Genera la miniatura.
-3. Se revisa el permiso con el bloqueo del álbum (como las etiquetas).
+   alto; si no es JPEG, PNG o WebP, 422. Un JPEG con varias imágenes dentro
+   (MPO: modo retrato o Ultra HDR de algunos Android) cuenta como JPEG.
+   Genera la miniatura.
+3. Se revisa el permiso sin bloquear el álbum: la clave foránea de `photo`
+   ya choca con el bloqueo de `DeleteAlbum`, así que no quedan fotos de un
+   álbum borrado.
 4. Se suben archivo y miniatura a S3 con claves nuevas
    (`albums/{album_id}/photos/{uuid}` y `…/{uuid}-thumb.jpg`) y **después**
-   se inserta la fila y se confirma. Si la base falla, se borran los dos
-   archivos; si eso también falla, los borra la limpieza (§11.4).
+   se inserta la fila y se confirma. Si falla la miniatura, se borra el
+   original; si falla la base, se borran los dos; si eso también falla, los
+   borra la limpieza (§11.4).
+5. Portada subida: igual, pero solo se deshace lo que no se confirmó. Una
+   vez confirmada, la imagen está en uso y nunca se borra aunque falle lo
+   que viene después (armar la respuesta).
 
 ### 11.3 Borrar (D97)
 
-- Foto: se borra la fila (la portada se suelta sola por
+- Foto: primero el rol (un lector recibe 403 sin buscar la foto, D93), luego
+  la foto en ese álbum (404 si no está). Se borra la fila filtrando también
+  por el álbum (la portada se suelta sola por
   `fk_album_cover_photo … SET NULL`), se confirma y **después** se borran
   los archivos. Un error de S3 se registra y no cambia la respuesta (204):
   lo recoge la limpieza.
@@ -724,12 +741,14 @@ entities/photo.py               Photo, PhotoDate (mes y año obligatorios, día 
 entities/errors.py              UnsupportedPhotoTypeError, PhotoTooLargeError, PhotoNotFoundError
 use_cases/photo_ports.py        PhotoGateway, PhotoStorage (put, get, delete, keys_older_than), PhotoInspector
 use_cases/album_photos.py       UploadPhoto, ListPhotos, GetPhotoFile, DeletePhoto
+use_cases/photo_access.py       find_photo y delete_files_quietly (fotos y portada)
 use_cases/album_cover.py        SetCoverPhoto, UploadCover, RemoveCover, GetCover
 use_cases/clean_up_storage.py   CleanUpStorage
 adapters/gateways/photo_gateway.py   SqlPhotoGateway (PhotoRecord)
 adapters/services/s3_photo_storage.py S3PhotoStorage (boto3), configurado solo por variables (D63)
 adapters/services/pillow_photo_inspector.py PillowPhotoInspector
 adapters/controllers/photo_controller.py, cover_controller.py, file_responses.py
+adapters/presenters/photo_cursor.py  el cursor como texto opaco
 frameworks/storage_cleanup.py   el almacenamiento desde la configuración y la tarea periódica
 frameworks/clean_up_storage.py  el comando
 ```

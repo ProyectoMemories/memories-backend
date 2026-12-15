@@ -78,6 +78,25 @@ def test_si_s3_falla_no_guarda_la_fila(photos: Photos) -> None:
     assert photos.gateway.photos == {}
 
 
+def test_si_falla_la_miniatura_borra_el_original_ya_subido(
+    photos: Photos, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    storage = photos.storage
+    real_put = storage.put
+
+    def put(key: str, data: bytes, content_type: str) -> None:
+        if key.endswith("-thumb.jpg"):
+            raise StorageError(key)
+        real_put(key, data, content_type)
+
+    monkeypatch.setattr(storage, "put", put)
+
+    with pytest.raises(StorageError):
+        photos.upload()
+    assert storage.files == {}
+    assert photos.gateway.photos == {}
+
+
 # ─── Listar y ver (HU-18) ──────────────────────────────────────────────────
 
 
@@ -104,6 +123,22 @@ def test_pagina_de_a_30(photos: Photos) -> None:
     assert len(first.items) == PHOTOS_PAGE_SIZE
     assert len(second.items) == 2
     assert second.next_cursor is None
+
+
+def test_la_pagina_siguiente_sigue_aunque_borren_la_foto_del_cursor(
+    photos: Photos,
+) -> None:
+    kit = photos.scene.kit
+    for minute in range(PHOTOS_PAGE_SIZE + 2):
+        kit.now = kit.now.replace(minute=minute)
+        photos.upload()
+    first = photos.list_case.execute(photos.owner, photos.album, None)
+    assert first.next_cursor is not None
+    photos.delete_case.execute(photos.owner, photos.album, first.items[-1].photo.id)
+
+    second = photos.list_case.execute(photos.owner, photos.album, first.next_cursor)
+
+    assert len(second.items) == 2
 
 
 def test_cualquier_miembro_ve_el_archivo_y_la_miniatura(photos: Photos) -> None:

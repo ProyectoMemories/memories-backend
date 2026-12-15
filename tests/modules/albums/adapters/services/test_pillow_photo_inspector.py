@@ -44,6 +44,18 @@ def test_rechaza_lo_que_no_es_jpeg_png_ni_webp(data: bytes) -> None:
         inspector.inspect(data)
 
 
+def test_un_jpeg_con_varias_imagenes_de_un_android_es_jpeg() -> None:
+    # Modo retrato o Ultra HDR: un JPEG con otra imagen dentro (Pillow: MPO).
+    output = io.BytesIO()
+    first, depth = Image.new("RGB", (64, 48), "red"), Image.new("RGB", (32, 24))
+    first.save(output, "MPO", save_all=True, append_images=[depth])
+    data = output.getvalue()
+    assert data[:3] == b"\xff\xd8\xff"
+
+    assert inspector.inspect(data) == ImageFacts(PhotoType.JPEG, 64, 48)
+    assert inspector.thumbnail(data)[:2] == b"\xff\xd8"
+
+
 def test_una_foto_girada_por_exif_da_el_tamano_como_se_ve() -> None:
     # Orientación 6: el teléfono la guardó acostada y se muestra de pie.
     facts = inspector.inspect(image_bytes("JPEG", (64, 48), orientation=6))

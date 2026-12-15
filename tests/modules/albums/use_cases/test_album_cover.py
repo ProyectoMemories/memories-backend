@@ -63,6 +63,40 @@ def test_sube_una_imagen_que_no_queda_entre_las_fotos(covers: Covers) -> None:
     assert p.gateway.photos == {}
 
 
+def test_si_falla_despues_de_confirmar_la_portada_subida_no_se_borra(
+    covers: Covers, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    p = covers.photos
+
+    def tags_down(album_id: uuid.UUID) -> list[object]:
+        raise RuntimeError("la base se cayó al leer las etiquetas")
+
+    monkeypatch.setattr(p.scene.kit.tags, "tags_of", tags_down)
+
+    with pytest.raises(RuntimeError):
+        covers.upload.execute(p.owner, p.album, PNG)
+
+    cover = covers.cover()
+    assert cover is not None and cover.upload_key is not None
+    assert cover.upload_key in p.storage.files  # D97: en uso, no se borra
+
+
+def test_si_la_base_falla_antes_de_confirmar_la_imagen_nueva_se_borra(
+    covers: Covers, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    p = covers.photos
+
+    def commit_down() -> None:
+        raise RuntimeError("la base se cayó")
+
+    monkeypatch.setattr(p.scene.kit.unit_of_work, "commit", commit_down)
+
+    with pytest.raises(RuntimeError):
+        covers.upload.execute(p.owner, p.album, PNG)
+
+    assert p.storage.files == {}
+
+
 def test_cambiar_la_portada_borra_la_imagen_subida_anterior(covers: Covers) -> None:
     p = covers.photos
     first = covers.upload.execute(p.owner, p.album, PNG).album.cover

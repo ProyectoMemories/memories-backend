@@ -21,6 +21,7 @@ from app.modules.albums.entities.album import (
     Category,
 )
 from app.modules.albums.entities.photo import ImageFacts, Photo, PhotoDate, PhotoType
+from app.modules.albums.use_cases.photo_ports import PhotoCursor
 
 NOW = datetime(2026, 12, 15, 15, 0, tzinfo=UTC)
 FACTS = ImageFacts(PhotoType.JPEG, 800, 600)
@@ -147,12 +148,40 @@ def test_lista_por_fecha_y_luego_la_ultima_subida_en_paginas(
     newest = _photo(gateway, album, ana, PhotoDate(date(2026, 1, 9), True))
 
     page1 = gateway.list_of(album.id, 2, None)
-    page2 = gateway.list_of(album.id, 2, page1[-1].photo.id)
-    page3 = gateway.list_of(album.id, 2, page2[-1].photo.id)
+    page2 = gateway.list_of(album.id, 2, PhotoCursor.after(page1[-1].photo))
+    page3 = gateway.list_of(album.id, 2, PhotoCursor.after(page2[-1].photo))
 
     ids = [view.photo.id for view in page1 + page2]
     assert ids == [newest.id, second.id, first.id, old.id]
     assert page3 == []
+
+
+def test_la_pagina_siguiente_sigue_aunque_borren_la_foto_del_cursor(
+    gateway: SqlPhotoGateway, album: Album, ana: uuid.UUID
+) -> None:
+    photos = [
+        _photo(gateway, album, ana, MARCH, NOW + timedelta(minutes=minute))
+        for minute in range(3)
+    ]
+    [newest, middle] = gateway.list_of(album.id, 2, None)
+    cursor = PhotoCursor.after(middle.photo)
+    gateway.delete(album.id, middle.photo.id)
+
+    assert [view.photo.id for view in gateway.list_of(album.id, 2, cursor)] == [
+        photos[0].id
+    ]
+    assert newest.photo.id == photos[2].id
+
+
+def test_no_borra_una_foto_si_el_album_no_es_el_suyo(
+    session: Session, gateway: SqlPhotoGateway, album: Album, ana: uuid.UUID
+) -> None:
+    other = _album(session, ana)
+    photo = _photo(gateway, album, ana)
+
+    gateway.delete(other.id, photo.id)
+
+    assert gateway.find(album.id, photo.id) == photo
 
 
 def test_la_lista_no_trae_fotos_de_otro_album(
@@ -174,7 +203,7 @@ def test_borrar_la_foto_de_portada_deja_el_album_sin_portada(
     assert access is not None
     assert access.album.cover == AlbumCover(photo_id=photo.id)
 
-    gateway.delete(photo.id)
+    gateway.delete(album.id, photo.id)
 
     assert gateway.find(album.id, photo.id) is None
     access = albums.find_for_user(album.id, ana, for_update=True)

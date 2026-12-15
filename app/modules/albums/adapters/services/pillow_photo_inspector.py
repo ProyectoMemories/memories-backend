@@ -19,7 +19,14 @@ THUMBNAIL_QUALITY = 80
 # es casi seguro una "bomba de descompresión": se rechaza sin abrirla.
 MAX_PIXELS = 50_000_000
 
-_TYPES = {"JPEG": PhotoType.JPEG, "PNG": PhotoType.PNG, "WEBP": PhotoType.WEBP}
+_TYPES = {
+    "JPEG": PhotoType.JPEG,
+    # Un JPEG con varias imágenes dentro (fotos en modo retrato o Ultra HDR de
+    # algunos Android): Pillow lo llama MPO, pero es un JPEG (RN-37).
+    "MPO": PhotoType.JPEG,
+    "PNG": PhotoType.PNG,
+    "WEBP": PhotoType.WEBP,
+}
 # Orientaciones EXIF que giran la foto 90°: ancho y alto se intercambian.
 _ROTATED = {5, 6, 7, 8}
 _ORIENTATION_TAG = 0x0112

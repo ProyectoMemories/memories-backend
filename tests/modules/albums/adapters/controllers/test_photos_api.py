@@ -84,6 +84,15 @@ def test_todos_los_miembros_ven_la_lista_y_un_ajeno_no(scene: PhotoScene) -> Non
     assert stranger.status_code == 404
 
 
+def test_un_cursor_inventado_es_400(scene: PhotoScene) -> None:
+    response = scene.api.get(
+        scene.photos, headers=bearer(scene.ana), params={"cursor": "no-es-mio"}
+    )
+
+    assert response.status_code == 400
+    assert response.json()["code"] == "invalid_cursor"
+
+
 def test_entrega_el_archivo_y_la_miniatura_con_cache(scene: PhotoScene) -> None:
     photo = scene.uploaded(scene.luis, PNG)
     headers = bearer(scene.maria)
@@ -95,6 +104,7 @@ def test_entrega_el_archivo_y_la_miniatura_con_cache(scene: PhotoScene) -> None:
     assert original.content == PNG
     assert original.headers["content-type"] == "image/png"
     assert original.headers["cache-control"] == "private, max-age=3600"
+    assert original.headers["x-content-type-options"] == "nosniff"
     assert thumbnail.headers["content-type"] == "image/jpeg"
     assert thumbnail.content[:2] == b"\xff\xd8"
     again = scene.api.get(
@@ -148,3 +158,21 @@ def test_borrar_el_album_borra_sus_archivos(
 
     assert response.status_code == 204
     assert photo_storage.files == {}
+
+
+def test_si_s3_no_responde_es_503_con_su_codigo(
+    scene: PhotoScene, photo_storage: FakePhotoStorage
+) -> None:
+    photo = scene.uploaded(scene.ana)
+    photo_storage.failing = True
+
+    upload = scene.upload(scene.ana)
+    original = scene.api.get(f"{scene.photos}/{photo}/file", headers=bearer(scene.ana))
+
+    for response in (upload, original):
+        assert response.status_code == 503
+        assert response.json()["code"] == "storage_unavailable"
+    # La lista sale de la base: sigue funcionando.
+    listed = scene.api.get(scene.photos, headers=bearer(scene.ana))
+    assert listed.status_code == 200
+    assert [item["id"] for item in listed.json()["items"]] == [photo]
