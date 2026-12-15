@@ -4,6 +4,7 @@ Las reglas (largos, una categoría, fechas) las vuelve a revisar la entidad;
 aquí se rechaza lo que ni siquiera tiene buen formato, con 422.
 """
 
+import uuid
 from datetime import date
 from typing import Annotated, Self
 
@@ -153,3 +154,11 @@ class AddTagRequest(BaseModel):
 
     def to_tag_name(self) -> TagName:
         return TagName.parse(self.name)
+
+
+class SetCoverRequest(BaseModel):
+    """Una foto del mismo álbum como portada (RN-23)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    photo_id: uuid.UUID

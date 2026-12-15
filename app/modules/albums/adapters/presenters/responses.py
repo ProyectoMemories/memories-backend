@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -23,6 +24,15 @@ class AlbumSummaryResponse(BaseModel):
     date_start: date | None = Field(description="Fecha única o inicio del rango.")
     date_end: date | None = Field(description="Fin del rango; null si es fecha única.")
     role: AlbumRole = Field(description="Tu rol en el álbum (RN-03).")
+    cover: Literal["photo", "upload"] | None = Field(
+        description=(
+            "Portada: una foto del álbum, una imagen subida o null (RN-23, "
+            "RN-24). Los bytes salen de GET /albums/{id}/cover."
+        )
+    )
+    cover_photo_id: uuid.UUID | None = Field(
+        description="La foto de portada, cuando cover es 'photo'."
+    )
     created_at: datetime
     updated_at: datetime
 

@@ -14,6 +14,11 @@ from app.modules.albums.adapters.controllers.dependencies import (
     CurrentUser,
     UseCases,
 )
+from app.modules.albums.adapters.controllers.errors import (
+    FORBIDDEN,
+    NOT_FOUND,
+    UNAUTHORIZED,
+)
 from app.modules.albums.adapters.controllers.requests import (
     AddTagRequest,
     CreateAlbumRequest,
@@ -38,15 +43,6 @@ from app.shared.adapters.error_presenter import ErrorResponse, ValidationErrorRe
 
 router = APIRouter(prefix="/api/v1/albums", tags=["albums"])
 
-_UNAUTHORIZED = {"model": ErrorResponse, "description": "Sin sesión válida"}
-_NOT_FOUND = {
-    "model": ErrorResponse,
-    "description": "El álbum no existe o no tienes acceso (D60)",
-}
-_FORBIDDEN = {
-    "model": ErrorResponse,
-    "description": "Eres miembro, pero tu rol no lo permite (RN-05, D93)",
-}
 _NAME_TAKEN = {
     "model": ErrorResponse,
     "description": "Ya tienes un álbum con ese nombre (RN-21)",
@@ -60,7 +56,7 @@ _INVALID = {
 @router.post(
     "",
     status_code=status.HTTP_201_CREATED,
-    responses={401: _UNAUTHORIZED, 409: _NAME_TAKEN, 422: _INVALID},
+    responses={401: UNAUTHORIZED, 409: _NAME_TAKEN, 422: _INVALID},
 )
 def create_album(
     body: CreateAlbumRequest, user: CurrentUser, use_cases: UseCases
@@ -70,7 +66,7 @@ def create_album(
     return present_album(access)
 
 
-@router.get("", responses={401: _UNAUTHORIZED})
+@router.get("", responses={401: UNAUTHORIZED})
 def list_my_albums(
     user: CurrentUser,
     use_cases: UseCases,
@@ -84,7 +80,7 @@ def list_my_albums(
     return present_album_page(page)
 
 
-@router.get("/{album_id}", responses={401: _UNAUTHORIZED, 404: _NOT_FOUND})
+@router.get("/{album_id}", responses={401: UNAUTHORIZED, 404: NOT_FOUND})
 def get_album(
     album_id: uuid.UUID, user: CurrentUser, use_cases: UseCases
 ) -> AlbumResponse:
@@ -95,9 +91,9 @@ def get_album(
 @router.patch(
     "/{album_id}",
     responses={
-        401: _UNAUTHORIZED,
-        403: _FORBIDDEN,
-        404: _NOT_FOUND,
+        401: UNAUTHORIZED,
+        403: FORBIDDEN,
+        404: NOT_FOUND,
         409: _NAME_TAKEN,
         422: _INVALID,
     },
@@ -116,7 +112,7 @@ def update_album(
 @router.delete(
     "/{album_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    responses={401: _UNAUTHORIZED, 403: _FORBIDDEN, 404: _NOT_FOUND},
+    responses={401: UNAUTHORIZED, 403: FORBIDDEN, 404: NOT_FOUND},
 )
 def delete_album(
     album_id: uuid.UUID, user: CurrentUser, use_cases: UseCases
@@ -142,9 +138,9 @@ _CANNOT_ADD_TAG = {
 @router.post(
     "/{album_id}/tags",
     responses={
-        401: _UNAUTHORIZED,
-        403: _FORBIDDEN,
-        404: _NOT_FOUND,
+        401: UNAUTHORIZED,
+        403: FORBIDDEN,
+        404: NOT_FOUND,
         422: _CANNOT_ADD_TAG,
     },
 )
@@ -161,7 +157,7 @@ def add_album_tag(
 @router.delete(
     "/{album_id}/tags/{name}",
     status_code=status.HTTP_204_NO_CONTENT,
-    responses={401: _UNAUTHORIZED, 403: _FORBIDDEN, 404: _NOT_FOUND, 422: _INVALID_TAG},
+    responses={401: UNAUTHORIZED, 403: FORBIDDEN, 404: NOT_FOUND, 422: _INVALID_TAG},
 )
 def remove_album_tag(
     album_id: uuid.UUID, name: str, user: CurrentUser, use_cases: UseCases

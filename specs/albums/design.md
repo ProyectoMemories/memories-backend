@@ -654,8 +654,8 @@ adapters/presenters/          MemberResponse, MemberListResponse, AlbumListItemR
 Requisitos: HU-17 a HU-21 (aprobados, D97 y D98). **Cambia la `0001`**:
 modelo v1.8, `photo.taken_on_day_known` y `ck_photo_unknown_day_first`
 (RN-81, D64). `.env.example` suma `STORAGE_CLEANUP_INTERVAL_MINUTES` (P5) y
-las variables del adaptador S3 que la API todavía no lee (endpoint, región y
-credenciales; D63).
+`TEST_S3_ENDPOINT_URL` (pruebas contra MinIO); la API ahora lee las variables
+`S3_*` del adaptador S3 (D63), que Docker Compose arma desde las de MinIO.
 
 ### 11.1 Endpoints
 
@@ -679,13 +679,16 @@ credenciales; D63).
   `"upload"`, y `cover_photo_id` cuando es una foto. La app pide los bytes a
   `GET …/cover`.
 - Los archivos se entregan con su `Content-Type`, `Cache-Control: private,
-  max-age=3600` y `ETag` (la clave no cambia: una foto no se edita).
+  max-age=3600` y un `ETag` sacado del contenido; con `If-None-Match` igual
+  responde 304 sin cuerpo.
 - `day_known` sale de `photo.taken_on_day_known` (RN-81).
 
 ### 11.2 Subir (D97)
 
-1. El controller lee el archivo con un tope de 5 MB + 1 byte: si pasa,
-   413 sin leer el resto (RN-39).
+1. El controller toma del archivo recibido como mucho 5 MB + 1 byte: si
+   pasa de 5 MB, 413 (RN-38). FastAPI ya guardó la subida completa en un
+   archivo temporal; el tope del cuerpo de la petición lo pondrá el proxy
+   del despliegue [PENDIENTE].
 2. `PhotoInspector` (Pillow) abre la imagen y da el tipo real, el ancho y el
    alto; si no es JPEG, PNG o WebP, 422. Genera la miniatura.
 3. Se revisa el permiso con el bloqueo del álbum (como las etiquetas).
@@ -719,14 +722,14 @@ credenciales; D63).
 ```
 entities/photo.py               Photo, PhotoDate (mes y año obligatorios, día opcional, no futura)
 entities/errors.py              UnsupportedPhotoTypeError, PhotoTooLargeError, PhotoNotFoundError
-use_cases/photo_ports.py        PhotoGateway, PhotoStorage (put, get, delete, list_older_than), PhotoInspector
+use_cases/photo_ports.py        PhotoGateway, PhotoStorage (put, get, delete, keys_older_than), PhotoInspector
 use_cases/album_photos.py       UploadPhoto, ListPhotos, GetPhotoFile, DeletePhoto
 use_cases/album_cover.py        SetCoverPhoto, UploadCover, RemoveCover, GetCover
 use_cases/clean_up_storage.py   CleanUpStorage
 adapters/gateways/photo_gateway.py   SqlPhotoGateway (PhotoRecord)
-adapters/services/s3_storage.py      S3PhotoStorage (boto3), configurado solo por variables (D63)
-adapters/services/pillow_inspector.py PillowPhotoInspector
-adapters/controllers/photo_controller.py, cover_controller.py
+adapters/services/s3_photo_storage.py S3PhotoStorage (boto3), configurado solo por variables (D63)
+adapters/services/pillow_photo_inspector.py PillowPhotoInspector
+adapters/controllers/photo_controller.py, cover_controller.py, file_responses.py
 frameworks/storage_cleanup.py   tarea periódica y comando
 ```
 

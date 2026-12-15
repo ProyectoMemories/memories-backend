@@ -13,6 +13,11 @@ from app.modules.albums.adapters.controllers.dependencies import (
     CurrentUser,
     UseCases,
 )
+from app.modules.albums.adapters.controllers.errors import (
+    NOT_FOUND,
+    ONLY_OWNER,
+    UNAUTHORIZED,
+)
 from app.modules.albums.adapters.controllers.invitation_requests import (
     InvitationTokenRequest,
     InviteRequest,
@@ -34,18 +39,9 @@ from app.shared.adapters.rate_limit import check_rate_limit
 
 invitations_router = APIRouter(prefix="/api/v1/albums", tags=["albums"])
 
-_UNAUTHORIZED = {"model": ErrorResponse, "description": "Sin sesión válida"}
-_NOT_FOUND = {
-    "model": ErrorResponse,
-    "description": "El álbum no existe o no tienes acceso (D60)",
-}
-_ONLY_OWNER = {
-    "model": ErrorResponse,
-    "description": "Eres miembro, pero solo el dueño puede (RN-05, D93)",
-}
 _TOKEN_ERRORS: dict[int | str, dict[str, Any]] = {
     400: {"model": ErrorResponse, "description": "invitation_expired (RN-28)"},
-    401: _UNAUTHORIZED,
+    401: UNAUTHORIZED,
     403: {
         "model": ErrorResponse,
         "description": "invitation_for_another_account (RN-76)",
@@ -93,9 +89,9 @@ def accept_invitation(
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(_limit_invitations)],
     responses={
-        401: _UNAUTHORIZED,
-        403: _ONLY_OWNER,
-        404: _NOT_FOUND,
+        401: UNAUTHORIZED,
+        403: ONLY_OWNER,
+        404: NOT_FOUND,
         409: {"model": ErrorResponse, "description": "already_member"},
         422: {
             "model": ValidationErrorResponse | ErrorResponse,
@@ -120,7 +116,7 @@ def invite_member(
 
 @invitations_router.get(
     "/{album_id}/invitations",
-    responses={401: _UNAUTHORIZED, 403: _ONLY_OWNER, 404: _NOT_FOUND},
+    responses={401: UNAUTHORIZED, 403: ONLY_OWNER, 404: NOT_FOUND},
 )
 def list_invitations(
     album_id: uuid.UUID, user: CurrentUser, use_cases: UseCases
@@ -132,7 +128,7 @@ def list_invitations(
 @invitations_router.delete(
     "/{album_id}/invitations/{invitation_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    responses={401: _UNAUTHORIZED, 403: _ONLY_OWNER, 404: _NOT_FOUND},
+    responses={401: UNAUTHORIZED, 403: ONLY_OWNER, 404: NOT_FOUND},
 )
 def revoke_invitation(
     album_id: uuid.UUID,

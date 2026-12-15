@@ -1,5 +1,7 @@
 """Álbumes y etiquetas → respuestas. No expone owner_id ni el último aviso anual."""
 
+from typing import Literal
+
 from app.modules.albums.adapters.presenters.responses import (
     AlbumListItemResponse,
     AlbumOwnerResponse,
@@ -9,6 +11,7 @@ from app.modules.albums.adapters.presenters.responses import (
     AlbumTagsResponse,
     TagResponse,
 )
+from app.modules.albums.entities.album import AlbumCover
 from app.modules.albums.use_cases.list_my_albums import AlbumPage
 from app.modules.albums.use_cases.ports import (
     AlbumAccess,
@@ -29,6 +32,8 @@ def present_album_summary(access: AlbumAccess | AlbumDetail) -> AlbumSummaryResp
         date_start=album.dates.start,
         date_end=album.dates.end,
         role=access.role,
+        cover=_cover_kind(album.cover),
+        cover_photo_id=album.cover.photo_id if album.cover else None,
         created_at=album.created_at,
         updated_at=album.updated_at,
     )
@@ -67,3 +72,9 @@ def _present_list_item(item: AlbumListItem) -> AlbumListItemResponse:
 
 def _present_tags(tags: tuple[VisibleTag, ...]) -> list[TagResponse]:
     return [TagResponse(name=tag.name, removable=tag.removable) for tag in tags]
+
+
+def _cover_kind(cover: AlbumCover | None) -> Literal["photo", "upload"] | None:
+    if cover is None:
+        return None
+    return "photo" if cover.photo_id is not None else "upload"

@@ -19,10 +19,12 @@ from pydantic import BaseModel
 from app.modules.albums.adapters.controllers.album_controller import (
     router as albums_router,
 )
+from app.modules.albums.adapters.controllers.cover_controller import cover_router
 from app.modules.albums.adapters.controllers.invitation_controller import (
     invitations_router,
 )
 from app.modules.albums.adapters.controllers.member_controller import members_router
+from app.modules.albums.adapters.controllers.photo_controller import photos_router
 from app.modules.albums.adapters.services.s3_photo_storage import S3PhotoStorage
 from app.modules.albums.frameworks.composition import AlbumsModule
 from app.modules.albums.use_cases.photo_ports import PhotoStorage
@@ -116,6 +118,8 @@ def create_app(
     app.include_router(albums_router)
     app.include_router(invitations_router)
     app.include_router(members_router)
+    app.include_router(photos_router)
+    app.include_router(cover_router)
     return app
 
 

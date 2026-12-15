@@ -1,0 +1,36 @@
+"""Fotos → respuestas."""
+
+from app.modules.albums.adapters.presenters.photo_responses import (
+    PhotoPageResponse,
+    PhotoResponse,
+    PhotoUploaderResponse,
+)
+from app.modules.albums.use_cases.photo_ports import PhotoPage, PhotoView
+
+
+def present_photo(view: PhotoView) -> PhotoResponse:
+    photo, uploader = view.photo, view.uploader
+    return PhotoResponse(
+        id=photo.id,
+        taken_on=photo.taken_on.value,
+        day_known=photo.taken_on.day_known,
+        width_px=photo.width_px,
+        height_px=photo.height_px,
+        uploaded_by=(
+            PhotoUploaderResponse(
+                first_name=uploader.first_name,
+                paternal_surname=uploader.paternal_surname,
+                username=uploader.username,
+            )
+            if uploader
+            else None
+        ),
+        created_at=photo.created_at,
+    )
+
+
+def present_photo_page(page: PhotoPage) -> PhotoPageResponse:
+    return PhotoPageResponse(
+        items=[present_photo(view) for view in page.items],
+        next_cursor=page.next_cursor,
+    )

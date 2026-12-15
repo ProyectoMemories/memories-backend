@@ -21,6 +21,7 @@ from app.main import create_app
 from app.modules.albums.adapters.services.s3_photo_storage import S3PhotoStorage
 from app.shared.frameworks.config import Settings
 from app.shared.use_cases.ports import EmailDeliveryError, EmailMessage
+from tests.modules.albums.use_cases.photo_fakes import FakePhotoStorage
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -72,8 +73,17 @@ def settings() -> Settings:
 
 
 @pytest.fixture
-def client(settings: Settings) -> TestClient:
-    return TestClient(create_app(settings, email_sender=FakeEmailSender()))
+def photo_storage() -> FakePhotoStorage:
+    """S3 en memoria para la API; el adaptador real se prueba contra MinIO."""
+    return FakePhotoStorage()
+
+
+@pytest.fixture
+def client(settings: Settings, photo_storage: FakePhotoStorage) -> TestClient:
+    app = create_app(
+        settings, email_sender=FakeEmailSender(), photo_storage=photo_storage
+    )
+    return TestClient(app)
 
 
 # ─── Base de pruebas (PostgreSQL real) ─────────────────────────────────────
@@ -165,13 +175,20 @@ def outbox() -> FakeEmailSender:
 
 @pytest.fixture
 def db_client(
-    migrated_db: str, database_url: str, outbox: FakeEmailSender
+    migrated_db: str,
+    database_url: str,
+    outbox: FakeEmailSender,
+    photo_storage: FakePhotoStorage,
 ) -> Iterator[TestClient]:
     """Cliente con la API conectada a la base de pruebas.
 
     La API confirma sus transacciones, así que al terminar se vacían las tablas.
     """
-    app = create_app(make_settings(database_url), email_sender=outbox)
+    app = create_app(
+        make_settings(database_url),
+        email_sender=outbox,
+        photo_storage=photo_storage,
+    )
     with TestClient(app) as test_client:
         yield test_client
     app.state.sessionmaker.kw["bind"].dispose()

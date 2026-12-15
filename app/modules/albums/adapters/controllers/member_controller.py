@@ -11,6 +11,11 @@ from app.modules.albums.adapters.controllers.dependencies import (
     CurrentUser,
     UseCases,
 )
+from app.modules.albums.adapters.controllers.errors import (
+    NOT_FOUND,
+    ONLY_OWNER,
+    UNAUTHORIZED,
+)
 from app.modules.albums.adapters.controllers.invitation_requests import (
     MemberRoleRequest,
 )
@@ -24,15 +29,6 @@ from app.shared.adapters.error_presenter import ErrorResponse, ValidationErrorRe
 
 members_router = APIRouter(prefix="/api/v1/albums", tags=["albums"])
 
-_UNAUTHORIZED = {"model": ErrorResponse, "description": "Sin sesión válida"}
-_NOT_FOUND = {
-    "model": ErrorResponse,
-    "description": "El álbum no existe o no tienes acceso (D60)",
-}
-_ONLY_OWNER = {
-    "model": ErrorResponse,
-    "description": "Eres miembro, pero solo el dueño puede (RN-05, D93)",
-}
 _OWNER_CANNOT_LEAVE = {
     "model": ErrorResponse,
     "description": "owner_cannot_leave: el dueño no sale, puede borrarlo (RN-70)",
@@ -41,7 +37,7 @@ _OWNER_CANNOT_LEAVE = {
 
 @members_router.get(
     "/{album_id}/members",
-    responses={401: _UNAUTHORIZED, 404: _NOT_FOUND},
+    responses={401: UNAUTHORIZED, 404: NOT_FOUND},
 )
 def list_members(
     album_id: uuid.UUID, user: CurrentUser, use_cases: UseCases
@@ -54,7 +50,7 @@ def list_members(
 @members_router.delete(
     "/{album_id}/members/me",
     status_code=status.HTTP_204_NO_CONTENT,
-    responses={401: _UNAUTHORIZED, 404: _NOT_FOUND, 422: _OWNER_CANNOT_LEAVE},
+    responses={401: UNAUTHORIZED, 404: NOT_FOUND, 422: _OWNER_CANNOT_LEAVE},
 )
 def leave_album(
     album_id: uuid.UUID, user: CurrentUser, use_cases: UseCases
@@ -68,8 +64,8 @@ def leave_album(
 @members_router.patch(
     "/{album_id}/members/{user_id}",
     responses={
-        401: _UNAUTHORIZED,
-        403: _ONLY_OWNER,
+        401: UNAUTHORIZED,
+        403: ONLY_OWNER,
         404: {
             "model": ErrorResponse,
             "description": "not_found (D60) o member_not_found",
@@ -99,9 +95,9 @@ def change_member_role(
     "/{album_id}/members/{user_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
-        401: _UNAUTHORIZED,
-        403: _ONLY_OWNER,
-        404: _NOT_FOUND,
+        401: UNAUTHORIZED,
+        403: ONLY_OWNER,
+        404: NOT_FOUND,
         422: _OWNER_CANNOT_LEAVE,
     },
 )
