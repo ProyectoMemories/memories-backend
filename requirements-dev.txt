@@ -9,3 +9,5 @@ httpx2==2.14.0
 import-linter==2.15
 # Verifica los tipos; entre otras cosas, que los adaptadores cumplan sus puertos.
 mypy==2.4.1
+# Tipos de boto3 para mypy (solo S3), de la misma versión que boto3.
+boto3-stubs[s3]==1.44.15

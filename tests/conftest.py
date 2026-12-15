@@ -41,6 +41,8 @@ def make_settings(database_url: str = DATABASE_URL) -> Settings:
         account_purge_interval_minutes=0,
         # Ni el archivo local de superusuarios (D90): se prueba aparte.
         superusers_file="",
+        # Ni la limpieza de archivos (D97): se prueba aparte.
+        storage_cleanup_interval_minutes=0,
     )
 
 

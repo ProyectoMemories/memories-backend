@@ -28,6 +28,14 @@ services:
       REDIS_URL: "redis://:${REDIS_PASSWORD:?Falta REDIS_PASSWORD en .env}@redis:6379/0"
       # Purga de cuentas eliminadas hace 30 días o más (D89).
       ACCOUNT_PURGE_INTERVAL_MINUTES: "${ACCOUNT_PURGE_INTERVAL_MINUTES:-60}"
+      # Fotos en MinIO, dentro de la red de Docker (D63). En local la API usa
+      # el usuario root de MinIO; en producción, una credencial S3 propia.
+      S3_ENDPOINT_URL: http://minio:9000
+      S3_ACCESS_KEY_ID: "${MINIO_ROOT_USER:?Copia .env.example a .env}"
+      S3_SECRET_ACCESS_KEY: "${MINIO_ROOT_PASSWORD:?Copia .env.example a .env}"
+      S3_BUCKET: "${S3_BUCKET:?Copia .env.example a .env}"
+      # Limpieza de archivos sin foto (D97, D98).
+      STORAGE_CLEANUP_INTERVAL_MINUTES: "${STORAGE_CLEANUP_INTERVAL_MINUTES:-60}"
       # Superusuarios de cada integrante (D90); ver el README.
       SUPERUSERS_FILE: /srv/superusers.json
       # En Windows los cambios de una carpeta montada no avisan al contenedor;
@@ -109,8 +117,8 @@ services:
       start_period: 10s
 
   minio-init:
-    # Crea el bucket de fotos una vez y termina. Es privado por defecto: las
-    # fotos se sirven solo con URLs firmadas (04).
+    # Crea el bucket de fotos una vez y termina. Es privado: la API entrega
+    # las fotos después de revisar el acceso (D98), sin URLs firmadas.
     image: docker.io/pgsty/silo:RELEASE.2026-09-16T00-00-00Z
     depends_on:
       minio:

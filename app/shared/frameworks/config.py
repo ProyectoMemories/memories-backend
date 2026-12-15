@@ -54,6 +54,18 @@ class Settings(DatabaseSettings):
     # hace 30 días o más (RN-14, D89). 0 la apaga (las pruebas lo usan).
     account_purge_interval_minutes: int = Field(default=60, ge=0)
 
+    # Almacenamiento S3 de las fotos (D63): MinIO en local, cualquier S3
+    # después, cambiando solo estas variables. Sin endpoint se usa el de AWS.
+    s3_endpoint_url: str | None = None
+    s3_region: str = "us-east-1"
+    s3_access_key_id: str = ""
+    s3_secret_access_key: SecretStr = SecretStr("")
+    s3_bucket: str = ""
+
+    # Cada cuántos minutos la API borra los archivos que ya no tienen foto
+    # (D97, D98). 0 la apaga (las pruebas lo usan).
+    storage_cleanup_interval_minutes: int = Field(default=60, ge=0)
+
     # Archivo local de superusuarios (D90). Vacío: no se lee ninguno.
     superusers_file: str = ""
 
