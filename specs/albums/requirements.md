@@ -641,10 +641,11 @@ Como persona invitada, quiero ver a qué álbum me invitan y entrar.
 - **Dado** que subo una foto como dueño o editor, **cuando** mando solo el
   año, **entonces** queda con ese año; con año y mes, con ese mes; con los
   tres, con esa fecha (como hasta ahora).
-- **Dado** que no mando el año, que mando un mes sin año o un día sin mes,
-  un mes o día inválido, un año anterior a 1900 o una fecha futura,
-  **entonces** 422 `invalid_photo_date` "Elige una fecha válida que no esté
-  en el futuro." (P2).
+- **Dado** que mando un día sin mes, un mes o día inválido, un año anterior
+  a 1900 o una fecha futura, **entonces** 422 `invalid_photo_date` "Elige
+  una fecha válida que no esté en el futuro." (P2). Sin el año, el
+  formulario no es válido: 422 `validation_error`, como cualquier campo
+  obligatorio que falta (en el `PATCH`, sin año: `invalid_photo_date`).
 
 ### HU-27 Ver las fotos con fechas de distinto nivel (RF-11, D98)
 
@@ -698,5 +699,6 @@ Como persona invitada, quiero ver a qué álbum me invitan y entrar.
   lo limpia, así que una foto de un celular con GPS guardaba su ubicación
   exacta y cualquier miembro del álbum la podía ver (choca con D59 y la Ley
   29733). La API, con Pillow (ya está en el proyecto), vuelve a guardar la
-  imagen sin EXIF ni XMP: JPEG con calidad 95, PNG y WebP sin pérdida; el
-  perfil de color se conserva.
+  imagen sin EXIF ni XMP: JPEG con calidad 95, PNG y WebP sin pérdida (un
+  WebP que ya venía con pérdida, como un JPEG, con calidad 95); el perfil de
+  color y la transparencia se conservan.

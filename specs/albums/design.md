@@ -960,9 +960,10 @@ el mes en curso valen). Errores: `InvalidPhotoDateError` (422).
 |---|---|---|
 | `PhotoResponse` | `taken_on`, `day_known: bool` | `taken_on`, `date_precision: "year" \| "month" \| "day"` |
 | `POST …/photos` (multipart) | `year` y `month` obligatorios | `year` obligatorio; `month` y `day` opcionales |
-| `PATCH …/photos/{id}` | los tres juntos; `day` null = sin día | si llega alguno, la fecha son los tres (los que faltan, null); sin `year`, 422 |
+| `PATCH …/photos/{id}` | los tres juntos; `day` null = sin día | si llega alguno, la fecha son los tres (los que faltan, null); sin `year`, 422 `invalid_photo_date` |
 
-El 422 `invalid_photo_date` no cambia de código ni de texto. El orden y el
+El 422 `invalid_photo_date` no cambia de código ni de texto. En el
+multipart, sin `year` el formulario no es válido: 422 `validation_error`. El orden y el
 cursor de la lista no cambian (P3).
 
 ### 13.4 Quitar los datos de la cámara (P5)
@@ -971,8 +972,12 @@ cursor de la lista no cambian (P3).
 miniatura. Suma `clean(data) -> bytes`: aplica la orientación
 (`ImageOps.exif_transpose`) y vuelve a guardar sin `exif` ni `xmp` (el
 perfil de color `icc` se conserva para no cambiar los colores; JPEG con
-`quality=95`, WebP también con calidad 95 y PNG sin pérdida). Si el
-archivo limpio pasa de 5 MB baja a 90 y a 85; si aun así no cabe, 413.
+`quality=95`; PNG y WebP sin pérdida se guardan sin pérdida, y un WebP con pérdida
+como un JPEG). La paleta y la transparencia de un PNG se conservan. Si un
+JPEG o WebP con pérdida limpio pasa de 5 MB baja a 90 y a 85; si aun así no
+cabe, 413. Un PNG o WebP sin pérdida se guarda una vez: si Pillow lo
+comprime peor que la herramienta original y pasa de 5 MB, también 413
+(riesgo bajo: la app comprime antes de subir).
 `UploadPhoto` y la portada subida guardan ese resultado y `size_bytes` es su
 peso; el ancho y el alto no cambian (la orientación ya se contaba). El tipo y
 el límite de 5 MB se revisan antes, sobre lo que mandó la persona.

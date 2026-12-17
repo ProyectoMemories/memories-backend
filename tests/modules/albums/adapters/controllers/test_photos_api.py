@@ -68,7 +68,8 @@ def test_rechaza_lo_que_no_es_imagen_lo_grande_y_la_fecha_mala(
     )
     assert (too_big.status_code, too_big.json()["code"]) == (413, "photo_too_large")
     assert (future.status_code, future.json()["code"]) == (422, "invalid_photo_date")
-    assert no_year.status_code == 422  # el año siempre va (RN-85, D102)
+    # El año siempre va (RN-85, D102): sin él, el formulario no es válido.
+    assert (no_year.status_code, no_year.json()["code"]) == (422, "validation_error")
     assert photo_storage.files == {}
 
 

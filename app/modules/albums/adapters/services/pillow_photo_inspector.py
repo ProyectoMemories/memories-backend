@@ -19,8 +19,8 @@ from app.modules.albums.entities.photo import MAX_PHOTO_BYTES, ImageFacts, Photo
 
 THUMBNAIL_SIDE = 480  # D98 (P2)
 THUMBNAIL_QUALITY = 80
-# Al volver a guardar sin datos de la cámara (P5 de A4d): casi igual a la
-# original; si así pasa de 5 MB, se baja un poco.
+# Al volver a guardar un JPEG o un WebP con pérdida sin datos de la cámara
+# (P5 de A4d): casi igual a la original; si así pasa de 5 MB, se baja un poco.
 CLEAN_QUALITIES = (95, 90, 85)
 # Una foto del teléfono comprimida tiene ~4 MP (RN-38). Más de 50 MP en 5 MB
 # es casi seguro una "bomba de descompresión": se rechaza sin abrirla.
@@ -54,15 +54,17 @@ class PillowPhotoInspector:
 
     def clean(self, data: bytes) -> bytes:
         """La misma foto, derecha, sin EXIF ni XMP (GPS, marca, fecha): solo
-        queda el perfil de color (RN-86, D59)."""
+        quedan el perfil de color y la transparencia (RN-86, D59)."""
         with _open(data) as image:
-            image_format = "JPEG" if image.format == "MPO" else image.format or ""
+            image_format = _clean_format(image.format)
             icc = image.info.get("icc_profile")
-            upright = ImageOps.exif_transpose(image)
-            # Una imagen nueva no arrastra nada de `info` (exif, xmp, textos).
-            bare = Image.new(upright.mode, upright.size)
-            bare.paste(upright)
-            for quality in CLEAN_QUALITIES:
+            bare = ImageOps.exif_transpose(image).copy()  # conserva la paleta
+            # Sin `info` no se escriben exif, xmp ni textos al guardar.
+            bare.info = {
+                key: bare.info[key] for key in ("transparency",) if key in bare.info
+            }
+            lossless = image_format == "PNG" or _is_lossless_webp(data)
+            for quality in (None,) if lossless else CLEAN_QUALITIES:
                 output = _save_bare(bare, image_format, quality, icc)
                 if len(output) <= MAX_PHOTO_BYTES:
                     return output
@@ -100,17 +102,44 @@ def _open(data: bytes) -> Image.Image:
     return image
 
 
+def _clean_format(image_format: str | None) -> str:
+    """El formato en que se guarda: un JPEG con varias imágenes (MPO) queda
+    como JPEG simple."""
+    if image_format == "MPO":
+        return "JPEG"
+    if image_format not in _TYPES:
+        raise UnsupportedPhotoTypeError
+    return image_format
+
+
+def _is_lossless_webp(data: bytes) -> bool:
+    """Si el WebP es sin pérdida (su imagen va en un bloque VP8L)."""
+    if data[8:12] != b"WEBP":
+        return False
+    offset = 12
+    while offset + 8 <= len(data):
+        chunk = data[offset : offset + 4]
+        if chunk in (b"VP8L", b"VP8 "):
+            return chunk == b"VP8L"
+        size = int.from_bytes(data[offset + 4 : offset + 8], "little")
+        offset += 8 + size + (size & 1)
+    return False
+
+
 def _save_bare(
-    image: Image.Image, image_format: str, quality: int, icc: bytes | None
+    image: Image.Image, image_format: str, quality: int | None, icc: bytes | None
 ) -> bytes:
+    """`quality` None: sin pérdida (PNG, o un WebP que ya lo era)."""
     output = io.BytesIO()
     options: dict[str, object] = {}
     if icc:
         options["icc_profile"] = icc
-    if image_format in ("JPEG", "WEBP"):
-        options["quality"] = quality
     if image_format == "PNG":
         options["optimize"] = True
+    elif quality is None:
+        options["lossless"] = True
+    else:
+        options["quality"] = quality
     image.save(output, image_format, **options)
     return output.getvalue()
 

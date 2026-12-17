@@ -109,15 +109,16 @@ class UploadPhoto:
         if not can_upload_photos(access.role):
             raise AlbumPermissionDeniedError
         check_photo_size(len(new.data))
+        now = self._clock()
+        taken_on = PhotoDate.of(new.year, new.month, new.day, now.date())
         facts = self._inspector.inspect(new.data)
         data = self._inspector.clean(new.data)  # sin GPS ni cámara (RN-86)
-        now = self._clock()
         photo = Photo.create(
             album_id=access.album.id,
             uploaded_by=user_id,
             facts=facts,
             size_bytes=len(data),
-            taken_on=PhotoDate.of(new.year, new.month, new.day, now.date()),
+            taken_on=taken_on,
             now=now,
             location=new.location.to_location(),
         )
