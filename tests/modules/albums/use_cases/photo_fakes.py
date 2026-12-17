@@ -121,6 +121,10 @@ class FakePhotoStorage:
             raise StorageError("S3 apagado")
 
 
+CLEANED = b"|limpia"
+"""Lo que FakeInspector.clean agrega, para ver que se guardó la versión limpia."""
+
+
 class FakeInspector:
     """Cumple PhotoInspector sin abrir imágenes de verdad."""
 
@@ -133,3 +137,6 @@ class FakeInspector:
 
     def thumbnail(self, data: bytes) -> bytes:
         return b"thumb:" + data[:1]
+
+    def clean(self, data: bytes) -> bytes:
+        return data + CLEANED

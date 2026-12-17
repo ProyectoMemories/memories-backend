@@ -103,7 +103,7 @@ class UploadCover:
         check_photo_size(len(data))
         facts = self._inspector.inspect(data)  # mismas reglas que una foto (P3)
         key = cover_upload_key(album_id)
-        self._storage.put(key, data, facts.photo_type.value)
+        self._storage.put(key, self._inspector.clean(data), facts.photo_type.value)
         try:
             access = owner_access(self._albums, album_id, user_id)
             saved = self._changer.save(access, AlbumCover(upload_key=key))

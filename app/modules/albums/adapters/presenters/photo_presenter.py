@@ -15,7 +15,7 @@ def present_photo(view: PhotoView) -> PhotoResponse:
     return PhotoResponse(
         id=photo.id,
         taken_on=photo.taken_on.value,
-        day_known=photo.taken_on.day_known,
+        date_precision=photo.taken_on.precision.value,
         width_px=photo.width_px,
         height_px=photo.height_px,
         uploaded_by=(

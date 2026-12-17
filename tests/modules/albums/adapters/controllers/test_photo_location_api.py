@@ -75,7 +75,7 @@ def test_quien_la_subio_cambia_fecha_y_lugar(scene: PhotoScene) -> None:
 
     assert response.status_code == 200, response.text
     body = response.json()
-    assert (body["taken_on"], body["day_known"]) == ("2020-01-01", True)
+    assert (body["taken_on"], body["date_precision"]) == ("2020-01-01", "day")
     assert body["location"] == CUSCO
 
 
@@ -121,26 +121,32 @@ def test_una_foto_de_otro_album_es_404(scene: PhotoScene) -> None:
     assert response.status_code == 404
 
 
-def test_la_fecha_a_medias_o_futura_es_invalid_photo_date(scene: PhotoScene) -> None:
+def test_sin_anio_o_futura_es_invalid_photo_date(scene: PhotoScene) -> None:
     photo_id = scene.uploaded(scene.ana)
 
-    half = _patch(scene, scene.ana, photo_id, {"year": 2020})
-    no_day_key = _patch(scene, scene.ana, photo_id, {"year": 2020, "month": 5})
+    no_year = _patch(scene, scene.ana, photo_id, {"month": 5})
+    no_date = _patch(scene, scene.ana, photo_id, {"year": None})
+    day_no_month = _patch(scene, scene.ana, photo_id, {"year": 2020, "day": 5})
     future = _patch(scene, scene.ana, photo_id, {"year": 2999, "month": 1, "day": None})
 
-    for response in (half, no_day_key, future):
+    for response in (no_year, no_date, day_no_month, future):
         assert response.status_code == 422, response.text
         assert response.json()["code"] == "invalid_photo_date"
 
 
-def test_sin_dia_es_mes_y_anio(scene: PhotoScene) -> None:
+def test_lo_que_falta_de_la_fecha_cuenta_como_null(scene: PhotoScene) -> None:
+    # P4 de A4d: la fecha va completa; sin día es mes y año, sin mes es el año.
     photo_id = scene.uploaded(scene.ana)
-    response = _patch(
-        scene, scene.ana, photo_id, {"year": 2024, "month": 7, "day": None}
-    )
-    assert (response.json()["taken_on"], response.json()["day_known"]) == (
+
+    month = _patch(scene, scene.ana, photo_id, {"year": 2024, "month": 7})
+    assert (month.json()["taken_on"], month.json()["date_precision"]) == (
         "2024-07-01",
-        False,
+        "month",
+    )
+    year = _patch(scene, scene.ana, photo_id, {"year": 2018, "month": None})
+    assert (year.json()["taken_on"], year.json()["date_precision"]) == (
+        "2018-01-01",
+        "year",
     )
 
 

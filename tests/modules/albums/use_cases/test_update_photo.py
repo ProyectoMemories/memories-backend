@@ -19,7 +19,11 @@ from app.modules.albums.entities.errors import (
     InvalidPhotoDateError,
     PhotoNotFoundError,
 )
-from app.modules.albums.entities.photo import PhotoDate, PhotoLocation
+from app.modules.albums.entities.photo import (
+    DatePrecision,
+    PhotoDate,
+    PhotoLocation,
+)
 from app.modules.albums.use_cases.album_photos import (
     DateParts,
     LocationParts,
@@ -80,7 +84,7 @@ def test_el_editor_cambia_fecha_y_lugar_de_su_foto(photos: Photos) -> None:
         PhotoChanges(date=DateParts(2020, 1, None), location_sent=True, location=LIMA),
     )
 
-    assert view.photo.taken_on == PhotoDate(date(2020, 1, 1), day_known=False)
+    assert view.photo.taken_on == PhotoDate(date(2020, 1, 1), DatePrecision.MONTH)
     assert view.photo.location is not None and view.photo.location.name == "Lima"
     assert photos.gateway.photos[photo.id] == view.photo
     assert photos.uow.commits == commits + 1
@@ -92,7 +96,7 @@ def test_lo_que_no_se_manda_no_cambia(photos: Photos) -> None:
     view = photos.update(photos.owner, photo.id, PhotoChanges(DateParts(2025, 7, 9)))
 
     assert view.photo.location == photo.location
-    assert view.photo.taken_on == PhotoDate(date(2025, 7, 9), day_known=True)
+    assert view.photo.taken_on == PhotoDate(date(2025, 7, 9), DatePrecision.DAY)
 
 
 def test_mandar_el_lugar_vacio_lo_quita(photos: Photos) -> None:

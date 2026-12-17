@@ -106,3 +106,18 @@ diseño (§12) aprobados el 2026-12-17.
 - [x] README, `.env.example`, guía del backend en Drive y Lista de requisitos (RF-18 y RF-11 en curso)
 - [ ] Prueba manual en `/docs` contra el Docker local
 
+
+## A4d · Fecha flexible de las fotos (RF-11, RF-33, D101, D102, RN-85, RN-86)
+
+Rama `feat/albums-flexible-date`. **Cambia la `0001`** (v1.9). No cambia
+`.env.example`. Requisitos y diseño (§13) aprobados el 2026-12-17.
+
+- [x] RN-85 y RN-86 en el 05, y el modelo v1.9 en Drive (al aprobar)
+- [x] `0001` v1.9 y `PhotoRecord` · tests de los `CHECK` contra PostgreSQL
+- [x] `PhotoDate` con `DatePrecision` · tests de la entidad
+- [x] `UploadPhoto` y `UpdatePhoto` con el año como mínimo (P4) · tests con dobles
+- [x] `SqlPhotoGateway` guarda y lee el nivel · tests contra PostgreSQL
+- [x] `PillowPhotoInspector.clean` en fotos y portada (P5) · tests con archivos con EXIF
+- [x] Multipart, `PATCH` y `PhotoResponse` · tests de la API por rol (RNF-02)
+- [x] README, guía del backend en Drive y Lista de requisitos (RF-11 y RF-33 en curso)
+- [ ] Prueba manual en `/docs` contra el Docker local

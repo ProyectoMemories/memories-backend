@@ -921,3 +921,97 @@ Ajustes al implementar (2026-12-17):
 - **Privacidad:** la búsqueda sale de la API, no del teléfono: Nominatim no
   ve a cada persona. Las teselas del mapa sí (P3, en la app).
 
+
+## 13. A4d · Fecha flexible de las fotos
+
+Requisitos: HU-26 a HU-29 y P1 a P5 (aprobados el 2026-12-17 con D102: el
+año siempre va). **Cambia la `0001`** (modelo v1.9, D64): cada integrante
+recrea su base local. No cambia `.env.example`.
+
+### 13.1 Modelo (P1)
+
+```sql
+taken_on            date NOT NULL,  -- RN-85: 1 de enero (año) o día 1 (mes)
+taken_on_precision  text NOT NULL,  -- 'year' | 'month' | 'day'
+CONSTRAINT ck_photo_taken_on_precision
+  CHECK (taken_on_precision IN ('year', 'month', 'day')),
+CONSTRAINT ck_photo_taken_on_first_day
+  CHECK (CASE taken_on_precision
+           WHEN 'month' THEN extract(day FROM taken_on) = 1
+           WHEN 'year'  THEN extract(month FROM taken_on) = 1
+                             AND extract(day FROM taken_on) = 1
+           ELSE true   -- un valor inválido lo rechaza ck_photo_taken_on_precision
+         END)
+```
+
+Salen `taken_on_day_known` y `ck_photo_unknown_day_first`; los comentarios
+de columna y el documento del modelo en Drive pasan a v1.9.
+
+### 13.2 Entidad
+
+`PhotoDate` pasa a `value: date` + `precision: DatePrecision` (`YEAR`,
+`MONTH`, `DAY`). `PhotoDate.of(year, month, day, today)`: año entre 1900 y
+el actual; mes solo con año; día solo con mes; nada en el futuro (el año o
+el mes en curso valen). Errores: `InvalidPhotoDateError` (422).
+
+### 13.3 API (P2, P4)
+
+| Cambio | Antes | Ahora |
+|---|---|---|
+| `PhotoResponse` | `taken_on`, `day_known: bool` | `taken_on`, `date_precision: "year" \| "month" \| "day"` |
+| `POST …/photos` (multipart) | `year` y `month` obligatorios | `year` obligatorio; `month` y `day` opcionales |
+| `PATCH …/photos/{id}` | los tres juntos; `day` null = sin día | si llega alguno, la fecha son los tres (los que faltan, null); sin `year`, 422 `invalid_photo_date` |
+
+El 422 `invalid_photo_date` no cambia de código ni de texto. En el
+multipart, sin `year` el formulario no es válido: 422 `validation_error`. El orden y el
+cursor de la lista no cambian (P3).
+
+### 13.4 Quitar los datos de la cámara (P5)
+
+`PillowPhotoInspector` ya abre cada imagen para el tipo, el tamaño y la
+miniatura. Suma `clean(data) -> bytes`: aplica la orientación
+(`ImageOps.exif_transpose`) y vuelve a guardar sin `exif` ni `xmp` (el
+perfil de color `icc` se conserva para no cambiar los colores; JPEG con
+`quality=95`; PNG y WebP sin pérdida se guardan sin pérdida, y un WebP con pérdida
+como un JPEG). La paleta y la transparencia de un PNG se conservan. Si un
+JPEG o WebP con pérdida limpio pasa de 5 MB baja a 90 y a 85; si aun así no
+cabe, 413. Un PNG o WebP sin pérdida se guarda una vez: si Pillow lo
+comprime peor que la herramienta original y pasa de 5 MB, también 413
+(riesgo bajo: la app comprime antes de subir).
+`UploadPhoto` y la portada subida guardan ese resultado y `size_bytes` es su
+peso; el ancho y el alto no cambian (la orientación ya se contaba). El tipo y
+el límite de 5 MB se revisan antes, sobre lo que mandó la persona.
+
+### 13.5 Capas
+
+| Capa | Cambia |
+|---|---|
+| Entidades | `PhotoDate`, `DatePrecision` |
+| Casos de uso | `UploadPhoto` (fecha y archivo limpio), `UpdatePhoto` (P4), la portada subida (archivo limpio) |
+| Gateways | `PhotoRecord` (columna nueva) y el mapeo de `SqlPhotoGateway` |
+| Servicios | `PillowPhotoInspector.clean` |
+| Controllers y presenters | `photo_requests.py` (multipart y `PATCH`) y `PhotoResponse` |
+| Base | `0001` (v1.9) y `tests/db/test_constraints.py` |
+
+### 13.6 Pruebas
+
+- Entidad: los tres niveles, sin año, mes sin año, día sin mes, año
+  futuro, año 1899, mes en curso.
+- Base: los `CHECK` (valores y primer día por nivel).
+- Gateway contra PostgreSQL: guarda y lee los tres niveles; el orden con
+  "2024", "marzo de 2024" y "12 de marzo de 2024".
+- API: subir con solo año y con mes y año; `PATCH` a cada nivel; 422 sin
+  año y por mes sin año; permisos como A4b (RNF-02).
+- Archivo limpio: un JPEG con EXIF de GPS y orientación sale sin EXIF,
+  derecho y con el ancho y alto correctos; igual un PNG y un WebP; el
+  perfil de color sigue.
+
+### 13.7 Riesgos
+
+- **Cambiar el contrato** (`day_known` sale): la app de `main` deja de
+  leer la fecha hasta que se fusione el PR del frontend. Los dos PR se
+  prueban juntos y se fusionan seguidos.
+- **Recrear la base local** (`docker compose down -v`) borra las fotos y
+  álbumes de prueba de cada uno; se avisa en el PR.
+- **Volver a guardar el JPEG** cambia un poco el archivo y usa CPU al
+  subir (fotos de hasta 5 MB, de a una). Si pesa, se mide y se revisa.

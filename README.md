@@ -591,7 +591,7 @@ fotos JPEG, PNG o WebP de tu PC.
 
 1. **Con la editora:** `POST /api/v1/albums/{id}/photos` con `file`,
    `year=2025` y `month=3` (sin `day`): **201** con `taken_on` `2025-03-01`
-   y `day_known` `false` (RN-55, RN-81), las medidas y `uploaded_by`. En la
+   y `date_precision` `month` (RN-62, RN-85), las medidas y `uploaded_by`. En la
    consola de MinIO (http://localhost:9011), el bucket `memories-photos`
    tiene `albums/{id}/photos/…` y su `…-thumb.jpg`.
 2. Sube otra con la dueña y `day=29`. Un PDF renombrado a `.jpg`: **422**
@@ -653,12 +653,31 @@ acepta una consulta por segundo para todos: busca con calma.
    tres: se sube sin lugar (`location` `null`).
 5. **Cambiar, con la editora y su foto:** `PATCH …/photos/{photo_id}` con
    `{"year": 2020, "month": 1, "day": null}`: **200** con `taken_on`
-   `2020-01-01` y `day_known` `false`. `{"location": null}` quita el lugar;
-   lo que no mandas no cambia. Solo `{"year": 2020}`: **422**
-   `invalid_photo_date` (la fecha va completa).
+   `2020-01-01` y `date_precision` `month`. `{"location": null}` quita el
+   lugar; lo que no mandas no cambia. La fecha va completa (A4d, P4): solo
+   `{"year": 2020}` deja "2020" (`date_precision` `year`); `{"month": 5}`
+   sin año: **422** `invalid_photo_date`.
 6. **Permisos (RN-83):** la editora con una foto de la dueña, o la lectora:
    **403** `album_permission_denied`. La dueña cambia cualquiera. La cuenta
    que no es miembro: **404**.
+
+### Fecha flexible y fotos sin datos de la cámara (A4d)
+
+Esta parte cambia la migración `0001`: si ya tenías la base, bórrala y vuelve
+a crearla ("Limpiar la base local y empezar de cero", más abajo).
+
+1. **Solo el año, con la editora:** `POST …/photos` con `file` y solo
+   `year=1998`: **201** con `taken_on` `1998-01-01` y `date_precision`
+   `year` (RN-85). Con `year` y `month`: `month`; con los tres: `day`.
+2. **El año siempre va (D102):** sin `year`: **422**. `year=1899` o un año
+   futuro, o `day` sin `month`: **422** `invalid_photo_date`.
+3. **Orden:** en `GET …/photos` la de "1998" va donde el 1 de enero de 1998;
+   si coincide con otra de ese día, primero la que se subió después (D98).
+4. **Sin GPS ni cámara (RN-86):** sube una foto tomada con el celular con la
+   ubicación activada. Descarga `…/photos/{photo_id}/file` y mira sus
+   propiedades en Windows (clic derecho → Propiedades → Detalles): no tiene
+   GPS, marca ni modelo, y se ve derecha. `size_bytes` es el peso del archivo
+   guardado, no el del que subiste. Con la portada subida pasa lo mismo.
 
 ### Leer la política de privacidad
 

@@ -6,12 +6,18 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
+from app.modules.albums.adapters.services.pillow_photo_inspector import (
+    PillowPhotoInspector,
+)
 from tests.modules.albums.adapters.controllers.album_accounts import ALBUMS, Tokens
 from tests.modules.albums.adapters.services.images import image_bytes
 from tests.modules.users.adapters.controllers.accounts import bearer
 
 JPEG = image_bytes("JPEG", (960, 720))
 PNG = image_bytes("PNG", (40, 30))
+# Lo que se guarda: la misma imagen sin datos de la cámara (RN-86).
+STORED_JPEG = PillowPhotoInspector().clean(JPEG)
+STORED_PNG = PillowPhotoInspector().clean(PNG)
 
 
 @dataclass

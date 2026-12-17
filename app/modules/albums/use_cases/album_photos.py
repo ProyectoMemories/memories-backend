@@ -61,16 +61,18 @@ class LocationParts:
 @dataclass(frozen=True)
 class NewPhoto:
     data: bytes
-    year: int
-    month: int
+    year: int | None
+    month: int | None  # sin mes: solo el año (RN-85)
     day: int | None
     location: LocationParts = LocationParts()  # sin partes: sin lugar
 
 
 @dataclass(frozen=True)
 class DateParts:
-    year: int
-    month: int
+    """La fecha nueva completa (P4 de A4d): lo que no vino es null."""
+
+    year: int | None
+    month: int | None
     day: int | None
 
 
@@ -107,18 +109,20 @@ class UploadPhoto:
         if not can_upload_photos(access.role):
             raise AlbumPermissionDeniedError
         check_photo_size(len(new.data))
-        facts = self._inspector.inspect(new.data)
         now = self._clock()
+        taken_on = PhotoDate.of(new.year, new.month, new.day, now.date())
+        facts = self._inspector.inspect(new.data)
+        data = self._inspector.clean(new.data)  # sin GPS ni cámara (RN-86)
         photo = Photo.create(
             album_id=access.album.id,
             uploaded_by=user_id,
             facts=facts,
-            size_bytes=len(new.data),
-            taken_on=PhotoDate.of(new.year, new.month, new.day, now.date()),
+            size_bytes=len(data),
+            taken_on=taken_on,
             now=now,
             location=new.location.to_location(),
         )
-        self._store(photo, new.data)
+        self._store(photo, data)
         view = self._photos.view(photo.album_id, photo.id)
         if view is None:  # alguien la borró justo después de subirla
             raise PhotoNotFoundError
