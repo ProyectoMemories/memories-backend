@@ -1,4 +1,4 @@
-"""PhotoGateway con SQLAlchemy sobre photo (A4a).
+"""PhotoGateway con SQLAlchemy sobre photo (A4a, A4b).
 
 Toda lectura filtra por el álbum: el caso de uso ya revisó que la cuenta es
 dueña o miembro de ese álbum (D60, RNF-02).
@@ -7,7 +7,15 @@ dueña o miembro de ese álbum (D60, RNF-02).
 import uuid
 from collections.abc import Sequence
 
-from sqlalchemy import CompoundSelect, Row, Select, delete, select, tuple_, union_all
+from sqlalchemy import (
+    CompoundSelect,
+    Row,
+    Select,
+    delete,
+    select,
+    tuple_,
+    union_all,
+)
 from sqlalchemy.orm import Session
 
 from app.modules.albums.adapters.gateways.orm_models import (
@@ -15,7 +23,12 @@ from app.modules.albums.adapters.gateways.orm_models import (
     PersonRecord,
     PhotoRecord,
 )
-from app.modules.albums.entities.photo import Photo, PhotoDate, PhotoType
+from app.modules.albums.entities.photo import (
+    Photo,
+    PhotoDate,
+    PhotoLocation,
+    PhotoType,
+)
 from app.modules.albums.use_cases.photo_ports import (
     PhotoCursor,
     PhotoUploader,
@@ -59,6 +72,17 @@ class SqlPhotoGateway:
             query = query.where(tuple_(*order) < tuple_(*last))
         query = query.order_by(*(column.desc() for column in order)).limit(limit)
         return [_to_view(row) for row in self._session.execute(query)]
+
+    def update(self, photo: Photo) -> None:
+        # Por el ORM y no con UPDATE directo: así la sesión no se queda con la
+        # foto vieja y la respuesta trae el cambio. updated_at lo pone el
+        # trigger (D64).
+        record = self._session.get(PhotoRecord, photo.id)
+        if record is None or record.album_id != photo.album_id:
+            return
+        for name, value in _editable(photo).items():
+            setattr(record, name, value)
+        self._session.flush()
 
     def delete(self, album_id: uuid.UUID, photo_id: uuid.UUID) -> None:
         # Si era la portada, fk_album_cover_photo deja cover_photo_id en NULL.
@@ -124,10 +148,20 @@ def _to_record(photo: Photo) -> PhotoRecord:
         size_bytes=photo.size_bytes,
         width_px=photo.width_px,
         height_px=photo.height_px,
-        taken_on=photo.taken_on.value,
-        taken_on_day_known=photo.taken_on.day_known,
         created_at=photo.created_at,
+        **_editable(photo),
     )
+
+
+def _editable(photo: Photo) -> dict[str, object]:
+    location = photo.location
+    return {
+        "taken_on": photo.taken_on.value,
+        "taken_on_day_known": photo.taken_on.day_known,
+        "location_name": location.name if location else None,
+        "latitude": location.latitude if location else None,
+        "longitude": location.longitude if location else None,
+    }
 
 
 def _to_entity(record: PhotoRecord) -> Photo:
@@ -143,4 +177,15 @@ def _to_entity(record: PhotoRecord) -> Photo:
         height_px=record.height_px,
         taken_on=PhotoDate(record.taken_on, record.taken_on_day_known),
         created_at=record.created_at,
+        location=_location(record),
     )
+
+
+def _location(record: PhotoRecord) -> PhotoLocation | None:
+    if (
+        record.location_name is None
+        or record.latitude is None
+        or record.longitude is None
+    ):
+        return None
+    return PhotoLocation(record.location_name, record.latitude, record.longitude)
