@@ -860,11 +860,31 @@ adapters/services/nominatim_geocoder.py NominatimGeocoder (urllib)
 adapters/services/place_cache.py        RedisPlaceCache y InMemoryPlaceCache
 adapters/controllers/place_controller.py /places y /places/reverse
 adapters/controllers/photo_controller.py el PATCH y el lugar al subir
+adapters/controllers/photo_requests.py  PhotoForm (multipart) y UpdatePhotoRequest
 adapters/presenters/photo_responses.py  LocationResponse; place_responses.py
+frameworks/places.py            PlaceServices: buscador, caché y tope, una vez al arrancar
 ```
 
-`photo_access.py` gana `can_change_photo` (quien la subió o el dueño), que
-usan `DeletePhoto` y `UpdatePhoto`, para que la regla viva en un solo lugar.
+`photo_access.py` gana `photo_to_change` (quien la subió o el dueño, RN-54 y
+RN-83), que usan `DeletePhoto` y `UpdatePhoto`, para que la regla viva en un
+solo lugar. En la entidad, `can_be_deleted_by` pasa a `can_be_changed_by`.
+
+Ajustes al implementar (2026-12-17):
+
+- El multipart de subir pasa a un modelo de formulario (`PhotoForm`) con el
+  archivo, la fecha y el lugar: con un parámetro por campo eran 10 y el
+  límite de Clean Code es 8. Los campos se llaman igual.
+- El tope global (1 por segundo) usa el mismo `RateLimit` de shared (Redis o
+  memoria) con una ventana de 1 s. `check_rate_limit` acepta el error a
+  lanzar, para el código `too_many_place_searches`.
+- La caché guarda la clave en hash (lo que alguien buscó no queda legible en
+  Redis) y también guarda "sin resultados". El punto del mapa se guarda
+  redondeado a 4 decimales (unos 10 m).
+- `SqlPhotoGateway.update` cambia la fila por el ORM y no con `UPDATE`
+  directo: así la sesión no se queda con la foto vieja y la respuesta trae
+  el cambio.
+- La base deja guardar un nombre sin coordenadas (solo `ck_photo_coordinates_pair`);
+  los tres juntos los asegura `PhotoLocation` (RN-84). No se toca la `0001`.
 
 ### 12.5 Pruebas
 
