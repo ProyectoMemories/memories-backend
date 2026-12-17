@@ -18,35 +18,7 @@ from app.modules.albums.use_cases.search_places import (
     SearchPlaces,
     normalize_query,
 )
-
-MACHU = Place(
-    "Machu Picchu",
-    "Aguas Calientes, Cusco, Perú",
-    Decimal("-13.1631"),
-    Decimal("-72.545"),
-)
-
-
-class FakeGeocoder:
-    def __init__(self, places: list[Place] | None = None) -> None:
-        self.places = places if places is not None else [MACHU]
-        self.searches: list[str] = []
-        self.reverses = 0
-        self.failing = False
-
-    def search(self, query: str) -> list[Place]:
-        self._check()
-        self.searches.append(query)
-        return self.places
-
-    def reverse(self, latitude: Decimal, longitude: Decimal) -> Place | None:
-        self._check()
-        self.reverses += 1
-        return self.places[0] if self.places else None
-
-    def _check(self) -> None:
-        if self.failing:
-            raise PlaceSearchUnavailableError
+from tests.modules.albums.use_cases.place_fakes import MACHU, FakeGeocoder
 
 
 class FakeCache:

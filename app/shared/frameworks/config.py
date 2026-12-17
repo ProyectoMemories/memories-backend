@@ -73,6 +73,20 @@ class Settings(StorageSettings):
     # Archivo local de superusuarios (D90). Vacío: no se lee ninguno.
     superusers_file: str = ""
 
+    # Buscador de lugares de las fotos (D99 P1): Nominatim u otro servidor
+    # compatible, sin tocar el código. Su política pide un contacto real en
+    # cada consulta: cada integrante pone el suyo en su .env. Sin contacto,
+    # buscar lugares responde 503 (la API arranca igual).
+    geocoder_base_url: str = "https://nominatim.openstreetmap.org"
+    geocoder_contact: str = ""
+
+    @field_validator("geocoder_base_url")
+    @classmethod
+    def _http_only(cls, value: str) -> str:
+        if not value.startswith(("https://", "http://")):
+            raise ValueError("debe empezar con https:// o http://")
+        return value
+
     @field_validator("web_app_origin")
     @classmethod
     def _single_explicit_origin(cls, value: str) -> str:

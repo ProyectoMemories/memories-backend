@@ -44,6 +44,7 @@ from app.modules.albums.use_cases.delete_album import DeleteAlbum
 from app.modules.albums.use_cases.get_album import GetAlbum
 from app.modules.albums.use_cases.invite_member import InviteMember
 from app.modules.albums.use_cases.list_my_albums import ListMyAlbums
+from app.modules.albums.use_cases.search_places import ReversePlace, SearchPlaces
 from app.modules.albums.use_cases.update_album import UpdateAlbum
 from app.modules.auth.adapters.controllers.dependencies import CurrentUser
 
@@ -94,6 +95,10 @@ class AlbumsUseCases(Protocol):
     def delete_photo(self) -> DeletePhoto: ...
 
     def update_photo(self) -> UpdatePhoto: ...
+
+    def search_places(self) -> SearchPlaces: ...
+
+    def reverse_place(self) -> ReversePlace: ...
 
     def set_cover_photo(self) -> SetCoverPhoto: ...
 
