@@ -43,6 +43,7 @@ from app.modules.albums.use_cases.album_photos import (
     DeletePhoto,
     GetPhotoFile,
     ListPhotos,
+    UpdatePhoto,
     UploadPhoto,
 )
 from app.modules.albums.use_cases.album_tags import AddAlbumTag, RemoveAlbumTag
@@ -182,6 +183,9 @@ class AlbumsUseCaseFactory:
         return DeletePhoto(
             self._albums, self._photos, self._storage, self._unit_of_work
         )
+
+    def update_photo(self) -> UpdatePhoto:
+        return UpdatePhoto(self._albums, self._photos, self._unit_of_work, self._clock)
 
     def set_cover_photo(self) -> SetCoverPhoto:
         return SetCoverPhoto(self._albums, self._photos, self._cover_changer())

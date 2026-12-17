@@ -99,7 +99,7 @@ diseño (§12) aprobados el 2026-12-17.
 - [x] `PhotoLocation` y `Photo.location`; `Place`; errores nuevos · tests de la entidad
 - [x] `can_change_photo`; `UpdatePhoto` y el lugar en `UploadPhoto` · tests con dobles
 - [x] `SqlPhotoGateway` lee y guarda el lugar; `update` · tests contra PostgreSQL
-- [ ] `PATCH` de la foto, lugar en el multipart y `location` en `PhotoResponse` · tests de la API por rol (RNF-02)
+- [x] `PATCH` de la foto, lugar en el multipart y `location` en `PhotoResponse` · tests de la API por rol (RNF-02)
 - [ ] Puertos `Geocoder` y `PlaceCache`; `SearchPlaces` y `ReversePlace` con caché y tope global · tests con dobles
 - [ ] `NominatimGeocoder` (urllib) y `RedisPlaceCache` · tests con un servidor HTTP falso y contra Redis
 - [ ] `/places` y `/places/reverse`, límite por cuenta y configuración (`GEOCODER_*`) · tests de la API

@@ -1,4 +1,4 @@
-"""Esquemas de salida de las fotos (A4a). Nunca la clave del archivo."""
+"""Esquemas de salida de las fotos (A4a, A4b). Nunca la clave del archivo."""
 
 import uuid
 from datetime import date, datetime
@@ -14,6 +14,14 @@ class PhotoUploaderResponse(BaseModel):
     username: str
 
 
+class LocationResponse(BaseModel):
+    """El lugar de la foto (RN-35, RN-84): la app dibuja el mapa con esto."""
+
+    name: str = Field(examples=["Machu Picchu, Cusco"])
+    latitude: float = Field(examples=[-13.163141])
+    longitude: float = Field(examples=[-72.545872])
+
+
 class PhotoResponse(BaseModel):
     id: uuid.UUID
     taken_on: date = Field(
@@ -26,6 +34,9 @@ class PhotoResponse(BaseModel):
         description="null si la cuenta ya no existe (RN-15)."
     )
     created_at: datetime
+    location: LocationResponse | None = Field(
+        description="null si la foto no tiene lugar (HU-23)."
+    )
 
 
 class PhotoPageResponse(BaseModel):
