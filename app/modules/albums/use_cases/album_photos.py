@@ -1,4 +1,7 @@
-"""Casos de uso de las fotos de un álbum (A4a, RF-11, HU-17 a HU-19).
+"""Casos de uso de las fotos de un álbum (A4a y A4b, RF-11, RF-18).
+
+HU-17 a HU-19 (subir, ver y borrar) y HU-22 y HU-25 (el lugar al subir y
+cambiar la fecha y el lugar después).
 
 Los archivos van a S3 antes de guardar la fila, y se borran de S3 después de
 confirmar el borrado de la fila (D97). Si S3 falla al borrar, la respuesta no
@@ -6,17 +9,18 @@ cambia: la limpieza periódica recoge lo que quedó (HU-21).
 """
 
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from app.modules.albums.entities.album import AlbumRole
 from app.modules.albums.entities.errors import (
     AlbumPermissionDeniedError,
+    InvalidLocationError,
     PhotoNotFoundError,
 )
 from app.modules.albums.entities.photo import (
     PHOTOS_PAGE_SIZE,
     Photo,
     PhotoDate,
+    PhotoLocation,
     can_upload_photos,
     check_photo_size,
 )
@@ -24,6 +28,7 @@ from app.modules.albums.use_cases.owner_access import member_access
 from app.modules.albums.use_cases.photo_access import (
     delete_files_quietly,
     find_photo,
+    photo_to_change,
 )
 from app.modules.albums.use_cases.photo_ports import (
     PhotoCursor,
@@ -42,11 +47,40 @@ THUMBNAIL_TYPE = "image/jpeg"
 
 
 @dataclass(frozen=True)
+class LocationParts:
+    """El lugar tal como llega; PhotoLocation revisa que esté completo (RN-84)."""
+
+    name: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+
+    def to_location(self) -> PhotoLocation | None:
+        return PhotoLocation.from_parts(self.name, self.latitude, self.longitude)
+
+
+@dataclass(frozen=True)
 class NewPhoto:
     data: bytes
     year: int
     month: int
     day: int | None
+    location: LocationParts = LocationParts()  # sin partes: sin lugar
+
+
+@dataclass(frozen=True)
+class DateParts:
+    year: int
+    month: int
+    day: int | None
+
+
+@dataclass(frozen=True)
+class PhotoChanges:
+    """Lo que cambia de una foto (HU-25, P4); lo que no viene queda igual."""
+
+    date: DateParts | None = None
+    location_sent: bool = False  # False: el lugar no cambia
+    location: LocationParts | None = None  # con location_sent, None lo quita
 
 
 class UploadPhoto:
@@ -82,6 +116,7 @@ class UploadPhoto:
             size_bytes=len(new.data),
             taken_on=PhotoDate.of(new.year, new.month, new.day, now.date()),
             now=now,
+            location=new.location.to_location(),
         )
         self._store(photo, new.data)
         view = self._photos.view(photo.album_id, photo.id)
@@ -161,11 +196,66 @@ class DeletePhoto:
         self, user_id: uuid.UUID, album_id: uuid.UUID, photo_id: uuid.UUID
     ) -> None:
         access = member_access(self._albums, album_id, user_id)
-        if access.role is AlbumRole.VIEWER:
-            raise AlbumPermissionDeniedError
-        photo = find_photo(self._photos, access.album.id, photo_id)
-        if not photo.can_be_changed_by(user_id, access.role):
-            raise AlbumPermissionDeniedError
+        photo = photo_to_change(self._photos, access, user_id, photo_id)
         self._photos.delete(photo.album_id, photo.id)
         self._unit_of_work.commit()
         delete_files_quietly(self._storage, photo.keys)
+
+
+class UpdatePhoto:
+    """Cambia la fecha, el lugar o los dos (HU-25, RN-83, D64).
+
+    `updated_at` lo pone el trigger de la base. Los recuerdos ya generados no
+    cambian (RN-58).
+    """
+
+    def __init__(
+        self,
+        albums: AlbumGateway,
+        photos: PhotoGateway,
+        unit_of_work: UnitOfWork,
+        clock: Clock,
+    ) -> None:
+        self._albums = albums
+        self._photos = photos
+        self._unit_of_work = unit_of_work
+        self._clock = clock
+
+    def execute(
+        self,
+        user_id: uuid.UUID,
+        album_id: uuid.UUID,
+        photo_id: uuid.UUID,
+        changes: PhotoChanges,
+    ) -> PhotoView:
+        access = member_access(self._albums, album_id, user_id)
+        photo = photo_to_change(self._photos, access, user_id, photo_id)
+        updated = replace(
+            photo,
+            taken_on=self._taken_on(photo, changes.date),
+            location=_location(photo, changes),
+        )
+        if updated != photo:
+            self._photos.update(updated)
+            self._unit_of_work.commit()
+        view = self._photos.view(photo.album_id, photo.id)
+        if view is None:  # alguien la borró justo ahora
+            raise PhotoNotFoundError
+        return view
+
+    def _taken_on(self, photo: Photo, parts: DateParts | None) -> PhotoDate:
+        if parts is None:
+            return photo.taken_on
+        today = self._clock().date()
+        return PhotoDate.of(parts.year, parts.month, parts.day, today)
+
+
+def _location(photo: Photo, changes: PhotoChanges) -> PhotoLocation | None:
+    if not changes.location_sent:
+        return photo.location
+    if changes.location is None:
+        return None
+    location = changes.location.to_location()
+    if location is None:  # un objeto sin ninguna parte: a medias (RN-84)
+        raise InvalidLocationError
+    return location

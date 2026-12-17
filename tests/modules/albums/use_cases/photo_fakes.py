@@ -28,6 +28,7 @@ class FakePhotoGateway:
         self.photos: dict[uuid.UUID, Photo] = {}
         self.cover_keys: set[str] = set()  # portadas subidas (A4a, HU-20)
         self.failing_add = False
+        self.updates = 0  # cuántas veces se llamó update (A4b)
         self._people = people
 
     def add(self, photo: Photo) -> None:
@@ -58,6 +59,11 @@ class FakePhotoGateway:
             last = (after.taken_on, after.created_at, after.photo_id)
             ordered = [p for p in ordered if order(p) < last]
         return [self._view(p) for p in ordered[:limit]]
+
+    def update(self, photo: Photo) -> None:
+        if self.find(photo.album_id, photo.id):
+            self.photos[photo.id] = photo
+        self.updates += 1
 
     def delete(self, album_id: uuid.UUID, photo_id: uuid.UUID) -> None:
         if self.find(album_id, photo_id):
