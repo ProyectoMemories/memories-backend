@@ -112,7 +112,7 @@ diseño (§12) aprobados el 2026-12-17.
 Rama `feat/albums-flexible-date`. **Cambia la `0001`** (v1.9). No cambia
 `.env.example`. Requisitos y diseño (§13) aprobados el 2026-12-17.
 
-- [ ] RN-85 y RN-86 en el 05, y el modelo v1.9 en Drive (al aprobar)
+- [x] RN-85 y RN-86 en el 05, y el modelo v1.9 en Drive (al aprobar)
 - [x] `0001` v1.9 y `PhotoRecord` · tests de los `CHECK` contra PostgreSQL
 - [x] `PhotoDate` con `DatePrecision` · tests de la entidad
 - [x] `UploadPhoto` y `UpdatePhoto` con el año como mínimo (P4) · tests con dobles

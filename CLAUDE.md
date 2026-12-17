@@ -77,7 +77,9 @@ que ampliar.
 
 **Fuera del MVP (no lo construyas aunque parezca fácil):** IA, integraciones con
 Google Photos o iCloud, video y audio, funciones sociales, todo lo comercial,
-iOS, secciones dentro del álbum (D32) y leer EXIF de las fotos (D59, RF-33).
+iOS, secciones dentro del álbum (D32) y leer de las fotos algo más que la
+fecha (D59, RF-33; D101: la app lee solo la fecha y la API guarda la foto sin
+EXIF, RN-86).
 Una idea nueva entra a la Lista de requisitos como "No MVP" y solo pasa al MVP si
 los tres lo deciden.
 
@@ -335,7 +337,8 @@ de afuera. `import-linter` lo revisa en el CI (`lint-imports`, contratos en
   álbum, la foto o el recuerdo existe.
 - El superusuario no ve fotos, recuerdos ni álbumes de nadie (RN-02).
 - Fotos: JPEG, PNG o WebP de hasta 5 MB; el tipo se valida por el contenido del
-  archivo, no por lo que declara el cliente (RN-37 a RN-39).
+  archivo, no por lo que declara el cliente (RN-37 a RN-39). Se guardan sin
+  EXIF ni XMP (sin GPS ni datos de la cámara), con su perfil de color (RN-86).
 - Nunca hardcodees secretos: variables de entorno y `.env.example` al día.
 - Las contraseñas y los tokens nunca se registran en logs ni se devuelven.
 - Antes de agregar una dependencia, justifícala y comprueba que esté mantenida.
