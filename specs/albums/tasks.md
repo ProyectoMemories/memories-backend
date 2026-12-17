@@ -103,6 +103,6 @@ diseño (§12) aprobados el 2026-12-17.
 - [x] Puertos `Geocoder` y `PlaceCache`; `SearchPlaces` y `ReversePlace` con caché y tope global · tests con dobles
 - [x] `NominatimGeocoder` (urllib) y `RedisPlaceCache` · tests con un servidor HTTP falso y contra Redis
 - [x] `/places` y `/places/reverse`, límite por cuenta y configuración (`GEOCODER_*`) · tests de la API
-- [ ] README, `.env.example`, guía del backend en Drive y Lista de requisitos (RF-18 y RF-11 en curso)
+- [x] README, `.env.example`, guía del backend en Drive y Lista de requisitos (RF-18 y RF-11 en curso)
 - [ ] Prueba manual en `/docs` contra el Docker local
 
