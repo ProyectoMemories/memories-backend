@@ -2,6 +2,7 @@
 
 from app.modules.albums.adapters.presenters.photo_cursor import encode_cursor
 from app.modules.albums.adapters.presenters.photo_responses import (
+    LocationResponse,
     PhotoPageResponse,
     PhotoResponse,
     PhotoUploaderResponse,
@@ -27,6 +28,15 @@ def present_photo(view: PhotoView) -> PhotoResponse:
             else None
         ),
         created_at=photo.created_at,
+        location=(
+            LocationResponse(
+                name=photo.location.name,
+                latitude=float(photo.location.latitude),
+                longitude=float(photo.location.longitude),
+            )
+            if photo.location
+            else None
+        ),
     )
 
 

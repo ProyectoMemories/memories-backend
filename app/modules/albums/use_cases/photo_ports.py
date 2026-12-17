@@ -1,4 +1,4 @@
-"""Puertos de las fotos (A4a): base de datos, almacenamiento S3 e imágenes."""
+"""Puertos de las fotos (A4a, A4b): base de datos, almacenamiento S3 e imágenes."""
 
 import uuid
 from collections.abc import Iterable, Iterator, Sequence
@@ -87,6 +87,10 @@ class PhotoGateway(Protocol):
         """Por fecha de la foto, de la más reciente a la más antigua; empate:
         la última subida primero (D98). `after`: dónde quedó la página
         anterior."""
+        ...
+
+    def update(self, photo: Photo) -> None:
+        """Guarda la fecha y el lugar de una foto que ya existe (HU-25)."""
         ...
 
     def delete(self, album_id: uuid.UUID, photo_id: uuid.UUID) -> None:

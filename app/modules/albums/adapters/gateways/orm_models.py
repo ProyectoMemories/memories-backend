@@ -8,6 +8,7 @@ crea la migración.
 
 import uuid
 from datetime import date, datetime
+from decimal import Decimal
 from enum import StrEnum
 
 from sqlalchemy import Enum, FetchedValue
@@ -69,7 +70,16 @@ class PhotoRecord(Base):
     height_px: Mapped[int]
     taken_on: Mapped[date]
     taken_on_day_known: Mapped[bool]
+    # El lugar (RN-84): los tres o ninguno; lo revisa PhotoLocation.
+    location_name: Mapped[str | None]
+    latitude: Mapped[Decimal | None]
+    longitude: Mapped[Decimal | None]
     created_at: Mapped[datetime]
+    # Lo pone la base: DEFAULT now() al crear y el trigger trg_photo_updated_at
+    # al cambiar (D64). La entidad no lo usa.
+    updated_at: Mapped[datetime] = mapped_column(
+        server_default=FetchedValue(), server_onupdate=FetchedValue()
+    )
 
 
 class AlbumMemberRecord(Base):

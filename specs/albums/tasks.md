@@ -88,3 +88,21 @@ Rama `feat/albums-photos`. **Cambia la `0001`** (modelo v1.8, D98) y
 - [x] `CleanUpStorage`, la tarea periódica y el comando · tests
 - [x] README y guía del backend en Drive; Lista de requisitos (RF-11 y RF-06 en curso)
 - [x] Prueba manual en `/docs` contra el Docker local
+
+## A4b · Lugar de las fotos y editar la fecha (RF-18, RF-11, RN-34, RN-35, RN-83, RN-84)
+
+Rama `feat/albums-location`. **No cambia la `0001`.** Cambia
+`.env.example` (`GEOCODER_BASE_URL`, `GEOCODER_CONTACT`). Requisitos y
+diseño (§12) aprobados el 2026-12-17.
+
+- [x] D99 en el 01, RN-83 y RN-84 en el 05 (al aprobar)
+- [x] `PhotoLocation` y `Photo.location`; `Place`; errores nuevos · tests de la entidad
+- [x] `photo_to_change`; `UpdatePhoto` y el lugar en `UploadPhoto` · tests con dobles
+- [x] `SqlPhotoGateway` lee y guarda el lugar; `update` · tests contra PostgreSQL
+- [x] `PATCH` de la foto, lugar en el multipart y `location` en `PhotoResponse` · tests de la API por rol (RNF-02)
+- [x] Puertos `Geocoder` y `PlaceCache`; `SearchPlaces` y `ReversePlace` con caché y tope global · tests con dobles
+- [x] `NominatimGeocoder` (urllib) y `RedisPlaceCache` · tests con un servidor HTTP falso y contra Redis
+- [x] `/places` y `/places/reverse`, límite por cuenta y configuración (`GEOCODER_*`) · tests de la API
+- [x] README, `.env.example`, guía del backend en Drive y Lista de requisitos (RF-18 y RF-11 en curso)
+- [ ] Prueba manual en `/docs` contra el Docker local
+

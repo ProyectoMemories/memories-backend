@@ -138,6 +138,18 @@ S3_SECRET_ACCESS_KEY=cambiame123
 STORAGE_CLEANUP_INTERVAL_MINUTES=60
 ```
 
+**Para buscar lugares de las fotos (A4b)**, agrega estas dos líneas (están en
+`.env.example`) y pon **tu** correo en `GEOCODER_CONTACT`. La API busca en
+Nominatim (OpenStreetMap), que pide un contacto real en cada consulta. Si lo
+dejas vacío, todo anda menos buscar lugares, que responde **503**:
+
+```
+GEOCODER_BASE_URL=https://nominatim.openstreetmap.org
+GEOCODER_CONTACT=tu-correo@ejemplo.com
+```
+
+Si la API corre en Docker, después de cambiarlas: `docker compose up -d api`.
+
 `SECRET_KEY` firma los tokens de sesión y de los correos. El valor de ejemplo
 sirve en tu PC; si quieres una propia:
 `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
@@ -617,6 +629,36 @@ justo después de subir) los borra la API cada
 ```powershell
 docker compose exec api python -m app.modules.albums.frameworks.clean_up_storage
 ```
+
+### Lugar de las fotos y cambiar la fecha (A4b)
+
+Con el mismo álbum y tu correo en `GEOCODER_CONTACT` (paso 5). Nominatim
+acepta una consulta por segundo para todos: busca con calma.
+
+1. **Buscar, con cualquier cuenta:** `GET /api/v1/places?q=Machu Picchu`:
+   **200** con hasta 5 lugares (`name`, `detail`, `latitude`, `longitude`), en
+   español. La misma búsqueda otra vez sale de la caché (24 h): igual de
+   rápida y sin consultar a Nominatim. `q=a`: **422**.
+2. **Tocar el mapa:** `GET /api/v1/places/reverse?lat=-13.1631&lon=-72.545`:
+   **200** con el nombre del lugar y esas mismas coordenadas. Un punto en el
+   mar (`lat=0&lon=-150`): **404** `place_not_found`.
+3. **Límite:** la búsqueda 11 del mismo minuto con la misma cuenta: **429**
+   `too_many_place_searches` con `Retry-After`. Otra cuenta sigue pudiendo.
+   Sin `GEOCODER_CONTACT`, o si Nominatim no responde: **503**
+   `place_search_unavailable`.
+4. **Subir con lugar, con la editora:** el `POST …/photos` de A4a con
+   `location_name=Machu Picchu, Cusco`, `latitude=-13.163141` y
+   `longitude=-72.545872`: **201** con `location`. Solo el nombre, sin las
+   coordenadas: **422** `invalid_location` (RN-84). Sin ninguno de los
+   tres: se sube sin lugar (`location` `null`).
+5. **Cambiar, con la editora y su foto:** `PATCH …/photos/{photo_id}` con
+   `{"year": 2020, "month": 1, "day": null}`: **200** con `taken_on`
+   `2020-01-01` y `day_known` `false`. `{"location": null}` quita el lugar;
+   lo que no mandas no cambia. Solo `{"year": 2020}`: **422**
+   `invalid_photo_date` (la fecha va completa).
+6. **Permisos (RN-83):** la editora con una foto de la dueña, o la lectora:
+   **403** `album_permission_denied`. La dueña cambia cualquiera. La cuenta
+   que no es miembro: **404**.
 
 ### Leer la política de privacidad
 

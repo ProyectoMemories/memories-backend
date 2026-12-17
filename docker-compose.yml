@@ -36,6 +36,9 @@ services:
       S3_BUCKET: "${S3_BUCKET:?Copia .env.example a .env}"
       # Limpieza de archivos sin foto (D97, D98).
       STORAGE_CLEANUP_INTERVAL_MINUTES: "${STORAGE_CLEANUP_INTERVAL_MINUTES:-60}"
+      # Buscador de lugares de las fotos (D99). Sin contacto, buscar da 503.
+      GEOCODER_BASE_URL: "${GEOCODER_BASE_URL:-https://nominatim.openstreetmap.org}"
+      GEOCODER_CONTACT: "${GEOCODER_CONTACT:-}"
       # Superusuarios de cada integrante (D90); ver el README.
       SUPERUSERS_FILE: /srv/superusers.json
       # En Windows los cambios de una carpeta montada no avisan al contenedor;

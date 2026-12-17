@@ -22,6 +22,7 @@ from app.modules.albums.adapters.services.s3_photo_storage import S3PhotoStorage
 from app.shared.frameworks.config import Settings
 from app.shared.use_cases.ports import EmailDeliveryError, EmailMessage
 from tests.modules.albums.use_cases.photo_fakes import FakePhotoStorage
+from tests.modules.albums.use_cases.place_fakes import FakeGeocoder
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -79,9 +80,20 @@ def photo_storage() -> FakePhotoStorage:
 
 
 @pytest.fixture
-def client(settings: Settings, photo_storage: FakePhotoStorage) -> TestClient:
+def geocoder() -> FakeGeocoder:
+    """Buscador de lugares falso: las pruebas nunca llaman a Nominatim (D99)."""
+    return FakeGeocoder()
+
+
+@pytest.fixture
+def client(
+    settings: Settings, photo_storage: FakePhotoStorage, geocoder: FakeGeocoder
+) -> TestClient:
     app = create_app(
-        settings, email_sender=FakeEmailSender(), photo_storage=photo_storage
+        settings,
+        email_sender=FakeEmailSender(),
+        photo_storage=photo_storage,
+        geocoder=geocoder,
     )
     return TestClient(app)
 
@@ -179,6 +191,7 @@ def db_client(
     database_url: str,
     outbox: FakeEmailSender,
     photo_storage: FakePhotoStorage,
+    geocoder: FakeGeocoder,
 ) -> Iterator[TestClient]:
     """Cliente con la API conectada a la base de pruebas.
 
@@ -188,6 +201,7 @@ def db_client(
         make_settings(database_url),
         email_sender=outbox,
         photo_storage=photo_storage,
+        geocoder=geocoder,
     )
     with TestClient(app) as test_client:
         yield test_client

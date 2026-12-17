@@ -12,6 +12,7 @@ from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Any, Literal
 
+import redis
 from fastapi import BackgroundTasks, Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -25,12 +26,15 @@ from app.modules.albums.adapters.controllers.invitation_controller import (
 )
 from app.modules.albums.adapters.controllers.member_controller import members_router
 from app.modules.albums.adapters.controllers.photo_controller import photos_router
+from app.modules.albums.adapters.controllers.place_controller import places_router
 from app.modules.albums.frameworks.composition import AlbumsModule
+from app.modules.albums.frameworks.places import build_place_services
 from app.modules.albums.frameworks.storage_cleanup import (
     build_photo_storage,
     clean_up_periodically,
 )
 from app.modules.albums.use_cases.photo_ports import PhotoStorage
+from app.modules.albums.use_cases.place_ports import Geocoder
 from app.modules.auth.adapters.controllers.admin_controller import admin_router
 from app.modules.auth.adapters.controllers.legal_controller import legal_router
 from app.modules.auth.adapters.controllers.router import router as auth_router
@@ -57,6 +61,10 @@ class HealthResponse(BaseModel):
 
 # Invitaciones a álbumes por cuenta y por minuto (D96, P5).
 INVITATIONS_PER_MINUTE = 10
+# Búsquedas de lugares por cuenta (D99 P1). El turno de 1 consulta por
+# segundo al buscador lo arma albums/frameworks/places.py.
+PLACE_SEARCHES_PER_MINUTE = 10
+APP_VERSION = "0.1.0"
 
 
 def open_request_scope(
@@ -82,6 +90,7 @@ def create_app(
     settings: Settings | None = None,
     email_sender: EmailSender | None = None,
     photo_storage: PhotoStorage | None = None,
+    geocoder: Geocoder | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     _configure_app_logging()
@@ -92,24 +101,34 @@ def create_app(
     app = FastAPI(
         lifespan=_background_lifespan,
         title="Memories API",
-        version="0.1.0",
+        version=APP_VERSION,
         # scope="function": la sesión se cierra antes de enviar la respuesta,
         # así un SMTP lento en segundo plano no retiene una conexión (D74).
         dependencies=[Depends(open_request_scope, scope="function")],
     )
     app.state.settings = settings
     app.state.sessionmaker = create_sessionmaker(settings.database_url)
-    app.state.rate_limiter = _build_rate_limiter(settings)
+    # Un solo cliente de Redis para todos los contadores y la caché (D77).
+    redis_client = (
+        connect_redis(settings.redis_url.get_secret_value())
+        if settings.redis_url is not None
+        else None
+    )
+    app.state.rate_limiter = _build_rate_limiter(redis_client)
     # Otro contador: las invitaciones se cuentan por cuenta y con otro tope (D96).
     app.state.invitation_rate_limiter = _build_rate_limiter(
-        settings, limit=INVITATIONS_PER_MINUTE
+        redis_client, limit=INVITATIONS_PER_MINUTE
+    )
+    app.state.place_search_rate_limiter = _build_rate_limiter(
+        redis_client, limit=PLACE_SEARCHES_PER_MINUTE
     )
     app.state.email_sender = email_sender
     app.state.auth_module = AuthModule(settings, email_sender)
     app.state.users_module = UsersModule()
     app.state.photo_storage = photo_storage or build_photo_storage(settings)
+    places = build_place_services(settings, redis_client, APP_VERSION, geocoder)
     app.state.albums_module = AlbumsModule(
-        settings.web_app_origin, app.state.photo_storage
+        settings.web_app_origin, app.state.photo_storage, places
     )
 
     _add_cors(app, settings)
@@ -124,20 +143,20 @@ def create_app(
     app.include_router(members_router)
     app.include_router(photos_router)
     app.include_router(cover_router)
+    app.include_router(places_router)
     return app
 
 
-def _build_rate_limiter(settings: Settings, limit: int = 5) -> RateLimit:
+def _build_rate_limiter(redis_client: redis.Redis | None, limit: int = 5) -> RateLimit:
     """Redis si hay REDIS_URL (conteo común a todos los procesos, D77).
 
-    `limit` intentos por minuto: 5 por IP en auth (D62-F) y 10 invitaciones
-    por cuenta en albums (D96).
+    `limit` intentos por minuto: 5 por IP en auth (D62-F) y 10 por cuenta para
+    invitar (D96) y buscar lugares (D99).
     """
     in_memory = InMemoryRateLimiter(limit=limit)
-    if settings.redis_url is None:
+    if redis_client is None:
         return in_memory
-    client = connect_redis(settings.redis_url.get_secret_value())
-    return RedisRateLimiter(client, fallback=in_memory, limit=limit)
+    return RedisRateLimiter(redis_client, fallback=in_memory, limit=limit)
 
 
 def _configure_app_logging() -> None:

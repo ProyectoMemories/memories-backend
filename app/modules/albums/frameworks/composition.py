@@ -18,6 +18,7 @@ from app.modules.albums.adapters.services.pillow_photo_inspector import (
 from app.modules.albums.adapters.services.secret_invitation_tokens import (
     SecretInvitationTokens,
 )
+from app.modules.albums.frameworks.places import PlaceServices
 from app.modules.albums.use_cases.accept_invitation import (
     AcceptInvitation,
     PreviewInvitation,
@@ -43,6 +44,7 @@ from app.modules.albums.use_cases.album_photos import (
     DeletePhoto,
     GetPhotoFile,
     ListPhotos,
+    UpdatePhoto,
     UploadPhoto,
 )
 from app.modules.albums.use_cases.album_tags import AddAlbumTag, RemoveAlbumTag
@@ -53,6 +55,7 @@ from app.modules.albums.use_cases.invitation_mailer import InvitationMailer
 from app.modules.albums.use_cases.invite_member import InviteMember
 from app.modules.albums.use_cases.list_my_albums import ListMyAlbums
 from app.modules.albums.use_cases.photo_ports import PhotoInspector, PhotoStorage
+from app.modules.albums.use_cases.search_places import ReversePlace, SearchPlaces
 from app.modules.albums.use_cases.update_album import UpdateAlbum
 from app.shared.adapters.sql_unit_of_work import SqlUnitOfWork
 from app.shared.entities.clock import Clock, utc_now
@@ -70,7 +73,10 @@ class AlbumsUseCaseFactory:
         mailer: InvitationMailer,
         storage: PhotoStorage,
         inspector: PhotoInspector,
+        places: PlaceServices,
     ) -> None:
+        self._places = places
+        self._session = session
         self._albums = SqlAlbumGateway(session)
         self._photos = SqlPhotoGateway(session)
         self._storage = storage
@@ -183,6 +189,25 @@ class AlbumsUseCaseFactory:
             self._albums, self._photos, self._storage, self._unit_of_work
         )
 
+    def update_photo(self) -> UpdatePhoto:
+        return UpdatePhoto(self._albums, self._photos, self._unit_of_work, self._clock)
+
+    def search_places(self) -> SearchPlaces:
+        self._release_connection()
+        places = self._places
+        return SearchPlaces(places.geocoder, places.cache, places.turns)
+
+    def reverse_place(self) -> ReversePlace:
+        self._release_connection()
+        places = self._places
+        return ReversePlace(places.geocoder, places.cache, places.turns)
+
+    def _release_connection(self) -> None:
+        """Buscar lugares no usa la base y puede tardar segundos (turno y
+        Nominatim): la conexión que tomó la autenticación vuelve al pool antes
+        de esperar, para no dejar al resto de la API sin conexiones."""
+        self._session.close()
+
     def set_cover_photo(self) -> SetCoverPhoto:
         return SetCoverPhoto(self._albums, self._photos, self._cover_changer())
 
@@ -203,11 +228,16 @@ class AlbumsUseCaseFactory:
 
 class AlbumsModule:
     def __init__(
-        self, web_app_origin: str, storage: PhotoStorage, clock: Clock = utc_now
+        self,
+        web_app_origin: str,
+        storage: PhotoStorage,
+        places: PlaceServices,
+        clock: Clock = utc_now,
     ) -> None:
         # El enlace de la invitación abre la app web (D65).
         self._web_app_origin = web_app_origin
         self._storage = storage
+        self._places = places
         self._clock = clock
         self._tokens = SecretInvitationTokens()
         self._inspector = PillowPhotoInspector()
@@ -219,5 +249,11 @@ class AlbumsModule:
         después de responder (D74)."""
         mailer = InvitationMailer(email_sender, self._web_app_origin)
         return AlbumsUseCaseFactory(
-            session, self._clock, self._tokens, mailer, self._storage, self._inspector
+            session,
+            self._clock,
+            self._tokens,
+            mailer,
+            self._storage,
+            self._inspector,
+            self._places,
         )

@@ -57,11 +57,18 @@ class InMemoryRateLimiter:
             return None
 
 
-def check_rate_limit(rate_limiter: RateLimit, key: str) -> None:
-    """Registra un intento con esa clave; si se pasó, 429 con Retry-After."""
+def check_rate_limit(
+    rate_limiter: RateLimit,
+    key: str,
+    error: type[TooManyRequestsError] = TooManyRequestsError,
+) -> None:
+    """Registra un intento con esa clave; si se pasó, 429 con Retry-After.
+
+    `error` permite un código y un mensaje propios (por ejemplo, las búsquedas
+    de lugares, D99)."""
     wait = rate_limiter.hit(key)
     if wait is not None:
-        raise TooManyRequestsError(retry_after_seconds=math.ceil(wait))
+        raise error(retry_after_seconds=math.ceil(wait))
 
 
 def limit_by_ip(action: str) -> Callable[[Request], None]:

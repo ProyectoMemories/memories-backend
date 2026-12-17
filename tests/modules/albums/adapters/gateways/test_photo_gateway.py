@@ -1,11 +1,14 @@
-"""SqlPhotoGateway y la portada del álbum contra PostgreSQL real (A4a).
+"""SqlPhotoGateway y la portada del álbum contra PostgreSQL real (A4a, A4b).
 
-Reglas: RN-15, RN-23, RN-24, RN-55, RN-62, RN-81, RNF-02; D60, D97, D98.
+Reglas: RN-15, RN-23, RN-24, RN-55, RN-62, RN-81, RN-84, RNF-02; D60, D64,
+D97, D98.
 """
 
 import uuid
 from collections.abc import Iterator
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
 
 import pytest
 from sqlalchemy import create_engine, text
@@ -20,7 +23,13 @@ from app.modules.albums.entities.album import (
     BaseCategory,
     Category,
 )
-from app.modules.albums.entities.photo import ImageFacts, Photo, PhotoDate, PhotoType
+from app.modules.albums.entities.photo import (
+    ImageFacts,
+    Photo,
+    PhotoDate,
+    PhotoLocation,
+    PhotoType,
+)
 from app.modules.albums.use_cases.photo_ports import PhotoCursor
 
 NOW = datetime(2026, 12, 15, 15, 0, tzinfo=UTC)
@@ -79,6 +88,7 @@ def _photo(
     uploader: uuid.UUID,
     taken_on: PhotoDate = MARCH,
     created_at: datetime = NOW,
+    location: PhotoLocation | None = None,
 ) -> Photo:
     photo = Photo.create(
         album_id=album.id,
@@ -87,6 +97,7 @@ def _photo(
         size_bytes=1000,
         taken_on=taken_on,
         now=created_at,
+        location=location,
     )
     gateway.add(photo)
     return photo
@@ -237,3 +248,58 @@ def test_claves_del_album_y_claves_en_uso(
         cover_key,
     }
     assert gateway.known_keys([]) == set()
+
+
+# ─── Lugar y edición (A4b) ─────────────────────────────────────────────────
+
+CUSCO = PhotoLocation.of("Machu Picchu, Cusco", -13.163141, -72.545872)
+
+
+def test_guarda_y_lee_el_lugar_con_6_decimales(
+    gateway: SqlPhotoGateway, album: Album, ana: uuid.UUID
+) -> None:
+    photo = _photo(gateway, album, ana, location=CUSCO)
+
+    found = gateway.find(album.id, photo.id)
+    assert found is not None and found.location == CUSCO
+    assert found.location.latitude == Decimal("-13.163141")
+    listed = gateway.list_of(album.id, 10, None)
+    assert listed[0].photo.location == CUSCO
+
+
+def test_update_cambia_fecha_y_lugar_y_la_vista_lo_trae(
+    gateway: SqlPhotoGateway, album: Album, ana: uuid.UUID
+) -> None:
+    photo = _photo(gateway, album, ana)
+    gateway.find(album.id, photo.id)  # la sesión ya la tiene cargada
+    edited = replace(
+        photo, taken_on=PhotoDate(date(2020, 1, 9), day_known=True), location=CUSCO
+    )
+
+    gateway.update(edited)
+
+    view = gateway.view(album.id, photo.id)
+    assert view is not None and view.photo == edited
+
+
+def test_update_quita_el_lugar(
+    gateway: SqlPhotoGateway, album: Album, ana: uuid.UUID
+) -> None:
+    photo = _photo(gateway, album, ana, location=CUSCO)
+
+    gateway.update(replace(photo, location=None))
+
+    found = gateway.find(album.id, photo.id)
+    assert found is not None and found.location is None
+
+
+def test_update_no_toca_una_foto_de_otro_album(
+    session: Session, gateway: SqlPhotoGateway, album: Album, ana: uuid.UUID
+) -> None:
+    other = _album(session, ana)
+    photo = _photo(gateway, album, ana)
+
+    gateway.update(replace(photo, album_id=other.id, location=CUSCO))
+
+    found = gateway.find(album.id, photo.id)
+    assert found is not None and found.location is None

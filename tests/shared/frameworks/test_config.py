@@ -64,3 +64,24 @@ def test_cors_no_acepta_otros_origenes(client: TestClient) -> None:
     response = client.get("/health", headers={"Origin": "https://evil.example"})
 
     assert "access-control-allow-origin" not in response.headers
+
+
+@pytest.mark.parametrize("url", ["file:///etc/passwd", "nominatim.openstreetmap.org"])
+def test_el_buscador_de_lugares_solo_por_http(url: str) -> None:
+    with pytest.raises(ValidationError):
+        Settings(web_app_origin=WEB_APP_ORIGIN, geocoder_base_url=url, **_REQUIRED)
+
+
+def test_el_buscador_de_lugares_por_defecto_es_nominatim_sin_contacto(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Sin el .env ni el entorno de quien corre las pruebas: ahí va su contacto.
+    monkeypatch.delenv("GEOCODER_BASE_URL", raising=False)
+    monkeypatch.delenv("GEOCODER_CONTACT", raising=False)
+    settings = Settings(
+        _env_file=None,  # type: ignore[call-arg]
+        web_app_origin=WEB_APP_ORIGIN,
+        **_REQUIRED,
+    )
+    assert settings.geocoder_base_url == "https://nominatim.openstreetmap.org"
+    assert settings.geocoder_contact == ""
