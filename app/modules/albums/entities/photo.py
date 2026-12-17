@@ -1,7 +1,8 @@
 """Fotos del álbum (RF-11, A4a).
 
-Reglas: RN-37 a RN-39 (formato y tamaño), RN-54 (quién borra), RN-55, RN-62 y
-RN-81 (la fecha y si se conoce el día). El tipo real lo revisa la API con el
+Reglas: RN-37 a RN-39 (formato y tamaño), RN-54 y RN-83 (quién borra y quién
+cambia), RN-55, RN-62 y RN-81 (la fecha y si se conoce el día), RN-35 y RN-84
+(el lugar, A4b). El tipo real lo revisa la API con el
 contenido del archivo, no con lo que dice el cliente (D98).
 """
 
@@ -9,10 +10,12 @@ import calendar
 import uuid
 from dataclasses import dataclass
 from datetime import date, datetime
+from decimal import ROUND_HALF_EVEN, Decimal
 from enum import StrEnum
 
 from app.modules.albums.entities.album import AlbumRole
 from app.modules.albums.entities.errors import (
+    InvalidLocationError,
     InvalidPhotoDateError,
     PhotoTooLargeError,
 )
@@ -20,6 +23,8 @@ from app.shared.entities.ids import new_id
 
 MAX_PHOTO_BYTES = 5 * 1024 * 1024  # RN-38
 PHOTOS_PAGE_SIZE = 30  # D98 (P4)
+MAX_LOCATION_NAME_LENGTH = 150  # RN-84 (D99, P5)
+_COORDINATE_STEP = Decimal("0.000001")  # 6 decimales, unos 10 cm (numeric(9,6))
 
 
 class PhotoType(StrEnum):
@@ -57,6 +62,50 @@ class PhotoDate:
         return cls(value, day_known=day is not None)
 
 
+def coordinate(value: float | Decimal, limit: int) -> Decimal:
+    """Latitud (limit 90) o longitud (limit 180) con 6 decimales (RN-84)."""
+    exact = Decimal(str(value))
+    if not exact.is_finite():
+        raise InvalidLocationError
+    rounded = exact.quantize(_COORDINATE_STEP, ROUND_HALF_EVEN)
+    if abs(rounded) > limit:
+        raise InvalidLocationError
+    return rounded
+
+
+@dataclass(frozen=True)
+class PhotoLocation:
+    """Nombre, latitud y longitud, siempre juntos (RN-35, RN-84)."""
+
+    name: str
+    latitude: Decimal
+    longitude: Decimal
+
+    @classmethod
+    def of(
+        cls, name: str, latitude: float | Decimal, longitude: float | Decimal
+    ) -> "PhotoLocation":
+        name = name.strip()
+        if not 1 <= len(name) <= MAX_LOCATION_NAME_LENGTH:
+            raise InvalidLocationError
+        return cls(name, coordinate(latitude, 90), coordinate(longitude, 180))
+
+    @classmethod
+    def from_parts(
+        cls,
+        name: str | None,
+        latitude: float | Decimal | None,
+        longitude: float | Decimal | None,
+    ) -> "PhotoLocation | None":
+        """Los tres o ninguno: un lugar a medias se rechaza (RN-84)."""
+        parts = (name, latitude, longitude)
+        if all(part is None for part in parts):
+            return None
+        if name is None or latitude is None or longitude is None:
+            raise InvalidLocationError
+        return cls.of(name, latitude, longitude)
+
+
 @dataclass(frozen=True)
 class ImageFacts:
     """Lo que la API sabe de una imagen después de abrirla."""
@@ -79,6 +128,7 @@ class Photo:
     height_px: int
     taken_on: PhotoDate
     created_at: datetime
+    location: PhotoLocation | None = None
 
     @classmethod
     def create(
@@ -90,6 +140,7 @@ class Photo:
         size_bytes: int,
         taken_on: PhotoDate,
         now: datetime,
+        location: PhotoLocation | None = None,
     ) -> "Photo":
         check_photo_size(size_bytes)
         photo_id = new_id()
@@ -106,14 +157,19 @@ class Photo:
             height_px=facts.height_px,
             taken_on=taken_on,
             created_at=now,
+            location=location,
         )
 
     @property
     def keys(self) -> tuple[str, str]:
         return (self.file_key, self.thumbnail_key)
 
-    def can_be_deleted_by(self, user_id: uuid.UUID, role: AlbumRole) -> bool:
-        """El dueño borra todo; un editor, solo lo suyo (RN-54)."""
+    def can_be_changed_by(self, user_id: uuid.UUID, role: AlbumRole) -> bool:
+        """El dueño borra o cambia todo; un editor, solo lo suyo (RN-54, RN-83).
+
+        Las fotos de una cuenta eliminada (`uploaded_by` None) solo las toca el
+        dueño (RN-15).
+        """
         if role is AlbumRole.OWNER:
             return True
         return role is AlbumRole.EDITOR and self.uploaded_by == user_id

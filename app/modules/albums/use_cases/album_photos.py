@@ -164,7 +164,7 @@ class DeletePhoto:
         if access.role is AlbumRole.VIEWER:
             raise AlbumPermissionDeniedError
         photo = find_photo(self._photos, access.album.id, photo_id)
-        if not photo.can_be_deleted_by(user_id, access.role):
+        if not photo.can_be_changed_by(user_id, access.role):
             raise AlbumPermissionDeniedError
         self._photos.delete(photo.album_id, photo.id)
         self._unit_of_work.commit()

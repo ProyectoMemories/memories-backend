@@ -7,6 +7,8 @@ from app.shared.entities.errors import (
     InvalidRequestError,
     NotFoundError,
     PayloadTooLargeError,
+    ServiceUnavailableError,
+    TooManyRequestsError,
 )
 
 
@@ -123,6 +125,32 @@ class InvalidPhotoDateError(BusinessRuleError):
     # RN-55: mes y año obligatorios, día opcional; nunca en el futuro.
     code = "invalid_photo_date"
     message = "Elige una fecha válida que no esté en el futuro."
+
+
+class InvalidLocationError(BusinessRuleError):
+    # RN-84: nombre (1 a 150), latitud y longitud, los tres o ninguno.
+    code = "invalid_location"
+    message = "Elige un lugar de la lista o marca el punto en el mapa."
+
+
+class PlaceNotFoundError(NotFoundError):
+    # HU-24 (P2): en ese punto del mapa no hay nada con nombre.
+    code = "place_not_found"
+    message = "No encontramos un lugar con nombre en ese punto. Prueba con otro."
+
+
+class PlaceSearchUnavailableError(ServiceUnavailableError):
+    # HU-24: el buscador no respondió, está ocupado o no está configurado.
+    code = "place_search_unavailable"
+    message = (
+        "No pudimos buscar lugares ahora. Intenta de nuevo o marca el punto en el mapa."
+    )
+
+
+class TooManyPlaceSearchesError(TooManyRequestsError):
+    # HU-24 (P1): 10 búsquedas por minuto por cuenta.
+    code = "too_many_place_searches"
+    message = "Espera un momento antes de buscar otra vez."
 
 
 class CoverNotFoundError(NotFoundError):
