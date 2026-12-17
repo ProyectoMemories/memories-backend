@@ -924,24 +924,22 @@ Ajustes al implementar (2026-12-17):
 
 ## 13. A4d · Fecha flexible de las fotos
 
-Requisitos: HU-26 a HU-29 y P1 a P5 (borrador). **Cambia la `0001`** (modelo
-v1.9, D64): cada integrante recrea su base local. No cambia `.env.example`.
+Requisitos: HU-26 a HU-29 y P1 a P5 (aprobados el 2026-12-17 con D102: el
+año siempre va). **Cambia la `0001`** (modelo v1.9, D64): cada integrante
+recrea su base local. No cambia `.env.example`.
 
 ### 13.1 Modelo (P1)
 
 ```sql
-taken_on            date NULL,   -- RN-85: 1 de enero (año) o día 1 (mes)
-taken_on_precision  text NULL,   -- 'year' | 'month' | 'day'
+taken_on            date NOT NULL,  -- RN-85: 1 de enero (año) o día 1 (mes)
+taken_on_precision  text NOT NULL,  -- 'year' | 'month' | 'day'
 CONSTRAINT ck_photo_taken_on_precision
   CHECK (taken_on_precision IN ('year', 'month', 'day')),
-CONSTRAINT ck_photo_taken_on_pair
-  CHECK ((taken_on IS NULL) = (taken_on_precision IS NULL)),
 CONSTRAINT ck_photo_taken_on_first_day
   CHECK (taken_on_precision = 'day'
          OR (taken_on_precision = 'month' AND extract(day FROM taken_on) = 1)
          OR (taken_on_precision = 'year' AND extract(month FROM taken_on) = 1
-             AND extract(day FROM taken_on) = 1)
-         OR taken_on_precision IS NULL)
+             AND extract(day FROM taken_on) = 1))
 ```
 
 Salen `taken_on_day_known` y `ck_photo_unknown_day_first`; los comentarios
@@ -950,69 +948,56 @@ de columna y el documento del modelo en Drive pasan a v1.9.
 ### 13.2 Entidad
 
 `PhotoDate` pasa a `value: date` + `precision: DatePrecision` (`YEAR`,
-`MONTH`, `DAY`), y `Photo.taken_on` acepta `None` (sin fecha).
-`PhotoDate.of(year, month, day, today)`: año entre 1900 y el actual; mes
-solo con año; día solo con mes; nada en el futuro (un año o mes en curso
-vale). Todo null devuelve `None`. Errores: `InvalidPhotoDateError` (422).
+`MONTH`, `DAY`). `PhotoDate.of(year, month, day, today)`: año entre 1900 y
+el actual; mes solo con año; día solo con mes; nada en el futuro (el año o
+el mes en curso valen). Errores: `InvalidPhotoDateError` (422).
 
 ### 13.3 API (P2, P4)
 
 | Cambio | Antes | Ahora |
 |---|---|---|
-| `PhotoResponse` | `taken_on: date`, `day_known: bool` | `taken_on: date \| null`, `date_precision: "year" \| "month" \| "day" \| null` |
-| `POST …/photos` (multipart) | `year` y `month` obligatorios | `year`, `month` y `day` opcionales |
-| `PATCH …/photos/{id}` | los tres juntos; `day` null = sin día | si llega alguno, la fecha son los tres (los que faltan, null); los tres null = sin fecha |
+| `PhotoResponse` | `taken_on`, `day_known: bool` | `taken_on`, `date_precision: "year" \| "month" \| "day"` |
+| `POST …/photos` (multipart) | `year` y `month` obligatorios | `year` obligatorio; `month` y `day` opcionales |
+| `PATCH …/photos/{id}` | los tres juntos; `day` null = sin día | si llega alguno, la fecha son los tres (los que faltan, null); sin `year`, 422 |
 
-El 422 `invalid_photo_date` no cambia de código ni de texto.
+El 422 `invalid_photo_date` no cambia de código ni de texto. El orden y el
+cursor de la lista no cambian (P3).
 
-### 13.4 Orden y cursor (P3)
-
-`ORDER BY taken_on DESC NULLS LAST, created_at DESC, id DESC`. El
-`PhotoCursor` guarda `taken_on: date | None`; en el texto opaco, la fecha
-vacía es `""`. La página siguiente:
-
-- cursor con fecha: `(taken_on, created_at, id) < (…)` **o** `taken_on IS
-  NULL` (empiezan las sin fecha);
-- cursor sin fecha: `taken_on IS NULL AND (created_at, id) < (…)`.
-
-El índice `ix_photo_album_taken_on (album_id, taken_on)` sigue sirviendo:
-PostgreSQL lo recorre al revés con los null al final.
-
-### 13.5 Quitar los datos de la cámara (P5)
+### 13.4 Quitar los datos de la cámara (P5)
 
 `PillowPhotoInspector` ya abre cada imagen para el tipo, el tamaño y la
 miniatura. Suma `clean(data) -> bytes`: aplica la orientación
 (`ImageOps.exif_transpose`) y vuelve a guardar sin `exif` ni `xmp` (el
-perfil de color `icc` se conserva para no cambiar los colores; JPEG con `quality=95`, PNG y WebP sin pérdida). `UploadPhoto` y
-la portada subida guardan ese resultado; el ancho y el alto son los del
-archivo limpio. El tipo y el límite de 5 MB se revisan antes, sobre lo que
-mandó la persona.
+perfil de color `icc` se conserva para no cambiar los colores; JPEG con
+`quality=95`, PNG y WebP sin pérdida). `UploadPhoto` y la portada subida
+guardan ese resultado; el ancho y el alto son los del archivo limpio. El
+tipo y el límite de 5 MB se revisan antes, sobre lo que mandó la persona.
 
-### 13.6 Capas
+### 13.5 Capas
 
 | Capa | Cambia |
 |---|---|
-| Entidades | `PhotoDate`, `DatePrecision`, `Photo.taken_on` opcional |
-| Casos de uso | `UploadPhoto` (fecha opcional, archivo limpio), `UpdatePhoto` (P4), `PhotoCursor`, la portada subida (archivo limpio) |
-| Gateways | `PhotoRecord` (dos columnas), `SqlPhotoGateway.list_page` (orden y cursor) |
+| Entidades | `PhotoDate`, `DatePrecision` |
+| Casos de uso | `UploadPhoto` (fecha y archivo limpio), `UpdatePhoto` (P4), la portada subida (archivo limpio) |
+| Gateways | `PhotoRecord` (columna nueva) y el mapeo de `SqlPhotoGateway` |
 | Servicios | `PillowPhotoInspector.clean` |
-| Controllers y presenters | `photo_requests.py` (multipart y `PATCH`), `PhotoResponse`, `photo_cursor.py` |
+| Controllers y presenters | `photo_requests.py` (multipart y `PATCH`) y `PhotoResponse` |
 | Base | `0001` (v1.9) y `tests/db/test_constraints.py` |
 
-### 13.7 Pruebas
+### 13.6 Pruebas
 
-- Entidad: los cuatro niveles, mes sin año, día sin mes, año futuro, año
-  1899, mes en curso.
-- Base: los tres `CHECK` (pareja, primer día por nivel, valores).
-- Gateway contra PostgreSQL: el orden con fechas de los tres niveles y sin
-  fecha, y el cursor que cruza de "con fecha" a "sin fecha" sin repetir ni
-  saltar fotos.
-- API: subir sin fecha, solo año, mes y año; `PATCH` a cada nivel y a sin
-  fecha; 422 por mes sin año; permisos como A4b (RNF-02).
-- Archivo limpio: una foto JPEG con EXIF de GPS y orientación sale sin
-  EXIF, derecha y con el ancho y alto correctos; igual un PNG y un WebP.
+- Entidad: los tres niveles, sin año, mes sin año, día sin mes, año
+  futuro, año 1899, mes en curso.
+- Base: los `CHECK` (valores y primer día por nivel).
+- Gateway contra PostgreSQL: guarda y lee los tres niveles; el orden con
+  "2024", "marzo de 2024" y "12 de marzo de 2024".
+- API: subir con solo año y con mes y año; `PATCH` a cada nivel; 422 sin
+  año y por mes sin año; permisos como A4b (RNF-02).
+- Archivo limpio: un JPEG con EXIF de GPS y orientación sale sin EXIF,
+  derecho y con el ancho y alto correctos; igual un PNG y un WebP; el
+  perfil de color sigue.
 
-### 13.8 Riesgos
+### 13.7 Riesgos
 
 - **Cambiar el contrato** (`day_known` sale): la app de `main` deja de
   leer la fecha hasta que se fusione el PR del frontend. Los dos PR se
