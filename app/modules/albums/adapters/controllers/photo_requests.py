@@ -5,13 +5,10 @@ La fecha y el lugar los revisan las entidades (invalid_photo_date,
 invalid_location): aquí solo se arman los datos.
 """
 
-from typing import Self
-
 from fastapi import UploadFile
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.modules.albums.adapters.controllers.file_responses import read_upload
-from app.modules.albums.entities.errors import InvalidPhotoDateError
 from app.modules.albums.use_cases.album_photos import (
     DateParts,
     LocationParts,
@@ -26,9 +23,11 @@ class PhotoForm(BaseModel):
     """El multipart de subir: el archivo, la fecha y, si se quiere, el lugar."""
 
     file: UploadFile = Field(description="JPEG, PNG o WebP de hasta 5 MB")
-    year: int
-    month: int = Field(description="1 a 12")
-    day: int | None = Field(default=None, description="Opcional (RN-55)")
+    year: int = Field(description="Obligatorio, de 1900 al actual (RN-85)")
+    month: int | None = Field(
+        default=None, description="1 a 12; sin mes, solo el año (RN-85)"
+    )
+    day: int | None = Field(default=None, description="Opcional; pide el mes")
     location_name: str | None = Field(
         default=None,
         description="Lugar (HU-22): los tres campos juntos o ninguno (RN-84)",
@@ -53,7 +52,9 @@ class LocationRequest(BaseModel):
 
 
 class UpdatePhotoRequest(BaseModel):
-    """`year`, `month` y `day` van juntos (`day` null: sin día, RN-81).
+    """La fecha va completa (P4 de A4d): si llega `year`, `month` o `day`, la
+    fecha nueva son los tres y los que faltan cuentan como null (`month` null:
+    solo el año; `day` null: mes y año, RN-85). Sin año: invalid_photo_date.
     `location` null quita el lugar."""
 
     model_config = ConfigDict(extra="forbid")
@@ -63,21 +64,9 @@ class UpdatePhotoRequest(BaseModel):
     day: int | None = None
     location: LocationRequest | None = None
 
-    @model_validator(mode="after")
-    def _date_together(self) -> Self:
-        sent = self.model_fields_set & _DATE_FIELDS
-        if sent and (sent != _DATE_FIELDS or self.year is None or self.month is None):
-            # Un error de negocio y no de formato: mismo código que una fecha
-            # inválida (un solo código por regla).
-            raise InvalidPhotoDateError
-        return self
-
     def to_changes(self) -> PhotoChanges:
-        date = (
-            DateParts(self.year, self.month, self.day)
-            if self.year is not None and self.month is not None
-            else None
-        )
+        date_sent = bool(self.model_fields_set & _DATE_FIELDS)
+        date = DateParts(self.year, self.month, self.day) if date_sent else None
         location_sent = "location" in self.model_fields_set
         location = (
             LocationParts(

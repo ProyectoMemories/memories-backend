@@ -24,7 +24,7 @@ def test_el_dueno_sube_una_foto_sin_dia(
     assert response.status_code == 201, response.text
     body = response.json()
     assert body["taken_on"] == "2025-03-01"
-    assert body["day_known"] is False
+    assert body["date_precision"] == "month"
     assert (body["width_px"], body["height_px"]) == (960, 720)
     assert body["uploaded_by"] == {
         "first_name": "Ana",
@@ -41,7 +41,7 @@ def test_el_editor_sube_el_lector_no_y_un_ajeno_no_ve_el_album(
     date = {"year": "2024", "month": "2", "day": "29"}
     editor = scene.upload(scene.luis, PNG, date)
     assert editor.status_code == 201, editor.text
-    assert editor.json()["day_known"] is True
+    assert editor.json()["date_precision"] == "day"
 
     viewer = scene.upload(scene.maria)
     stranger = scene.upload(scene.pedro)
@@ -58,7 +58,7 @@ def test_rechaza_lo_que_no_es_imagen_lo_grande_y_la_fecha_mala(
     not_image = scene.upload(scene.ana, b"%PDF-1.7 no soy una foto")
     too_big = scene.upload(scene.ana, b"\xff" * (MAX_PHOTO_BYTES + 1))
     future = scene.upload(scene.ana, date={"year": "2999", "month": "1"})
-    no_month = scene.upload(scene.ana, date={"year": "2025"})
+    no_year = scene.upload(scene.ana, date={"month": "3"})
 
     assert (not_image.status_code, not_image.json()["code"]) == (
         422,
@@ -66,8 +66,17 @@ def test_rechaza_lo_que_no_es_imagen_lo_grande_y_la_fecha_mala(
     )
     assert (too_big.status_code, too_big.json()["code"]) == (413, "photo_too_large")
     assert (future.status_code, future.json()["code"]) == (422, "invalid_photo_date")
-    assert no_month.status_code == 422
+    assert no_year.status_code == 422  # el año siempre va (RN-85, D102)
     assert photo_storage.files == {}
+
+
+def test_sube_una_foto_solo_con_el_anio(scene: PhotoScene) -> None:
+    # RN-85 (D102): el año basta; se guarda el 1 de enero.
+    response = scene.upload(scene.ana, date={"year": "2019"})
+
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert (body["taken_on"], body["date_precision"]) == ("2019-01-01", "year")
 
 
 def test_todos_los_miembros_ven_la_lista_y_un_ajeno_no(scene: PhotoScene) -> None:

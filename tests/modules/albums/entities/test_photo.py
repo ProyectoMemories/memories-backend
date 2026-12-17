@@ -14,6 +14,7 @@ from app.modules.albums.entities.errors import (
 )
 from app.modules.albums.entities.photo import (
     MAX_PHOTO_BYTES,
+    DatePrecision,
     ImageFacts,
     Photo,
     PhotoDate,
@@ -41,13 +42,20 @@ def _photo(size_bytes: int = 1000, uploaded_by: uuid.UUID = ANA) -> Photo:
     )
 
 
-def test_sin_dia_guarda_el_1_y_dice_que_no_se_conoce() -> None:
+def test_sin_dia_guarda_el_1_y_el_nivel_mes() -> None:
     taken = PhotoDate.of(2026, 3, None, TODAY)
-    assert taken == PhotoDate(date(2026, 3, 1), day_known=False)
+    assert taken == PhotoDate(date(2026, 3, 1), DatePrecision.MONTH)
 
 
 def test_con_dia_lo_guarda_aunque_sea_el_1() -> None:
-    assert PhotoDate.of(2026, 1, 1, TODAY) == PhotoDate(date(2026, 1, 1), True)
+    taken = PhotoDate.of(2026, 1, 1, TODAY)
+    assert taken == PhotoDate(date(2026, 1, 1), DatePrecision.DAY)
+
+
+def test_solo_el_anio_guarda_el_1_de_enero() -> None:
+    # RN-85 (D102): el año basta.
+    taken = PhotoDate.of(2024, None, None, TODAY)
+    assert taken == PhotoDate(date(2024, 1, 1), DatePrecision.YEAR)
 
 
 @pytest.mark.parametrize(
@@ -59,18 +67,23 @@ def test_con_dia_lo_guarda_aunque_sea_el_1() -> None:
         (2025, 4, 31),
         (2026, 12, 16),  # mañana
         (2027, 1, None),  # el año que viene
-        (0, 5, None),
+        (2027, None, None),  # el año que viene, solo el año
+        (1899, None, None),  # antes de 1900
+        (None, 5, None),  # mes sin año
+        (None, None, None),  # sin fecha (D102)
+        (2024, None, 5),  # día sin mes
     ],
 )
 def test_rechaza_fechas_invalidas_o_futuras(
-    year: int, month: int, day: int | None
+    year: int | None, month: int | None, day: int | None
 ) -> None:
     with pytest.raises(InvalidPhotoDateError):
         PhotoDate.of(year, month, day, TODAY)
 
 
-def test_el_mes_en_curso_sin_dia_vale() -> None:
+def test_el_mes_y_el_anio_en_curso_valen() -> None:
     assert PhotoDate.of(2026, 12, None, TODAY).value == date(2026, 12, 1)
+    assert PhotoDate.of(2026, None, None, TODAY).value == date(2026, 1, 1)
 
 
 def test_crear_arma_claves_propias_del_album() -> None:

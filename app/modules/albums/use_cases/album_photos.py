@@ -61,16 +61,18 @@ class LocationParts:
 @dataclass(frozen=True)
 class NewPhoto:
     data: bytes
-    year: int
-    month: int
+    year: int | None
+    month: int | None  # sin mes: solo el año (RN-85)
     day: int | None
     location: LocationParts = LocationParts()  # sin partes: sin lugar
 
 
 @dataclass(frozen=True)
 class DateParts:
-    year: int
-    month: int
+    """La fecha nueva completa (P4 de A4d): lo que no vino es null."""
+
+    year: int | None
+    month: int | None
     day: int | None
 
 

@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -25,9 +26,14 @@ class LocationResponse(BaseModel):
 class PhotoResponse(BaseModel):
     id: uuid.UUID
     taken_on: date = Field(
-        description="Fecha de la foto; si day_known es false, el día es 1 (RN-62)."
+        description=(
+            "Fecha de la foto. Con date_precision year es el 1 de enero; con "
+            "month, el día 1 (RN-62, RN-85)."
+        )
     )
-    day_known: bool = Field(description="Si se conoce el día (RN-81).")
+    date_precision: Literal["year", "month", "day"] = Field(
+        description="Qué se conoce de la fecha: el año, mes y año, o el día (RN-85)."
+    )
     width_px: int
     height_px: int
     uploaded_by: PhotoUploaderResponse | None = Field(

@@ -246,22 +246,55 @@ def test_rechaza_fotos_invalidas(
     )
 
 
-def test_dia_desconocido_exige_el_dia_1(conn: psycopg.Connection) -> None:
-    # RN-62, RN-81: sin día se guarda el 1; con día, cualquiera (también el 1).
+def test_mes_sin_dia_exige_el_dia_1(conn: psycopg.Connection) -> None:
+    # RN-62, RN-85: con mes y año se guarda el 1; con día, cualquiera.
     owner_id = new_user(conn)
     photo_id = new_photo(conn, new_album(conn, owner_id), owner_id)
     assert_violates(
         conn,
-        "ck_photo_unknown_day_first",
+        "ck_photo_taken_on_first_day",
         "UPDATE photo SET taken_on = '2026-03-15' WHERE id = %s",
         (photo_id,),
     )
     conn.execute(
-        "UPDATE photo SET taken_on = '2026-03-15', taken_on_day_known = true "
+        "UPDATE photo SET taken_on = '2026-03-15', taken_on_precision = 'day' "
         "WHERE id = %s",
         (photo_id,),
     )
     conn.execute("UPDATE photo SET taken_on = '2026-01-01' WHERE id = %s", (photo_id,))
+
+
+def test_solo_anio_exige_el_1_de_enero(conn: psycopg.Connection) -> None:
+    # RN-85 (D102): con solo el año se guarda el 1 de enero.
+    owner_id = new_user(conn)
+    photo_id = new_photo(conn, new_album(conn, owner_id), owner_id)
+    assert_violates(
+        conn,
+        "ck_photo_taken_on_first_day",
+        "UPDATE photo SET taken_on_precision = 'year' WHERE id = %s",
+        (photo_id,),
+    )
+    conn.execute(
+        "UPDATE photo SET taken_on = '2026-01-01', taken_on_precision = 'year' "
+        "WHERE id = %s",
+        (photo_id,),
+    )
+
+
+def test_nivel_de_la_fecha_valido(conn: psycopg.Connection) -> None:
+    # RN-85: solo year, month o day; nunca vacío (D102).
+    owner_id = new_user(conn)
+    photo_id = new_photo(conn, new_album(conn, owner_id), owner_id)
+    assert_violates(
+        conn,
+        "ck_photo_taken_on_precision",
+        "UPDATE photo SET taken_on_precision = 'week' WHERE id = %s",
+        (photo_id,),
+    )
+    with pytest.raises(psycopg.errors.NotNullViolation), conn.transaction():
+        conn.execute(
+            "UPDATE photo SET taken_on_precision = NULL WHERE id = %s", (photo_id,)
+        )
 
 
 def test_borrar_foto_respeta_las_reglas(conn: psycopg.Connection) -> None:

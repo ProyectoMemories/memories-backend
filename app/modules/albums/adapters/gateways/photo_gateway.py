@@ -24,6 +24,7 @@ from app.modules.albums.adapters.gateways.orm_models import (
     PhotoRecord,
 )
 from app.modules.albums.entities.photo import (
+    DatePrecision,
     Photo,
     PhotoDate,
     PhotoLocation,
@@ -157,7 +158,7 @@ def _editable(photo: Photo) -> dict[str, object]:
     location = photo.location
     return {
         "taken_on": photo.taken_on.value,
-        "taken_on_day_known": photo.taken_on.day_known,
+        "taken_on_precision": photo.taken_on.precision.value,
         "location_name": location.name if location else None,
         "latitude": location.latitude if location else None,
         "longitude": location.longitude if location else None,
@@ -175,7 +176,7 @@ def _to_entity(record: PhotoRecord) -> Photo:
         size_bytes=record.size_bytes,
         width_px=record.width_px,
         height_px=record.height_px,
-        taken_on=PhotoDate(record.taken_on, record.taken_on_day_known),
+        taken_on=PhotoDate(record.taken_on, DatePrecision(record.taken_on_precision)),
         created_at=record.created_at,
         location=_location(record),
     )

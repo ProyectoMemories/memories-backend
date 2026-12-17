@@ -1,7 +1,7 @@
 """Fotos del álbum (RF-11, A4a).
 
 Reglas: RN-37 a RN-39 (formato y tamaño), RN-54 y RN-83 (quién borra y quién
-cambia), RN-55, RN-62 y RN-81 (la fecha y si se conoce el día), RN-35 y RN-84
+cambia), RN-55, RN-62 y RN-85 (la fecha y su nivel), RN-35 y RN-84
 (el lugar, A4b). El tipo real lo revisa la API con el
 contenido del archivo, no con lo que dice el cliente (D98).
 """
@@ -40,26 +40,47 @@ def check_photo_size(size_bytes: int) -> None:
         raise PhotoTooLargeError
 
 
+MIN_PHOTO_YEAR = 1900  # P2 de A4d: como la rueda de la app
+
+
+class DatePrecision(StrEnum):
+    """Lo que la persona dio de la fecha (RN-85): el año siempre (D102)."""
+
+    YEAR = "year"
+    MONTH = "month"
+    DAY = "day"
+
+
 @dataclass(frozen=True)
 class PhotoDate:
-    """Mes y año obligatorios, día opcional (RN-55).
+    """Año obligatorio; mes y día opcionales (RN-85, D102).
 
-    Sin día se guarda el día 1 y `day_known` queda en False (RN-62, RN-81).
+    Se guarda una sola fecha (RN-62): con solo el año, el 1 de enero; con mes
+    y año, el día 1. `precision` dice qué mostrar.
     """
 
     value: date
-    day_known: bool
+    precision: DatePrecision
 
     @classmethod
-    def of(cls, year: int, month: int, day: int | None, today: date) -> "PhotoDate":
-        if not 1 <= month <= 12 or not 1 <= year <= today.year:
+    def of(
+        cls, year: int | None, month: int | None, day: int | None, today: date
+    ) -> "PhotoDate":
+        if year is None or not MIN_PHOTO_YEAR <= year <= today.year:
+            raise InvalidPhotoDateError
+        if month is None:
+            if day is not None:
+                raise InvalidPhotoDateError
+            return cls(date(year, 1, 1), DatePrecision.YEAR)
+        if not 1 <= month <= 12:
             raise InvalidPhotoDateError
         if day is not None and not 1 <= day <= calendar.monthrange(year, month)[1]:
             raise InvalidPhotoDateError
         value = date(year, month, day or 1)
         if value > today:
             raise InvalidPhotoDateError
-        return cls(value, day_known=day is not None)
+        precision = DatePrecision.MONTH if day is None else DatePrecision.DAY
+        return cls(value, precision)
 
 
 def coordinate(value: float | Decimal, limit: int) -> Decimal:

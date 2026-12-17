@@ -1,6 +1,6 @@
-"""Esquema inicial: modelo físico v1.8 (D53, D56, D64, D92, D94, D98).
+"""Esquema inicial: modelo físico v1.9 (D53, D56, D64, D92, D94, D98, D102).
 
-El SQL de cada sección es una copia literal de memories-physical-v1.8.sql
+El SQL de cada sección es una copia literal de memories-physical-v1.9.sql
 (Drive, carpeta "Proyecto Recuerdos"), sin el BEGIN/COMMIT: Alembic maneja la
 transacción. Se escribe a mano y no con --autogenerate porque este no reproduce
 los triggers, `ON DELETE SET NULL (columna)` ni todos los CHECK (CLAUDE.md §8).
@@ -273,8 +273,8 @@ CREATE TABLE photo (
   size_bytes    integer       NOT NULL,
   width_px      integer       NOT NULL,
   height_px     integer       NOT NULL,
-  taken_on      date          NOT NULL,        -- RN-55, RN-62: day 1 when only month and year are known
-  taken_on_day_known boolean  NOT NULL,        -- RN-81, D98: false = only month and year
+  taken_on      date          NOT NULL,        -- RN-62, RN-85: Jan 1 when only the year is known, day 1 when only month and year
+  taken_on_precision text     NOT NULL,        -- RN-85, D102: 'year', 'month' or 'day'
   location_name text,
   latitude      numeric(9,6),
   longitude     numeric(9,6),
@@ -297,8 +297,15 @@ CREATE TABLE photo (
     CHECK ((latitude IS NULL) = (longitude IS NULL)),
   CONSTRAINT ck_photo_location_name_not_blank
     CHECK (location_name IS NULL OR btrim(location_name) <> ''),
-  CONSTRAINT ck_photo_unknown_day_first
-    CHECK (taken_on_day_known OR extract(day FROM taken_on) = 1)               -- RN-62, RN-81
+  CONSTRAINT ck_photo_taken_on_precision
+    CHECK (taken_on_precision IN ('year', 'month', 'day')),                     -- RN-85
+  CONSTRAINT ck_photo_taken_on_first_day
+    CHECK (CASE taken_on_precision
+             WHEN 'month' THEN extract(day FROM taken_on) = 1
+             WHEN 'year'  THEN extract(month FROM taken_on) = 1
+                               AND extract(day FROM taken_on) = 1
+             ELSE true
+           END)                                                                 -- RN-62, RN-85
 );
 CREATE INDEX ix_photo_album_taken_on ON photo (album_id, taken_on);          -- album calendar (RN-61); also serves FK album_id
 CREATE INDEX ix_photo_uploaded_by    ON photo (uploaded_by);
@@ -477,9 +484,9 @@ COMMENT ON COLUMN album.base_category IS
 COMMENT ON COLUMN album.custom_category IS
   'Custom category written by the owner, max 50 characters. Exactly one of base_category or custom_category is set (RN-63).';
 COMMENT ON COLUMN photo.taken_on IS
-  'Date the photo was taken. If only month and year are known, day 1 is stored and hidden from the user (RN-55, RN-62).';
-COMMENT ON COLUMN photo.taken_on_day_known IS
-  'True when the user gave the day; false when only month and year are known and taken_on is day 1 (RN-81, D98).';
+  'Date the photo was taken. The year is always known; with only the year, January 1 is stored; with only month and year, day 1. The app shows only what is known (RN-62, RN-85).';
+COMMENT ON COLUMN photo.taken_on_precision IS
+  'What the user gave: year, month (and year) or day (full date). Replaces taken_on_day_known (RN-85, D102).';
 COMMENT ON COLUMN photo.updated_at IS
   'Last edit of the photo data (date or location). Editing a photo never changes memories already generated (RN-58).';
 COMMENT ON COLUMN album_member.updated_at IS

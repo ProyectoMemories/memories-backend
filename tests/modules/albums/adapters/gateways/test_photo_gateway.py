@@ -24,6 +24,7 @@ from app.modules.albums.entities.album import (
     Category,
 )
 from app.modules.albums.entities.photo import (
+    DatePrecision,
     ImageFacts,
     Photo,
     PhotoDate,
@@ -34,7 +35,7 @@ from app.modules.albums.use_cases.photo_ports import PhotoCursor
 
 NOW = datetime(2026, 12, 15, 15, 0, tzinfo=UTC)
 FACTS = ImageFacts(PhotoType.JPEG, 800, 600)
-MARCH = PhotoDate(date(2025, 3, 1), day_known=False)
+MARCH = PhotoDate(date(2025, 3, 1), DatePrecision.MONTH)
 
 
 @pytest.fixture
@@ -153,10 +154,10 @@ def test_sin_la_cuenta_que_la_subio_el_autor_queda_vacio(
 def test_lista_por_fecha_y_luego_la_ultima_subida_en_paginas(
     gateway: SqlPhotoGateway, album: Album, ana: uuid.UUID
 ) -> None:
-    old = _photo(gateway, album, ana, PhotoDate(date(2020, 1, 5), day_known=True))
+    old = _photo(gateway, album, ana, PhotoDate(date(2020, 1, 5), DatePrecision.DAY))
     first = _photo(gateway, album, ana, MARCH, NOW)
     second = _photo(gateway, album, ana, MARCH, NOW + timedelta(minutes=1))
-    newest = _photo(gateway, album, ana, PhotoDate(date(2026, 1, 9), True))
+    newest = _photo(gateway, album, ana, PhotoDate(date(2026, 1, 9), DatePrecision.DAY))
 
     page1 = gateway.list_of(album.id, 2, None)
     page2 = gateway.list_of(album.id, 2, PhotoCursor.after(page1[-1].photo))
@@ -165,6 +166,26 @@ def test_lista_por_fecha_y_luego_la_ultima_subida_en_paginas(
     ids = [view.photo.id for view in page1 + page2]
     assert ids == [newest.id, second.id, first.id, old.id]
     assert page3 == []
+
+
+def test_guarda_el_nivel_y_lo_mas_detallado_va_antes(
+    gateway: SqlPhotoGateway, album: Album, ana: uuid.UUID
+) -> None:
+    # RN-85, HU-27: "2024" es el 1 de enero y "marzo de 2024", el 1 de marzo.
+    year = _photo(gateway, album, ana, PhotoDate(date(2024, 1, 1), DatePrecision.YEAR))
+    month = _photo(
+        gateway, album, ana, PhotoDate(date(2024, 3, 1), DatePrecision.MONTH)
+    )
+    day = _photo(gateway, album, ana, PhotoDate(date(2024, 3, 12), DatePrecision.DAY))
+
+    views = gateway.list_of(album.id, 10, None)
+
+    assert [view.photo.id for view in views] == [day.id, month.id, year.id]
+    assert [view.photo.taken_on.precision for view in views] == [
+        DatePrecision.DAY,
+        DatePrecision.MONTH,
+        DatePrecision.YEAR,
+    ]
 
 
 def test_la_pagina_siguiente_sigue_aunque_borren_la_foto_del_cursor(
@@ -273,7 +294,7 @@ def test_update_cambia_fecha_y_lugar_y_la_vista_lo_trae(
     photo = _photo(gateway, album, ana)
     gateway.find(album.id, photo.id)  # la sesión ya la tiene cargada
     edited = replace(
-        photo, taken_on=PhotoDate(date(2020, 1, 9), day_known=True), location=CUSCO
+        photo, taken_on=PhotoDate(date(2020, 1, 9), DatePrecision.DAY), location=CUSCO
     )
 
     gateway.update(edited)

@@ -936,10 +936,12 @@ taken_on_precision  text NOT NULL,  -- 'year' | 'month' | 'day'
 CONSTRAINT ck_photo_taken_on_precision
   CHECK (taken_on_precision IN ('year', 'month', 'day')),
 CONSTRAINT ck_photo_taken_on_first_day
-  CHECK (taken_on_precision = 'day'
-         OR (taken_on_precision = 'month' AND extract(day FROM taken_on) = 1)
-         OR (taken_on_precision = 'year' AND extract(month FROM taken_on) = 1
-             AND extract(day FROM taken_on) = 1))
+  CHECK (CASE taken_on_precision
+           WHEN 'month' THEN extract(day FROM taken_on) = 1
+           WHEN 'year'  THEN extract(month FROM taken_on) = 1
+                             AND extract(day FROM taken_on) = 1
+           ELSE true   -- un valor inválido lo rechaza ck_photo_taken_on_precision
+         END)
 ```
 
 Salen `taken_on_day_known` y `ck_photo_unknown_day_first`; los comentarios

@@ -69,7 +69,7 @@ class PhotoRecord(Base):
     width_px: Mapped[int]
     height_px: Mapped[int]
     taken_on: Mapped[date]
-    taken_on_day_known: Mapped[bool]
+    taken_on_precision: Mapped[str]
     # El lugar (RN-84): los tres o ninguno; lo revisa PhotoLocation.
     location_name: Mapped[str | None]
     latitude: Mapped[Decimal | None]

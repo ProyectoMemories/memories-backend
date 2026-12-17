@@ -591,7 +591,7 @@ fotos JPEG, PNG o WebP de tu PC.
 
 1. **Con la editora:** `POST /api/v1/albums/{id}/photos` con `file`,
    `year=2025` y `month=3` (sin `day`): **201** con `taken_on` `2025-03-01`
-   y `day_known` `false` (RN-55, RN-81), las medidas y `uploaded_by`. En la
+   y `date_precision` `month` (RN-62, RN-85), las medidas y `uploaded_by`. En la
    consola de MinIO (http://localhost:9011), el bucket `memories-photos`
    tiene `albums/{id}/photos/…` y su `…-thumb.jpg`.
 2. Sube otra con la dueña y `day=29`. Un PDF renombrado a `.jpg`: **422**
@@ -653,9 +653,10 @@ acepta una consulta por segundo para todos: busca con calma.
    tres: se sube sin lugar (`location` `null`).
 5. **Cambiar, con la editora y su foto:** `PATCH …/photos/{photo_id}` con
    `{"year": 2020, "month": 1, "day": null}`: **200** con `taken_on`
-   `2020-01-01` y `day_known` `false`. `{"location": null}` quita el lugar;
-   lo que no mandas no cambia. Solo `{"year": 2020}`: **422**
-   `invalid_photo_date` (la fecha va completa).
+   `2020-01-01` y `date_precision` `month`. `{"location": null}` quita el
+   lugar; lo que no mandas no cambia. La fecha va completa (A4d, P4): solo
+   `{"year": 2020}` deja "2020" (`date_precision` `year`); `{"month": 5}`
+   sin año: **422** `invalid_photo_date`.
 6. **Permisos (RN-83):** la editora con una foto de la dueña, o la lectora:
    **403** `album_permission_denied`. La dueña cambia cualquiera. La cuenta
    que no es miembro: **404**.
