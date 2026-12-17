@@ -101,7 +101,7 @@ diseño (§12) aprobados el 2026-12-17.
 - [x] `SqlPhotoGateway` lee y guarda el lugar; `update` · tests contra PostgreSQL
 - [x] `PATCH` de la foto, lugar en el multipart y `location` en `PhotoResponse` · tests de la API por rol (RNF-02)
 - [x] Puertos `Geocoder` y `PlaceCache`; `SearchPlaces` y `ReversePlace` con caché y tope global · tests con dobles
-- [ ] `NominatimGeocoder` (urllib) y `RedisPlaceCache` · tests con un servidor HTTP falso y contra Redis
+- [x] `NominatimGeocoder` (urllib) y `RedisPlaceCache` · tests con un servidor HTTP falso y contra Redis
 - [ ] `/places` y `/places/reverse`, límite por cuenta y configuración (`GEOCODER_*`) · tests de la API
 - [ ] README, `.env.example`, guía del backend en Drive y Lista de requisitos (RF-18 y RF-11 en curso)
 - [ ] Prueba manual en `/docs` contra el Docker local
