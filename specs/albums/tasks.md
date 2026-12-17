@@ -93,9 +93,9 @@ Rama `feat/albums-photos`. **Cambia la `0001`** (modelo v1.8, D98) y
 
 Rama `feat/albums-location`. **No cambia la `0001`.** Cambia
 `.env.example` (`GEOCODER_BASE_URL`, `GEOCODER_CONTACT`). Requisitos y
-diseño (§12) en revisión.
+diseño (§12) aprobados el 2026-12-17.
 
-- [ ] D99 en el 01, RN-83 y RN-84 en el 05 (al aprobar)
+- [x] D99 en el 01, RN-83 y RN-84 en el 05 (al aprobar)
 - [ ] `PhotoLocation` y `Photo.location`; `Place`; errores nuevos · tests de la entidad
 - [ ] `can_change_photo`; `UpdatePhoto` y el lugar en `UploadPhoto` · tests con dobles
 - [ ] `SqlPhotoGateway` lee y guarda el lugar; `update` · tests contra PostgreSQL

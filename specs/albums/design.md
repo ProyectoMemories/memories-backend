@@ -786,7 +786,7 @@ frameworks/clean_up_storage.py  el comando
 
 ## 12. A4b · Lugar de las fotos y editar la fecha
 
-Requisitos: HU-22 a HU-25 y P1 a P5 (en revisión). **No cambia la `0001`**:
+Requisitos: HU-22 a HU-25 y P1 a P5 (aprobados el 2026-12-17). **No cambia la `0001`**:
 las columnas de lugar y `updated_at` ya están en `photo` (v1.8).
 `.env.example` suma `GEOCODER_BASE_URL` y `GEOCODER_CONTACT`.
 

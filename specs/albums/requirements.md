@@ -40,7 +40,7 @@ Entregas (un PR del backend y luego uno del frontend por cada una, D78):
   - **A4a · Fotos y portada** (RF-11 y la portada de RF-06): subir, ver y
     borrar fotos y elegir la portada. Aprobada (D97, D98).
   - **A4b · Ubicación y mapa** (RF-18, RN-34, RN-35) y editar la fecha y el
-    lugar de una foto. En revisión (abajo).
+    lugar de una foto. Aprobado el 2026-12-17 (abajo).
   - **A4c · Descargar fotos** (RF-28, RN-40). [PENDIENTE]
 - **A5 · Descripciones** (RF-10, RN-36, RN-54, RN-64). [PENDIENTE]
 
@@ -498,9 +498,9 @@ Como persona invitada, quiero ver a qué álbum me invitan y entrar.
   mapa del álbum); el buscador lo consulta **la API**, no la app; la fecha y
   el lugar los cambian **quien subió la foto y el dueño**, como para
   borrarla.
-- Reglas nuevas, a registrar en el 05 al aprobar: **RN-83** (quién cambia la
-  fecha y el lugar) y **RN-84** (el lugar son las tres cosas juntas). D99 en
-  el 01 con P1 a P5.
+- Reglas nuevas, registradas en el 05: **RN-83** (quién cambia la fecha y
+  el lugar) y **RN-84** (el lugar son las tres cosas juntas). D99 en el 01
+  con P1 a P5.
 - Modelo: **no cambia**. `photo` ya tiene `location_name`, `latitude`,
   `longitude` (con `ck_photo_latitude`, `ck_photo_longitude`,
   `ck_photo_coordinates_pair` y `ck_photo_location_name_not_blank`) y
@@ -508,7 +508,7 @@ Como persona invitada, quiero ver a qué álbum me invitan y entrar.
 - `.env.example` suma `GEOCODER_BASE_URL` y `GEOCODER_CONTACT` (P1).
 - Fuera de A4b: un mapa con todas las fotos del álbum, buscar álbumes por
   lugar (RF-19), leer el lugar del EXIF (D59, RF-33) y descargar (A4c).
-- Estado: **en revisión**.
+- Estado: **aprobado** por Victor el 2026-12-17 (P1 a P5 sin cambios).
 
 ### HU-22 Ponerle lugar a una foto al subirla (RF-18, RN-35, RN-55)
 
@@ -570,7 +570,7 @@ Como persona invitada, quiero ver a qué álbum me invitan y entrar.
 
 ### Propuestas de A4b (P1 a P5)
 
-- **P1 · Cómo busca la API.** [PROPUESTA] La API le pregunta a Nominatim
+- **P1 · Cómo busca la API.** [DECIDIDO] La API le pregunta a Nominatim
   (el buscador gratuito de OpenStreetMap) por `GET /api/v1/places?q=` y
   `GET /api/v1/places/reverse?lat=&lon=`. Su política pide:
   - identificarse con un contacto real: `GEOCODER_CONTACT` en `.env`
@@ -585,12 +585,12 @@ Como persona invitada, quiero ver a qué álbum me invitan y entrar.
   puede cambiar por otro servidor compatible sin tocar el código (D63, la
   misma idea que S3). Para la versión pública, el volumen permitido es un
   pendiente del lanzamiento.
-- **P2 · Tocar el mapa.** [PROPUESTA] Como en el mockup ("También puedes
+- **P2 · Tocar el mapa.** [DECIDIDO] Como en el mockup ("También puedes
   tocar el mapa para marcar el punto"), la persona puede tocar el mapa; la
   app pide `places/reverse` para ponerle nombre, y si no hay nombre ahí, se
   ve "Lugar sin nombre" y no se puede guardar hasta elegir otro punto o
   buscar. Así RN-35 (nombre siempre) se cumple.
-- **P3 · Mapa en la app.** [PROPUESTA] Lo dibuja la app con `flutter_map`
+- **P3 · Mapa en la app.** [DECIDIDO] Lo dibuja la app con `flutter_map`
   y las teselas de `tile.openstreetmap.org`, que pide atribución ("©
   colaboradores de OpenStreetMap", como el mockup) y no permite uso masivo.
   En el MVP y en local alcanza; con usuarios reales quizá haga falta otro
@@ -598,12 +598,12 @@ Como persona invitada, quiero ver a qué álbum me invitan y entrar.
   presupuesto no se elige ahora). El servidor de teselas ve la IP de quien
   mira el mapa y la zona: se dirá en la política de privacidad (pendiente
   legal ya abierto). La API no entrega teselas.
-- **P4 · Editar con `PATCH`.** [PROPUESTA] `PATCH
+- **P4 · Editar con `PATCH`.** [DECIDIDO] `PATCH
   /api/v1/albums/{id}/photos/{photo_id}` con `year`, `month`, `day` y
   `location` (objeto o `null`), mandando solo lo que cambia, como el `PATCH`
   del álbum. La fecha va completa (los tres a la vez) para no dejarla a
   medias.
-- **P5 · Nombre que se guarda.** [PROPUESTA] La app guarda el nombre corto
+- **P5 · Nombre que se guarda.** [DECIDIDO] La app guarda el nombre corto
   y la región que la persona eligió ("Machu Picchu, Cusco"), hasta 150
   caracteres, no la dirección completa de Nominatim (que puede tener calle
   y código postal y es más de lo que la foto necesita).
