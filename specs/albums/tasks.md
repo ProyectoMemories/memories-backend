@@ -119,5 +119,5 @@ Rama `feat/albums-flexible-date`. **Cambia la `0001`** (v1.9). No cambia
 - [x] `SqlPhotoGateway` guarda y lee el nivel · tests contra PostgreSQL
 - [x] `PillowPhotoInspector.clean` en fotos y portada (P5) · tests con archivos con EXIF
 - [x] Multipart, `PATCH` y `PhotoResponse` · tests de la API por rol (RNF-02)
-- [ ] README, guía del backend en Drive y Lista de requisitos (RF-11 y RF-33 en curso)
+- [x] README, guía del backend en Drive y Lista de requisitos (RF-11 y RF-33 en curso)
 - [ ] Prueba manual en `/docs` contra el Docker local
