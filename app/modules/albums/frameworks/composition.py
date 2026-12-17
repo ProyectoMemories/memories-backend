@@ -76,6 +76,7 @@ class AlbumsUseCaseFactory:
         places: PlaceServices,
     ) -> None:
         self._places = places
+        self._session = session
         self._albums = SqlAlbumGateway(session)
         self._photos = SqlPhotoGateway(session)
         self._storage = storage
@@ -192,12 +193,20 @@ class AlbumsUseCaseFactory:
         return UpdatePhoto(self._albums, self._photos, self._unit_of_work, self._clock)
 
     def search_places(self) -> SearchPlaces:
+        self._release_connection()
         places = self._places
         return SearchPlaces(places.geocoder, places.cache, places.turns)
 
     def reverse_place(self) -> ReversePlace:
+        self._release_connection()
         places = self._places
         return ReversePlace(places.geocoder, places.cache, places.turns)
+
+    def _release_connection(self) -> None:
+        """Buscar lugares no usa la base y puede tardar segundos (turno y
+        Nominatim): la conexión que tomó la autenticación vuelve al pool antes
+        de esperar, para no dejar al resto de la API sin conexiones."""
+        self._session.close()
 
     def set_cover_photo(self) -> SetCoverPhoto:
         return SetCoverPhoto(self._albums, self._photos, self._cover_changer())

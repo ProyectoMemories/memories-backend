@@ -1,11 +1,13 @@
 """Caché de las respuestas del buscador de lugares: 24 h (D99 P1).
 
 En Redis, compartida por todos los procesos; si Redis no responde, en la
-memoria del proceso, como el límite de intentos (D77). La clave es un hash
-de la búsqueda: lo que alguien buscó no queda legible en Redis.
+memoria del proceso, como el límite de intentos (D77). La clave es un HMAC
+de la búsqueda con SECRET_KEY: lo que alguien buscó no queda legible en Redis
+ni se puede averiguar probando textos sin esa clave.
 """
 
 import hashlib
+import hmac
 import json
 import logging
 import time
@@ -65,6 +67,7 @@ class RedisPlaceCache:
         self,
         client: redis.Redis,
         fallback: InMemoryPlaceCache,
+        secret: bytes,
         ttl_seconds: int = TTL_SECONDS,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -72,13 +75,14 @@ class RedisPlaceCache:
         self._fallback = fallback
         self._ttl = ttl_seconds
         self._clock = clock
+        self._secret = secret
         self._redis_paused_until = 0.0
 
     def get(self, key: str) -> list[Place] | None:
         if self._paused():
             return self._fallback.get(key)
         try:
-            raw = self._client.get(_redis_key(key))
+            raw = self._client.get(self._redis_key(key))
         except redis.RedisError as error:
             self._pause(error)
             return self._fallback.get(key)
@@ -95,10 +99,14 @@ class RedisPlaceCache:
             return
         data = json.dumps([_to_json(place) for place in places])
         try:
-            self._client.set(_redis_key(key), data, ex=self._ttl)
+            self._client.set(self._redis_key(key), data, ex=self._ttl)
         except redis.RedisError as error:
             self._pause(error)
             self._fallback.put(key, places)
+
+    def _redis_key(self, key: str) -> str:
+        digest = hmac.new(self._secret, key.encode(), hashlib.sha256).hexdigest()
+        return KEY_PREFIX + digest
 
     def _paused(self) -> bool:
         return self._clock() < self._redis_paused_until
@@ -110,10 +118,6 @@ class RedisPlaceCache:
             PAUSE_AFTER_FAILURE_SECONDS,
             error,
         )
-
-
-def _redis_key(key: str) -> str:
-    return KEY_PREFIX + hashlib.sha256(key.encode()).hexdigest()
 
 
 def _to_json(place: Place) -> dict[str, str]:

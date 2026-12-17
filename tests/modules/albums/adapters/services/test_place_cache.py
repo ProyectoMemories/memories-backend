@@ -10,10 +10,10 @@ from app.modules.albums.adapters.services.place_cache import (
     PAUSE_AFTER_FAILURE_SECONDS,
     InMemoryPlaceCache,
     RedisPlaceCache,
-    _redis_key,
 )
 from app.modules.albums.entities.place import Place
 
+SECRET = b"clave-de-prueba"
 LIMA = Place("Lima", "Lima, Perú", Decimal("-12.046400"), Decimal("-77.042800"))
 
 
@@ -50,32 +50,36 @@ def test_en_memoria_al_llenarse_sale_la_mas_vieja() -> None:
 def test_en_redis_guarda_con_vencimiento_y_sin_la_busqueda_legible(
     redis_client: redis.Redis,
 ) -> None:
-    cache = RedisPlaceCache(redis_client, InMemoryPlaceCache())
+    cache = RedisPlaceCache(redis_client, InMemoryPlaceCache(), SECRET)
     key = _key()
 
     cache.put(key, [LIMA])
 
     assert cache.get(key) == [LIMA]
-    name = _redis_key(key)
+    name = cache._redis_key(key)
     assert name.startswith(KEY_PREFIX) and "prueba" not in name
+    other = RedisPlaceCache(redis_client, InMemoryPlaceCache(), b"otra-clave")
+    assert other._redis_key(key) != name  # sin la clave no se reconstruye
     assert 0 < redis_client.ttl(name) <= 24 * 60 * 60
     redis_client.delete(name)
 
 
 def test_una_lista_vacia_tambien_se_guarda(redis_client: redis.Redis) -> None:
-    cache = RedisPlaceCache(redis_client, InMemoryPlaceCache())
+    cache = RedisPlaceCache(redis_client, InMemoryPlaceCache(), SECRET)
     key = _key()
     cache.put(key, [])
     assert cache.get(key) == []
-    redis_client.delete(_redis_key(key))
+    redis_client.delete(cache._redis_key(key))
 
 
 def test_algo_raro_en_redis_se_ignora(redis_client: redis.Redis) -> None:
-    cache = RedisPlaceCache(redis_client, InMemoryPlaceCache())
+    cache = RedisPlaceCache(redis_client, InMemoryPlaceCache(), SECRET)
     key = _key()
-    redis_client.set(_redis_key(key), '[{"name": "x", "latitude": "nada"}]', ex=60)
+    redis_client.set(
+        cache._redis_key(key), '[{"name": "x", "latitude": "nada"}]', ex=60
+    )
     assert cache.get(key) is None
-    redis_client.delete(_redis_key(key))
+    redis_client.delete(cache._redis_key(key))
 
 
 class DownRedis:
@@ -97,7 +101,7 @@ def test_sin_redis_usa_la_memoria_y_hace_una_pausa() -> None:
     down = DownRedis()
     clock = Clock()
     fallback = InMemoryPlaceCache()
-    cache = RedisPlaceCache(down, fallback, clock=clock)  # type: ignore[arg-type]
+    cache = RedisPlaceCache(down, fallback, SECRET, clock=clock)  # type: ignore[arg-type]
 
     cache.put("search:lima", [LIMA])
     assert cache.get("search:lima") == [LIMA]  # en pausa: ni lo intenta

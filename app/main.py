@@ -12,6 +12,7 @@ from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from typing import Any, Literal
 
+import redis
 from fastapi import BackgroundTasks, Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -60,10 +61,9 @@ class HealthResponse(BaseModel):
 
 # Invitaciones a álbumes por cuenta y por minuto (D96, P5).
 INVITATIONS_PER_MINUTE = 10
-# Búsquedas de lugares por cuenta y consultas al buscador para toda la API:
-# Nominatim acepta como mucho 1 por segundo (D99 P1).
+# Búsquedas de lugares por cuenta (D99 P1). El turno de 1 consulta por
+# segundo al buscador lo arma albums/frameworks/places.py.
 PLACE_SEARCHES_PER_MINUTE = 10
-GEOCODER_QUERIES_PER_SECOND = 1
 APP_VERSION = "0.1.0"
 
 
@@ -108,22 +108,25 @@ def create_app(
     )
     app.state.settings = settings
     app.state.sessionmaker = create_sessionmaker(settings.database_url)
-    app.state.rate_limiter = _build_rate_limiter(settings)
+    # Un solo cliente de Redis para todos los contadores y la caché (D77).
+    redis_client = (
+        connect_redis(settings.redis_url.get_secret_value())
+        if settings.redis_url is not None
+        else None
+    )
+    app.state.rate_limiter = _build_rate_limiter(redis_client)
     # Otro contador: las invitaciones se cuentan por cuenta y con otro tope (D96).
     app.state.invitation_rate_limiter = _build_rate_limiter(
-        settings, limit=INVITATIONS_PER_MINUTE
+        redis_client, limit=INVITATIONS_PER_MINUTE
     )
     app.state.place_search_rate_limiter = _build_rate_limiter(
-        settings, limit=PLACE_SEARCHES_PER_MINUTE
+        redis_client, limit=PLACE_SEARCHES_PER_MINUTE
     )
     app.state.email_sender = email_sender
     app.state.auth_module = AuthModule(settings, email_sender)
     app.state.users_module = UsersModule()
     app.state.photo_storage = photo_storage or build_photo_storage(settings)
-    geocoder_turns = _build_rate_limiter(
-        settings, limit=GEOCODER_QUERIES_PER_SECOND, window_seconds=1
-    )
-    places = build_place_services(settings, geocoder_turns, APP_VERSION, geocoder)
+    places = build_place_services(settings, redis_client, APP_VERSION, geocoder)
     app.state.albums_module = AlbumsModule(
         settings.web_app_origin, app.state.photo_storage, places
     )
@@ -144,22 +147,16 @@ def create_app(
     return app
 
 
-def _build_rate_limiter(
-    settings: Settings, limit: int = 5, window_seconds: int = 60
-) -> RateLimit:
+def _build_rate_limiter(redis_client: redis.Redis | None, limit: int = 5) -> RateLimit:
     """Redis si hay REDIS_URL (conteo común a todos los procesos, D77).
 
-    `limit` intentos por ventana: 5 por minuto por IP en auth (D62-F), 10 por
-    minuto por cuenta para invitar (D96) y buscar lugares, y 1 por segundo
-    para todas las consultas al buscador de lugares (D99).
+    `limit` intentos por minuto: 5 por IP en auth (D62-F) y 10 por cuenta para
+    invitar (D96) y buscar lugares (D99).
     """
-    in_memory = InMemoryRateLimiter(limit=limit, window_seconds=window_seconds)
-    if settings.redis_url is None:
+    in_memory = InMemoryRateLimiter(limit=limit)
+    if redis_client is None:
         return in_memory
-    client = connect_redis(settings.redis_url.get_secret_value())
-    return RedisRateLimiter(
-        client, fallback=in_memory, limit=limit, window_seconds=window_seconds
-    )
+    return RedisRateLimiter(redis_client, fallback=in_memory, limit=limit)
 
 
 def _configure_app_logging() -> None:

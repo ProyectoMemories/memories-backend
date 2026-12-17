@@ -8,6 +8,7 @@ cuenta. Endpoints `def`: urllib es síncrono y la espera del turno también.
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Request
+from pydantic import StringConstraints
 
 from app.modules.albums.adapters.controllers.dependencies import (
     CurrentUser,
@@ -56,7 +57,9 @@ def search_places(
     use_cases: UseCases,
     q: Annotated[
         str,
-        Query(min_length=2, max_length=100, examples=["Machu Picchu"]),
+        # 2 a 100 caracteres sin contar los espacios de los bordes (§12.2).
+        StringConstraints(strip_whitespace=True, min_length=2, max_length=100),
+        Query(examples=["Machu Picchu"]),
     ],
 ) -> PlaceListResponse:
     """Hasta 5 lugares de OpenStreetMap, en español si existe. Se busca al

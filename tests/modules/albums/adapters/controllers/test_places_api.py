@@ -81,6 +81,8 @@ def test_el_buscador_caido_es_503(
     [
         {"q": "a"},
         {"q": "x" * 101},
+        {"q": "   "},
+        {"q": " a "},
         {},
     ],
 )
@@ -125,3 +127,26 @@ def test_la_busqueda_11_del_minuto_es_429_por_cuenta(
     assert eleventh.json()["code"] == "too_many_place_searches"
     assert int(eleventh.headers["Retry-After"]) >= 1
     assert other.status_code == 200
+
+
+def test_lo_mal_formado_no_cuenta_para_el_limite(
+    db_client: TestClient, ana: Tokens
+) -> None:
+    for _ in range(12):
+        bad = db_client.get(PLACES, params={"q": "  a  "}, headers=bearer(ana))
+        assert bad.status_code == 422
+    ok = db_client.get(PLACES, params={"q": "Cusco"}, headers=bearer(ana))
+    assert ok.status_code == 200
+
+
+def test_mientras_busca_no_ocupa_una_conexion_de_base(
+    db_client: TestClient, ana: Tokens, geocoder: FakeGeocoder
+) -> None:
+    pool = db_client.app.state.sessionmaker.kw["bind"].pool  # type: ignore[attr-defined]
+    seen: list[int] = []
+    geocoder.on_call = lambda: seen.append(pool.checkedout())
+
+    db_client.get(PLACES, params={"q": "Cusco"}, headers=bearer(ana))
+    db_client.get(f"{PLACES}/reverse", params={"lat": 1, "lon": 1}, headers=bearer(ana))
+
+    assert seen == [0, 0]

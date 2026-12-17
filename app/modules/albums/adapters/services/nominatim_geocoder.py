@@ -8,6 +8,7 @@ autocompletar (la app busca al tocar "Buscar").
 Los registros nunca llevan lo que la persona buscó ni el punto que tocó.
 """
 
+import http.client
 import json
 import logging
 import urllib.error
@@ -16,7 +17,11 @@ import urllib.request
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from app.modules.albums.entities.errors import PlaceSearchUnavailableError
+from app.modules.albums.entities.errors import (
+    InvalidLocationError,
+    PlaceSearchUnavailableError,
+)
+from app.modules.albums.entities.photo import coordinate
 from app.modules.albums.entities.place import Place
 
 TIMEOUT_SECONDS = 5
@@ -28,6 +33,18 @@ _LOCALITY = ("city", "town", "village", "hamlet", "municipality", "suburb")
 _REGION = ("state", "region", "province", "county")
 
 logger = logging.getLogger(__name__)
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Una redirección es un error: así nunca se termina en otro esquema
+    (ftp://) u otro servidor que el de GEOCODER_BASE_URL."""
+
+    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+
+# Sin proxies del entorno (HTTP_PROXY) y sin seguir redirecciones.
+_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect)
 
 
 class NominatimGeocoder:
@@ -81,11 +98,16 @@ class NominatimGeocoder:
             headers={"User-Agent": self._user_agent, "Accept": "application/json"},
         )
         try:
-            with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310
+            with _OPENER.open(request, timeout=TIMEOUT_SECONDS) as response:
                 body = response.read(MAX_RESPONSE_BYTES + 1)
         except urllib.error.HTTPError as error:
             raise self._unreadable(f"respondió {error.code} en /{path}") from error
-        except (urllib.error.URLError, TimeoutError, OSError) as error:
+        except (
+            urllib.error.URLError,
+            TimeoutError,
+            OSError,
+            http.client.HTTPException,
+        ) as error:
             raise self._unreadable(f"no respondió en /{path}: {error}") from error
         if len(body) > MAX_RESPONSE_BYTES:
             raise self._unreadable(f"respuesta de más de 1 MB en /{path}")
@@ -99,11 +121,12 @@ class NominatimGeocoder:
             return None
         name = _name(item)
         try:
-            latitude = Decimal(str(item["lat"]))
-            longitude = Decimal(str(item["lon"]))
-        except (KeyError, InvalidOperation):
+            # Con los mismos rangos y 6 decimales que el lugar de una foto.
+            latitude = coordinate(Decimal(str(item["lat"])), 90)
+            longitude = coordinate(Decimal(str(item["lon"])), 180)
+        except (KeyError, InvalidOperation, InvalidLocationError):
             return None
-        if not name or not latitude.is_finite() or not longitude.is_finite():
+        if not name:
             return None
         return Place(name, _detail(item.get("address"), name), latitude, longitude)
 

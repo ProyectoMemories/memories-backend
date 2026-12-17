@@ -1,5 +1,6 @@
 """Doble del buscador de lugares (A4b): nunca se llama a Nominatim en pruebas."""
 
+from collections.abc import Callable
 from decimal import Decimal
 
 from app.modules.albums.entities.errors import PlaceSearchUnavailableError
@@ -19,6 +20,7 @@ class FakeGeocoder:
         self.searches: list[str] = []
         self.reverses = 0
         self.failing = False
+        self.on_call: Callable[[], None] | None = None  # se llama en cada consulta
 
     def search(self, query: str) -> list[Place]:
         self._check()
@@ -31,5 +33,7 @@ class FakeGeocoder:
         return self.places[0] if self.places else None
 
     def _check(self) -> None:
+        if self.on_call is not None:
+            self.on_call()
         if self.failing:
             raise PlaceSearchUnavailableError

@@ -53,6 +53,7 @@ class Reply:
     status: int = 200
     body: bytes = b"[]"
     delay: float = 0
+    headers: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -77,6 +78,8 @@ def server() -> Iterator[FakeNominatim]:
             time.sleep(fake.reply.delay)
             self.send_response(fake.reply.status)
             self.send_header("Content-Type", "application/json")
+            for name, value in fake.reply.headers.items():
+                self.send_header(name, value)
             self.end_headers()
             self.wfile.write(fake.reply.body)
 
@@ -109,8 +112,8 @@ def test_busca_en_espanol_identificandose_y_arma_nombre_y_detalle(
         Place(
             "Machu Picchu",
             "Aguas Calientes, Cusco, Perú",
-            Decimal("-13.1631412"),
-            Decimal("-72.5449629"),
+            Decimal("-13.163141"),  # 6 decimales, como el lugar de una foto
+            Decimal("-72.544963"),
         )
     ]
     path, params, agent = server.requests[0]
@@ -204,3 +207,28 @@ def test_sin_contacto_no_llama_y_avisa_una_vez(
 def test_solo_acepta_http(url: str) -> None:
     with pytest.raises(ValueError, match="GEOCODER_BASE_URL"):
         NominatimGeocoder(url, "a@b.pe", "0.1.0")
+
+
+def test_no_sigue_redirecciones(server: FakeNominatim) -> None:
+    server.reply = Reply(status=302, headers={"Location": "ftp://otro/archivo"})
+    with pytest.raises(PlaceSearchUnavailableError):
+        _geocoder(server).search("cusco")
+    assert len(server.requests) == 1
+
+
+def test_una_respuesta_cortada_es_503(server: FakeNominatim) -> None:
+    server.reply = Reply(body=b"[{", headers={"Content-Length": "1000"})
+    with pytest.raises(PlaceSearchUnavailableError):
+        _geocoder(server).search("cusco")
+
+
+def test_descarta_coordenadas_fuera_del_mapa(server: FakeNominatim) -> None:
+    server.answer(
+        [
+            {**MACHU_PICCHU, "lat": "1e999"},
+            {**MACHU_PICCHU, "lon": "-181"},
+            MACHU_PICCHU,
+        ]
+    )
+    [place] = _geocoder(server).search("x")
+    assert place.latitude == Decimal("-13.163141")

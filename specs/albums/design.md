@@ -874,12 +874,22 @@ Ajustes al implementar (2026-12-17):
 - El multipart de subir pasa a un modelo de formulario (`PhotoForm`) con el
   archivo, la fecha y el lugar: con un parámetro por campo eran 10 y el
   límite de Clean Code es 8. Los campos se llaman igual.
-- El tope global (1 por segundo) usa el mismo `RateLimit` de shared (Redis o
-  memoria) con una ventana de 1 s. `check_rate_limit` acepta el error a
-  lanzar, para el código `too_many_place_searches`.
-- La caché guarda la clave en hash (lo que alguien buscó no queda legible en
-  Redis) y también guarda "sin resultados". El punto del mapa se guarda
-  redondeado a 4 decimales (unos 10 m).
+- El tope global (1 por segundo) es un turno en Redis (`RedisTurns`: `SET NX
+  PX 1000` y, si está tomado, se espera lo que da `PTTL`). Una ventana fija
+  dejaría salir dos consultas seguidas en el borde entre dos segundos. Sin
+  Redis, la ventana deslizante en memoria de shared. `check_rate_limit`
+  acepta el error a lanzar, para el código `too_many_place_searches`.
+- La caché guarda la clave como HMAC con `SECRET_KEY` (lo que alguien buscó
+  no queda legible en Redis ni se averigua probando textos) y también guarda
+  "sin resultados". El punto del mapa se guarda redondeado a 4 decimales
+  (unos 10 m).
+- `/places` suelta la conexión de base (la tomó la autenticación) antes de
+  esperar el turno y a Nominatim: si no, 15 búsquedas lentas dejarían a la
+  API sin conexiones. `q` se mide sin los espacios de los bordes; mal
+  formado da 422 antes de contar para el límite.
+- `NominatimGeocoder` no sigue redirecciones ni usa los proxies del entorno,
+  y descarta lugares con coordenadas fuera del mapa. La API crea un solo
+  cliente de Redis para los contadores, el turno y la caché.
 - `SqlPhotoGateway.update` cambia la fila por el ORM y no con `UPDATE`
   directo: así la sesión no se queda con la foto vieja y la respuesta trae
   el cambio.
