@@ -10,8 +10,10 @@ from app.modules.albums.entities.photo import MAX_PHOTO_BYTES
 from tests.modules.albums.adapters.controllers.album_accounts import ALBUMS
 from tests.modules.albums.adapters.controllers.photo_accounts import (
     PNG,
+    STORED_PNG,
     PhotoScene,
 )
+from tests.modules.albums.adapters.services.images import camera_photo
 from tests.modules.albums.use_cases.photo_fakes import FakePhotoStorage
 from tests.modules.users.adapters.controllers.accounts import bearer
 
@@ -93,6 +95,20 @@ def test_todos_los_miembros_ven_la_lista_y_un_ajeno_no(scene: PhotoScene) -> Non
     assert stranger.status_code == 404
 
 
+def test_el_archivo_guardado_no_trae_el_gps_ni_la_camara(scene: PhotoScene) -> None:
+    photo = scene.uploaded(scene.luis, camera_photo())
+
+    original = scene.api.get(
+        f"{scene.photos}/{photo}/file", headers=bearer(scene.maria)
+    )
+
+    assert original.status_code == 200
+    assert original.content[:2] == b"\xff\xd8"
+    assert b"Exif" not in original.content  # ni GPS ni marca (RN-86)
+    assert b"xmpmeta" not in original.content
+    assert b"MarcaDeTelefono" not in original.content
+
+
 def test_un_cursor_inventado_es_400(scene: PhotoScene) -> None:
     response = scene.api.get(
         scene.photos, headers=bearer(scene.ana), params={"cursor": "no-es-mio"}
@@ -110,7 +126,7 @@ def test_entrega_el_archivo_y_la_miniatura_con_cache(scene: PhotoScene) -> None:
     thumbnail = scene.api.get(f"{scene.photos}/{photo}/thumbnail", headers=headers)
 
     assert original.status_code == 200
-    assert original.content == PNG
+    assert original.content == STORED_PNG
     assert original.headers["content-type"] == "image/png"
     assert original.headers["cache-control"] == "private, max-age=3600"
     assert original.headers["x-content-type-options"] == "nosniff"

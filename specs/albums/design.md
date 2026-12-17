@@ -971,9 +971,11 @@ cursor de la lista no cambian (P3).
 miniatura. Suma `clean(data) -> bytes`: aplica la orientación
 (`ImageOps.exif_transpose`) y vuelve a guardar sin `exif` ni `xmp` (el
 perfil de color `icc` se conserva para no cambiar los colores; JPEG con
-`quality=95`, PNG y WebP sin pérdida). `UploadPhoto` y la portada subida
-guardan ese resultado; el ancho y el alto son los del archivo limpio. El
-tipo y el límite de 5 MB se revisan antes, sobre lo que mandó la persona.
+`quality=95`, WebP también con calidad 95 y PNG sin pérdida). Si el
+archivo limpio pasa de 5 MB baja a 90 y a 85; si aun así no cabe, 413.
+`UploadPhoto` y la portada subida guardan ese resultado y `size_bytes` es su
+peso; el ancho y el alto no cambian (la orientación ya se contaba). El tipo y
+el límite de 5 MB se revisan antes, sobre lo que mandó la persona.
 
 ### 13.5 Capas
 

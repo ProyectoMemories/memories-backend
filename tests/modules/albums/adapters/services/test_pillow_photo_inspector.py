@@ -12,9 +12,14 @@ from app.modules.albums.adapters.services.pillow_photo_inspector import (
 )
 from app.modules.albums.entities.errors import UnsupportedPhotoTypeError
 from app.modules.albums.entities.photo import ImageFacts, PhotoType
-from tests.modules.albums.adapters.services.images import image_bytes
+from tests.modules.albums.adapters.services.images import (
+    GPS_IFD,
+    camera_photo,
+    image_bytes,
+)
 
 inspector = PillowPhotoInspector()
+_ORIENTATION_TAG = 0x0112
 
 
 @pytest.mark.parametrize(
@@ -97,3 +102,36 @@ def test_la_miniatura_sale_girada_y_un_png_transparente_va_sobre_blanco() -> Non
     clear = _open(inspector.thumbnail(image_bytes("PNG", mode="RGBA")))
     red, green, blue = clear.getpixel((10, 10))  # type: ignore[misc]
     assert min(red, green, blue) > 240
+
+
+# ─── Quitar los datos de la cámara (RN-86, P5 de A4d) ──────────────────────
+
+
+@pytest.mark.parametrize("image_format", ["JPEG", "PNG", "WEBP"])
+def test_limpiar_quita_gps_marca_y_xmp_y_deja_la_foto_derecha(
+    image_format: str,
+) -> None:
+    original = camera_photo(image_format)
+    assert GPS_IFD in _open(original).getexif()  # el test parte de una foto con GPS
+
+    clean = inspector.clean(original)
+
+    image = _open(clean)
+    assert image.format == image_format
+    assert len(image.getexif()) == 0
+    assert "xmp" not in image.info and b"xmpmeta" not in clean
+    assert b"MarcaDeTelefono" not in clean
+    assert image.size == (48, 64)  # la orientación ya se aplicó
+    assert inspector.inspect(clean) == inspector.inspect(original)
+
+
+@pytest.mark.parametrize("image_format", ["JPEG", "PNG", "WEBP"])
+def test_limpiar_conserva_el_perfil_de_color(image_format: str) -> None:
+    clean = _open(inspector.clean(camera_photo(image_format)))
+    assert clean.info.get("icc_profile")
+
+
+def test_limpiar_un_png_transparente_lo_deja_transparente() -> None:
+    clean = _open(inspector.clean(image_bytes("PNG", mode="RGBA")))
+    assert clean.mode == "RGBA"
+    assert clean.getpixel((10, 10))[3] == 0  # type: ignore[index]

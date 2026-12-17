@@ -18,7 +18,12 @@ from app.modules.albums.use_cases.album_cover import (
     SetCoverPhoto,
     UploadCover,
 )
-from tests.modules.albums.use_cases.photo_fakes import JPEG, NOT_AN_IMAGE, PNG
+from tests.modules.albums.use_cases.photo_fakes import (
+    CLEANED,
+    JPEG,
+    NOT_AN_IMAGE,
+    PNG,
+)
 from tests.modules.albums.use_cases.photo_scene import Photos
 
 
@@ -49,7 +54,7 @@ def test_el_dueno_elige_una_foto_y_todos_la_ven(covers: Covers) -> None:
     detail = covers.set_photo.execute(p.owner, p.album, photo.id)
 
     assert detail.album.cover == AlbumCover(photo_id=photo.id)
-    assert covers.get.execute(p.viewer, p.album).data == JPEG
+    assert covers.get.execute(p.viewer, p.album).data == JPEG + CLEANED
 
 
 def test_sube_una_imagen_que_no_queda_entre_las_fotos(covers: Covers) -> None:
@@ -59,7 +64,8 @@ def test_sube_una_imagen_que_no_queda_entre_las_fotos(covers: Covers) -> None:
 
     cover = detail.album.cover
     assert cover is not None and cover.upload_key is not None
-    assert covers.get.execute(p.editor, p.album).content_type == "image/png"
+    shown = covers.get.execute(p.editor, p.album)
+    assert (shown.data, shown.content_type) == (PNG + CLEANED, "image/png")  # RN-86
     assert p.gateway.photos == {}
 
 

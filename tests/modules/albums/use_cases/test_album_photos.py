@@ -21,7 +21,12 @@ from app.modules.albums.entities.photo import (
     DatePrecision,
 )
 from app.modules.albums.use_cases.photo_ports import StorageError
-from tests.modules.albums.use_cases.photo_fakes import JPEG, NOT_AN_IMAGE, PNG
+from tests.modules.albums.use_cases.photo_fakes import (
+    CLEANED,
+    JPEG,
+    NOT_AN_IMAGE,
+    PNG,
+)
 from tests.modules.albums.use_cases.photo_scene import Photos
 
 # ─── Subir (HU-17) ─────────────────────────────────────────────────────────
@@ -35,7 +40,9 @@ def test_el_editor_sube_y_queda_con_archivo_y_miniatura(photos: Photos) -> None:
     assert photo.taken_on.value == date(2026, 3, 1)
     assert photo.taken_on.precision is DatePrecision.MONTH
     assert view.uploader is not None and view.uploader.first_name == "Ana"
-    assert photos.storage.files[photo.file_key][0].content_type == "image/png"
+    stored = photos.storage.files[photo.file_key][0]
+    assert (stored.data, stored.content_type) == (PNG + CLEANED, "image/png")
+    assert photo.size_bytes == len(PNG + CLEANED)  # lo guardado, no lo subido
     assert photos.storage.files[photo.thumbnail_key][0].data == b"thumb:P"
 
 
@@ -153,7 +160,7 @@ def test_cualquier_miembro_ve_el_archivo_y_la_miniatura(photos: Photos) -> None:
         photos.viewer, photos.album, photo.id, thumbnail=True
     )
 
-    assert (full.data, full.content_type) == (JPEG, "image/jpeg")
+    assert (full.data, full.content_type) == (JPEG + CLEANED, "image/jpeg")
     assert thumb.data == b"thumb:J"
 
 

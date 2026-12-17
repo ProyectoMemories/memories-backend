@@ -7,6 +7,7 @@ from tests.modules.albums.adapters.controllers.album_accounts import ALBUMS
 from tests.modules.albums.adapters.controllers.photo_accounts import (
     JPEG,
     PNG,
+    STORED_JPEG,
     PhotoScene,
 )
 from tests.modules.albums.use_cases.photo_fakes import FakePhotoStorage
@@ -41,7 +42,7 @@ def test_el_dueno_elige_una_foto_y_todos_la_ven(scene: PhotoScene) -> None:
     for tokens in (scene.ana, scene.luis, scene.maria):
         cover = scene.api.get(scene.cover, headers=bearer(tokens))
         assert cover.status_code == 200
-        assert cover.content == JPEG
+        assert cover.content == STORED_JPEG
     [listed] = scene.api.get(ALBUMS, headers=bearer(scene.maria)).json()["items"]
     assert listed["cover"] == "photo"
 
@@ -92,7 +93,7 @@ def test_subir_una_portada_reemplaza_la_anterior_y_quitarla_la_borra(
     assert second.status_code == 200
     assert len(photo_storage.files) == 1  # la anterior se borró (D97)
     cover = scene.api.get(scene.cover, headers=bearer(scene.maria))
-    assert cover.content == JPEG
+    assert cover.content == STORED_JPEG
 
     removed = scene.api.delete(scene.cover, headers=bearer(scene.ana))
     assert removed.status_code == 204

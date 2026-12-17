@@ -110,17 +110,18 @@ class UploadPhoto:
             raise AlbumPermissionDeniedError
         check_photo_size(len(new.data))
         facts = self._inspector.inspect(new.data)
+        data = self._inspector.clean(new.data)  # sin GPS ni cámara (RN-86)
         now = self._clock()
         photo = Photo.create(
             album_id=access.album.id,
             uploaded_by=user_id,
             facts=facts,
-            size_bytes=len(new.data),
+            size_bytes=len(data),
             taken_on=PhotoDate.of(new.year, new.month, new.day, now.date()),
             now=now,
             location=new.location.to_location(),
         )
-        self._store(photo, new.data)
+        self._store(photo, data)
         view = self._photos.view(photo.album_id, photo.id)
         if view is None:  # alguien la borró justo después de subirla
             raise PhotoNotFoundError

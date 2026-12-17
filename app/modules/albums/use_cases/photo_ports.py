@@ -133,3 +133,9 @@ class PhotoInspector(Protocol):
     def thumbnail(self, data: bytes) -> bytes:
         """Miniatura JPEG de lado largo 480 px (D98)."""
         ...
+
+    def clean(self, data: bytes) -> bytes:
+        """La misma foto, derecha y sin datos de la cámara (RN-86): sin EXIF
+        ni XMP, con su perfil de color. Lanza PhotoTooLargeError si al
+        guardarla limpia no cabe en el límite."""
+        ...
