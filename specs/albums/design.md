@@ -784,3 +784,110 @@ frameworks/clean_up_storage.py  el comando
 - **CI:** las pruebas de S3 necesitan MinIO en el job de pytest (hoy solo
   está en el de docker-compose).
 
+## 12. A4b · Lugar de las fotos y editar la fecha
+
+Requisitos: HU-22 a HU-25 y P1 a P5 (en revisión). **No cambia la `0001`**:
+las columnas de lugar y `updated_at` ya están en `photo` (v1.8).
+`.env.example` suma `GEOCODER_BASE_URL` y `GEOCODER_CONTACT`.
+
+### 12.1 Endpoints
+
+| Método y ruta | Quién | Respuesta |
+|---|---|---|
+| `POST /api/v1/albums/{album_id}/photos` (multipart, suma `location_name?`, `latitude?`, `longitude?`) | Dueño o editor | 201 `PhotoResponse` |
+| `PATCH /api/v1/albums/{album_id}/photos/{photo_id}` `{"year", "month", "day", "location"}` (todo opcional) | Quien la subió o el dueño (RN-83) | 200 `PhotoResponse` |
+| `GET /api/v1/places?q=` | Con sesión | 200 `{"items": [PlaceResponse]}` (hasta 5) |
+| `GET /api/v1/places/reverse?lat=&lon=` | Con sesión | 200 `PlaceResponse` o 404 `place_not_found` |
+
+- `PhotoResponse` suma `location`: `null` o `{"name", "latitude",
+  "longitude"}`. La lista de fotos lo trae sin otra consulta.
+- `PlaceResponse`: `name` ("Machu Picchu"), `detail` ("Aguas Calientes,
+  Cusco, Perú"), `latitude`, `longitude`. `name` sale de `name` de
+  Nominatim o, si viene vacío, del primer tramo de `display_name`; `detail`,
+  de `address` (localidad, región, país), sin calle ni código postal (P5).
+- En el `PATCH`, `year`, `month` y `day` van juntos: si llega uno sin los
+  otros, 422 `invalid_photo_date`. `"day": null` es "sin día" (RN-81).
+  `"location": null` quita el lugar; no mandar `location` lo deja igual. El
+  cuerpo vacío responde la foto sin cambios.
+- En el multipart, los tres campos de lugar van juntos o ninguno (RN-84).
+- Errores nuevos: 422 `invalid_location`, 404 `place_not_found`, 429
+  `too_many_place_searches` (con `Retry-After`), 503
+  `place_search_unavailable`.
+
+### 12.2 Buscar (P1)
+
+1. El controller valida `q` (2 a 100 caracteres después de `strip`) o
+   `lat`/`lon` (rangos) y aplica el límite por cuenta con
+   `check_rate_limit` (10 por minuto, clave `place_search:{user_id}`, como
+   las invitaciones, D96).
+2. `SearchPlaces` normaliza la búsqueda (minúsculas y espacios simples) y
+   la busca en la caché (`PlaceCache`: Redis con 24 h, en memoria si Redis
+   no está, D77). Si está, la devuelve sin llamar a Nominatim.
+3. Si no, pide turno al tope global (`RedisRateLimiter` con 1 por segundo,
+   clave `geocoder`). Si toca esperar menos de 2 s, espera; si es más, 503
+   `place_search_unavailable`.
+4. `NominatimGeocoder` llama a `{GEOCODER_BASE_URL}/search?q=…&format=jsonv2
+   &addressdetails=1&limit=5&accept-language=es` (o `/reverse?lat=&lon=
+   &format=jsonv2&zoom=18`) con `User-Agent: Memories/{versión}
+   ({GEOCODER_CONTACT})` y 5 s de espera máxima. Con `urllib.request` de la
+   librería estándar: es un `GET` simple y no hace falta una dependencia
+   nueva. Los endpoints son `def` (síncronos), como los de fotos.
+5. Se guarda en la caché y se responde. Un error de red, un 4xx o 5xx de
+   Nominatim o una respuesta que no se entiende: 503, registrado con su
+   causa (sin la búsqueda de la persona en el registro).
+
+Sin `GEOCODER_CONTACT`, la API arranca igual, pero buscar responde 503 y se
+registra el motivo una vez: sin contacto, Nominatim puede bloquear.
+
+### 12.3 Editar (P4)
+
+`UpdatePhoto` busca la foto con `find_photo` (A4a), revisa el permiso con
+la misma regla que `DeletePhoto` (RN-83), arma la fecha con `PhotoDate` y
+el lugar con `PhotoLocation`, y guarda con `SqlPhotoGateway.update`. El
+trigger de D64 pone `updated_at`.
+
+### 12.4 Capas
+
+```
+entities/photo.py               PhotoLocation (nombre 1 a 150, latitud, longitud, 6 decimales); Photo.location
+entities/place.py               Place (name, detail, latitude, longitude)
+entities/errors.py              InvalidLocationError, PlaceNotFoundError, PlaceSearchUnavailableError
+use_cases/photo_ports.py        PhotoGateway.update
+use_cases/place_ports.py        Geocoder (search, reverse), PlaceCache
+use_cases/album_photos.py       UploadPhoto con lugar; UpdatePhoto
+use_cases/search_places.py      SearchPlaces, ReversePlace (caché y tope global)
+adapters/services/nominatim_geocoder.py NominatimGeocoder (urllib)
+adapters/services/place_cache.py        RedisPlaceCache y InMemoryPlaceCache
+adapters/controllers/place_controller.py /places y /places/reverse
+adapters/controllers/photo_controller.py el PATCH y el lugar al subir
+adapters/presenters/photo_responses.py  LocationResponse; place_responses.py
+```
+
+`photo_access.py` gana `can_change_photo` (quien la subió o el dueño), que
+usan `DeletePhoto` y `UpdatePhoto`, para que la regla viva en un solo lugar.
+
+### 12.5 Pruebas
+
+- Entidad: `PhotoLocation` (a medias, fuera de rango, nombre vacío o largo,
+  redondeo a 6 decimales).
+- Casos de uso con dobles: `UpdatePhoto` por rol (dueño, editor con lo suyo
+  y lo ajeno, lector, foto de cuenta eliminada); `SearchPlaces` con caché
+  (la segunda búsqueda no llama al doble), tope global y error del doble →
+  503.
+- `NominatimGeocoder` con un servidor HTTP falso local (respuesta real
+  guardada de Nominatim, error 500, JSON roto, tiempo agotado). **Las
+  pruebas nunca llaman a Nominatim de verdad** (su política y el CI).
+- API: subir con lugar, `PATCH` por rol (tres cuentas y una ajena, RNF-02),
+  `places` sin sesión (401), 422, 429 por cuenta.
+
+### 12.6 Riesgos
+
+- **Política de Nominatim:** 1 consulta por segundo para todos los
+  usuarios. Con la caché y el tope por cuenta alcanza en el MVP; con más
+  uso hará falta otro servidor (`GEOCODER_BASE_URL` lo permite sin tocar
+  el código). Va a "Pendientes para el lanzamiento".
+- **Contacto:** `GEOCODER_CONTACT` no va al repo (cada uno el suyo en
+  `.env`). El correo oficial es un pendiente.
+- **Privacidad:** la búsqueda sale de la API, no del teléfono: Nominatim no
+  ve a cada persona. Las teselas del mapa sí (P3, en la app).
+

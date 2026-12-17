@@ -40,7 +40,7 @@ Entregas (un PR del backend y luego uno del frontend por cada una, D78):
   - **A4a · Fotos y portada** (RF-11 y la portada de RF-06): subir, ver y
     borrar fotos y elegir la portada. Aprobada (D97, D98).
   - **A4b · Ubicación y mapa** (RF-18, RN-34, RN-35) y editar la fecha y el
-    lugar de una foto. [PENDIENTE]
+    lugar de una foto. En revisión (abajo).
   - **A4c · Descargar fotos** (RF-28, RN-40). [PENDIENTE]
 - **A5 · Descripciones** (RF-10, RN-36, RN-54, RN-64). [PENDIENTE]
 
@@ -480,4 +480,131 @@ Como persona invitada, quiero ver a qué álbum me invitan y entrar.
   `taken_on_day_known boolean NOT NULL` a `photo` en una v1.8 del modelo
   (D64: se edita la `0001` y cada uno recrea su base local). Si no, se
   acepta que el día 1 siempre se muestre como mes y año.
+
+---
+
+## A4b · Lugar de las fotos y editar la fecha
+
+- Requisitos: RF-18 (ubicación de cada foto en un mapa) y la parte de RF-11
+  que faltaba (cambiar la fecha y el lugar después de subir).
+- Reglas: RN-34 (mapa de OpenStreetMap), RN-35 (latitud, longitud y nombre;
+  el buscador exige su atribución y limita las consultas), RN-55 (fecha y
+  lugar van en cada foto), RN-62 y RN-81 (fecha), RN-05 (permisos), RN-15
+  (cuenta eliminada).
+- Decisiones: D59 (la ubicación nunca se guarda sin que la persona la
+  confirme; no se lee del EXIF), D60, D64 (la fecha y el lugar se editan
+  después de subir: `photo.updated_at`), D93, D97 y D98.
+- Respuestas de Victor del 2026-12-16: el mapa se ve solo en "Foto" (no hay
+  mapa del álbum); el buscador lo consulta **la API**, no la app; la fecha y
+  el lugar los cambian **quien subió la foto y el dueño**, como para
+  borrarla.
+- Reglas nuevas, a registrar en el 05 al aprobar: **RN-83** (quién cambia la
+  fecha y el lugar) y **RN-84** (el lugar son las tres cosas juntas). D99 en
+  el 01 con P1 a P5.
+- Modelo: **no cambia**. `photo` ya tiene `location_name`, `latitude`,
+  `longitude` (con `ck_photo_latitude`, `ck_photo_longitude`,
+  `ck_photo_coordinates_pair` y `ck_photo_location_name_not_blank`) y
+  `updated_at` con su trigger (D64). No se toca la `0001`.
+- `.env.example` suma `GEOCODER_BASE_URL` y `GEOCODER_CONTACT` (P1).
+- Fuera de A4b: un mapa con todas las fotos del álbum, buscar álbumes por
+  lugar (RF-19), leer el lugar del EXIF (D59, RF-33) y descargar (A4c).
+- Estado: **en revisión**.
+
+### HU-22 Ponerle lugar a una foto al subirla (RF-18, RN-35, RN-55)
+
+- **Dado** que subo una foto como dueño o editor, **cuando** mando también
+  un lugar (nombre, latitud y longitud), **entonces** la foto queda con ese
+  lugar y la respuesta lo trae.
+- El lugar es opcional: sin él, la foto se sube igual (RN-55).
+- **Dado** un lugar a medias (por ejemplo, nombre sin coordenadas), una
+  latitud fuera de -90 a 90, una longitud fuera de -180 a 180 o un nombre
+  vacío o de más de 150 caracteres, **entonces** 422 `invalid_location`
+  "Elige un lugar de la lista o marca el punto en el mapa." y no se guarda
+  nada (RN-84).
+- Las coordenadas se guardan con 6 decimales (unos 10 cm), lo que admite el
+  modelo.
+
+### HU-23 Ver el lugar de una foto (RF-18, RN-34)
+
+- **Dado** una foto con lugar, **cuando** cualquier miembro pide la lista
+  de fotos, **entonces** cada foto trae `location` con `name`, `latitude` y
+  `longitude`; sin lugar, `location` es `null`. La app dibuja el mapa con
+  esos datos (P3).
+- Las fotos sin lugar siguen saliendo igual que en A4a.
+
+### HU-24 Buscar un lugar (RF-18, RN-35)
+
+- **Dado** que tengo sesión, **cuando** busco un texto de 2 a 100
+  caracteres (por ejemplo, "Machu Picchu"), **entonces** recibo hasta 5
+  lugares de OpenStreetMap, cada uno con su nombre corto, un detalle ("Aguas
+  Calientes, Cusco, Perú"), latitud y longitud, en español si existe (P1).
+- **Dado** un punto que toqué en el mapa, **cuando** pido qué lugar es,
+  **entonces** recibo un lugar con nombre, detalle y las mismas coordenadas
+  que mandé (P2). Si ahí no hay nada con nombre, 404 `place_not_found`.
+- Se busca al tocar "Buscar" o Enter, no letra por letra: la política de
+  Nominatim prohíbe autocompletar (P1).
+- **Dado** que busco más de 10 veces en un minuto, **entonces** 429
+  `too_many_place_searches` "Espera un momento antes de buscar otra vez." con
+  `Retry-After` (P1).
+- **Dado** que el buscador no responde o está ocupado, **entonces** 503
+  `place_search_unavailable` "No pudimos buscar lugares ahora. Intenta de
+  nuevo o marca el punto en el mapa." El resto de la app sigue andando.
+- Sin sesión: 401. Lo que busco no queda guardado con mi cuenta.
+
+### HU-25 Cambiar la fecha y el lugar de una foto (RF-11, RF-18, D64)
+
+- **Dado** una foto que subí, o cualquier foto de mi álbum si soy el dueño,
+  **cuando** cambio su fecha, su lugar o los dos, **entonces** recibo 200
+  con la foto actualizada (RN-83). Lo que no mando no cambia.
+- **Cuando** mando el lugar vacío (`null`), **entonces** la foto queda sin
+  lugar.
+- La fecha sigue las reglas de A4a: mes y año obligatorios, día opcional,
+  no futura (422 `invalid_photo_date`, RN-62, RN-81). El lugar, las de
+  HU-22.
+- Cambiar la fecha puede moverla en la lista, que se ordena por fecha (P4
+  de A4a).
+- Un editor con una foto de otro, o un lector: 403
+  `album_permission_denied`. Las fotos de una cuenta eliminada solo las
+  cambia el dueño (RN-15). Álbum ajeno o foto que no existe: 404 (D60).
+- Los recuerdos ya generados no cambian (RN-58).
+
+### Propuestas de A4b (P1 a P5)
+
+- **P1 · Cómo busca la API.** [PROPUESTA] La API le pregunta a Nominatim
+  (el buscador gratuito de OpenStreetMap) por `GET /api/v1/places?q=` y
+  `GET /api/v1/places/reverse?lat=&lon=`. Su política pide:
+  - identificarse con un contacto real: `GEOCODER_CONTACT` en `.env`
+    (cada integrante pone el suyo en local; el correo oficial es un
+    pendiente del lanzamiento);
+  - como mucho 1 consulta por segundo en total: la API las pone en fila con
+    Redis, guarda cada respuesta 24 h (la misma búsqueda no vuelve a salir)
+    y limita a cada cuenta a 10 por minuto;
+  - no autocompletar y mostrar la atribución.
+
+  `GEOCODER_BASE_URL` apunta a `https://nominatim.openstreetmap.org` y se
+  puede cambiar por otro servidor compatible sin tocar el código (D63, la
+  misma idea que S3). Para la versión pública, el volumen permitido es un
+  pendiente del lanzamiento.
+- **P2 · Tocar el mapa.** [PROPUESTA] Como en el mockup ("También puedes
+  tocar el mapa para marcar el punto"), la persona puede tocar el mapa; la
+  app pide `places/reverse` para ponerle nombre, y si no hay nombre ahí, se
+  ve "Lugar sin nombre" y no se puede guardar hasta elegir otro punto o
+  buscar. Así RN-35 (nombre siempre) se cumple.
+- **P3 · Mapa en la app.** [PROPUESTA] Lo dibuja la app con `flutter_map`
+  y las teselas de `tile.openstreetmap.org`, que pide atribución ("©
+  colaboradores de OpenStreetMap", como el mockup) y no permite uso masivo.
+  En el MVP y en local alcanza; con usuarios reales quizá haga falta otro
+  proveedor de teselas (va al doc "Pendientes para el lanzamiento"; sin
+  presupuesto no se elige ahora). El servidor de teselas ve la IP de quien
+  mira el mapa y la zona: se dirá en la política de privacidad (pendiente
+  legal ya abierto). La API no entrega teselas.
+- **P4 · Editar con `PATCH`.** [PROPUESTA] `PATCH
+  /api/v1/albums/{id}/photos/{photo_id}` con `year`, `month`, `day` y
+  `location` (objeto o `null`), mandando solo lo que cambia, como el `PATCH`
+  del álbum. La fecha va completa (los tres a la vez) para no dejarla a
+  medias.
+- **P5 · Nombre que se guarda.** [PROPUESTA] La app guarda el nombre corto
+  y la región que la persona eligió ("Machu Picchu, Cusco"), hasta 150
+  caracteres, no la dirección completa de Nominatim (que puede tener calle
+  y código postal y es más de lo que la foto necesita).
 
