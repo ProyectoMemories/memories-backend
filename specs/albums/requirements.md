@@ -608,3 +608,107 @@ Como persona invitada, quiero ver a qué álbum me invitan y entrar.
   caracteres, no la dirección completa de Nominatim (que puede tener calle
   y código postal y es más de lo que la foto necesita).
 
+
+---
+
+## A4d · Fecha flexible de las fotos
+
+- Requisitos: RF-11 (la fecha deja de ser obligatoria) y RF-33, que entra al
+  MVP **solo para la fecha** (D101). Leer la fecha de la foto lo hace la
+  app; la API no lee el EXIF.
+- Reglas: RN-55 y RN-62 (fecha de la foto), RN-81 (se reemplaza: ya no es
+  "se conoce o no el día", sino el nivel de la fecha), RN-83 (quién la
+  cambia), RN-61 (el calendario usa la fecha de la foto).
+- Decisiones: **D101** (aprobada por los tres el 2026-12-17), D59 (el GPS
+  es dato personal y no se guarda sin que la persona lo confirme), D64 (se
+  edita la `0001` antes del primer despliegue), D98 (4) (orden de la
+  lista), D99 (4) (la fecha se cambia con `PATCH` y va completa).
+- Reglas nuevas, se registran en el 05 al aprobar: **RN-85** (la fecha de
+  una foto tiene cuatro niveles; reemplaza a RN-81) y **RN-86** (el archivo
+  guardado no conserva los datos de la cámara, P5).
+- Modelo: **v1.9**. `photo.taken_on` acepta vacío y
+  `taken_on_day_known` se cambia por `taken_on_precision` (P1). **Cambia la
+  `0001`**: cada integrante recrea su base local (`docker compose down -v`,
+  borra los datos locales).
+- No cambia `.env.example`.
+- Fuera de A4d: leer el lugar de la foto (RF-33 sigue fuera del MVP para la
+  ubicación, D59), el calendario (RF-13) y descargar (A4c).
+- Estado: **borrador**, para revisar con Victor.
+
+### HU-26 Subir una foto sin fecha o solo con el año (RF-11, RN-85)
+
+- **Dado** que subo una foto como dueño o editor, **cuando** no mando
+  fecha, **entonces** la foto queda "sin fecha" y la respuesta lo dice.
+- **Cuando** mando solo el año, **entonces** queda con ese año; con año y
+  mes, con ese mes; con los tres, con esa fecha (como hasta ahora).
+- **Dado** un mes sin año o un día sin mes, un mes o día inválido o una
+  fecha futura, **entonces** 422 `invalid_photo_date` "Elige una fecha
+  válida que no esté en el futuro." (también para un año futuro o anterior
+  a 1900, P2).
+
+### HU-27 Ver las fotos con y sin fecha (RF-11, D98)
+
+- **Dado** un álbum con fotos de distintos niveles, **cuando** pido sus
+  fotos, **entonces** cada una dice su nivel (`year`, `month`, `day` o
+  ninguno) para que la app escriba "2024", "marzo de 2024", "12 de marzo de
+  2024" o "Sin fecha".
+- El orden sigue de la más reciente a la más antigua por fecha (P3): "2024"
+  cuenta como el inicio de 2024 y "marzo de 2024" como el 1 de marzo, así
+  que quedan después de las fotos con más detalle del mismo año o mes. Las
+  fotos **sin fecha van al final**, de la última subida a la primera.
+- "Cargar más" sigue funcionando al pasar de las fotos con fecha a las sin
+  fecha.
+
+### HU-28 Cambiar o quitar la fecha (RF-11, RN-83, D99)
+
+- **Dado** una foto que puedo cambiar (la subí o soy el dueño), **cuando**
+  mando una fecha de cualquier nivel con `PATCH`, **entonces** queda así.
+- **Cuando** mando la fecha vacía (`year`, `month` y `day` en null),
+  **entonces** la foto queda sin fecha.
+- La fecha sigue yendo completa: si mando alguno de los tres campos, los
+  que falten cuentan como null (P4).
+- Los permisos y errores son los de A4b (403, 404, 422).
+
+### HU-29 El archivo no guarda los datos de la cámara (RN-86, D59)
+
+- **Dado** que subo una foto que trae datos de la cámara (EXIF: modelo,
+  fecha, **ubicación GPS**), **cuando** se guarda, **entonces** el archivo
+  guardado y su miniatura no los tienen: quien abra o descargue la foto no
+  puede ver dónde se tomó, salvo el lugar que la persona eligió (P5).
+- La foto se sigue viendo derecha (la orientación se aplica antes de
+  quitar los datos).
+- Igual para la imagen de portada subida.
+
+### Propuestas de A4d (P1 a P5)
+
+- **P1 · Modelo.** [PROPUESTA] `taken_on date NULL` y `taken_on_precision
+  text NULL` con `year`, `month` o `day`. Los dos vacíos o los dos llenos;
+  con `year` la fecha es el 1 de enero y con `month`, el día 1 (`CHECK`).
+  Reemplaza a `taken_on_day_known` y `ck_photo_unknown_day_first`. El
+  índice `(album_id, taken_on)` sigue sirviendo al calendario.
+- **P2 · API.** [PROPUESTA] La respuesta cambia `taken_on` + `day_known`
+  por `taken_on` (puede ser null) + `date_precision` (`year`, `month`,
+  `day` o null). Subir acepta `year`, `month` y `day` opcionales. Años de
+  1900 al actual, como la rueda de la app. Es un cambio que rompe el
+  contrato, pero solo lo usa nuestra app y se regenera en el PR del
+  frontend.
+- **P3 · Orden.** [PROPUESTA] `taken_on DESC NULLS LAST, created_at DESC,
+  id DESC`; el cursor guarda la fecha vacía como un texto vacío y la
+  consulta de "la página siguiente" separa los dos tramos (con fecha y sin
+  fecha). La otra opción, poner las sin fecha primero, las mezcla con lo
+  más reciente.
+- **P4 · `PATCH` de la fecha.** [PROPUESTA] Si viene cualquiera de `year`,
+  `month` o `day`, la fecha nueva son los tres (los que faltan, null): así
+  "quitar el día" y "quitar la fecha" no necesitan campos nuevos. Hoy un
+  `PATCH` con `year` y `month` sin `day` da 422; con esto pasa a ser "mes y
+  año", que es lo que la app ya manda con `patchWithNulls`.
+- **P5 · Quitar los datos de la cámara.** [PROPUESTA] **Problema que ya
+  existe desde A4a:** la API guarda el archivo tal como llega, y la app no
+  lo limpia; una foto de un celular con GPS guarda su ubicación exacta y
+  cualquier miembro del álbum la puede ver (choca con D59 y la Ley 29733).
+  La API, con Pillow (ya está en el proyecto), vuelve a guardar la imagen
+  sin metadatos: JPEG con calidad 95, PNG y WebP sin pérdida. Cuesta algo
+  de CPU al subir y el JPEG cambia un poco (no se nota a simple vista). La
+  otra opción, quitar solo los bloques EXIF sin volver a comprimir, deja la
+  imagen igual pero necesita leer a mano los tres formatos o una librería
+  nueva.
