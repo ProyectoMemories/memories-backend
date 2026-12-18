@@ -22,7 +22,7 @@ Memories es un espacio privado para guardar tus fotos con la historia que las hi
 - **El estado de tu cuenta:** si está activa, sin verificar, desactivada, pendiente de eliminación o suspendida, y las fechas de esos cambios.
 - **Datos técnicos de seguridad:** la dirección IP desde la que haces ciertas acciones (iniciar sesión, registrarte, reenviar la verificación, recuperar o cambiar la contraseña, cambiar tu usuario), durante un minuto, para frenar intentos repetidos. Además, el servidor registra la IP y la hora de cada petición en sus registros técnicos, que se guardan [PENDIENTE: plazo, se define con el despliegue].
 
-No leemos la información interna de tus fotos (como los datos EXIF de la cámara) y no usamos inteligencia artificial sobre tu contenido.
+De la información interna de tus fotos solo leemos la fecha en que se tomaron, en tu propio dispositivo, para proponértela (puedes cambiarla). No leemos la ubicación (GPS) ni los datos de la cámara, y guardamos cada foto sin ellos. No usamos inteligencia artificial sobre tu contenido.
 
 ## 3. Para qué los usamos
 
