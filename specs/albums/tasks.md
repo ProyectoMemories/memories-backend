@@ -121,3 +121,18 @@ Rama `feat/albums-flexible-date`. **Cambia la `0001`** (v1.9). No cambia
 - [x] Multipart, `PATCH` y `PhotoResponse` · tests de la API por rol (RNF-02)
 - [x] README, guía del backend en Drive y Lista de requisitos (RF-11 y RF-33 en curso)
 - [ ] Prueba manual en `/docs` contra el Docker local
+
+## A4e · Orden de las fotos (RF-34, RN-87, RN-88)
+
+Rama `feat/albums-photo-order`. **Cambia la `0001`** (v1.10). No cambia
+`.env.example`. **Borrador**: espera la aprobación de P1 a P7.
+
+- [ ] D103 en el 01, RN-87 y RN-88 en el 05, RF-34 en la Lista y el modelo v1.10 en Drive (al aprobar)
+- [ ] `0001` v1.10, `AlbumRecord` y `PhotoRecord` · tests de los `CHECK` y del `UNIQUE` diferible contra PostgreSQL
+- [ ] `PhotoOrder`, `Album.change_photo_order` y `PhotoArrangement` · tests de la entidad
+- [ ] `UploadPhoto` pone la posición al final con el álbum bloqueado · tests con dobles y contra PostgreSQL
+- [ ] `SqlPhotoGateway.list_of` con los cuatro órdenes y el cursor con el modo · tests contra PostgreSQL
+- [ ] `ArrangePhotos` y `PUT …/photos/order` · tests con dobles y de la API por rol (RNF-02)
+- [ ] `photo_order` en `PATCH /albums/{id}` y `AlbumResponse` · tests de la API
+- [ ] README, guía del backend en Drive y Lista de requisitos (RF-34 en curso)
+- [ ] Prueba manual en `/docs` contra el Docker local

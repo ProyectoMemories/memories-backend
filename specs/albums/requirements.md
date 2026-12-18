@@ -702,3 +702,100 @@ Como persona invitada, quiero ver a qué álbum me invitan y entrar.
   imagen sin EXIF ni XMP: JPEG con calidad 95, PNG y WebP sin pérdida (un
   WebP que ya venía con pérdida, como un JPEG, con calidad 95); el perfil de
   color y la transparencia se conservan.
+
+## A4e · Orden de las fotos
+
+- Requisitos: **RF-34 nuevo** ("Ordenar las fotos del álbum"), MVP, Should.
+  Lo pidió Victor el 2026-12-17. Por D49, una función nueva entra al MVP
+  solo si lo deciden los tres: Victor lo aprueba y **Joey y Victor Avalos lo
+  confirman en el PR** (como D92 y D94). Relacionado: RF-11 (fotos), RF-13
+  (el calendario sigue usando la fecha de la foto, no este orden).
+- Reglas: RN-05 (permisos por rol), RN-83 (quién cambia una foto). Reglas
+  nuevas para el 05 al aprobar: **RN-87** (modos de orden del álbum; lo
+  elige el dueño) y **RN-88** (el orden personalizado lo cambian el dueño y
+  los editores; las fotos nuevas van al final).
+- Decisiones: D98 (4) (hoy: de la más reciente a la más antigua por fecha,
+  de a 30 con cursor; esto lo precisa), D93 (403 a un miembro sin permiso,
+  404 a quien no es miembro), D64 (se edita la `0001` antes del primer
+  despliegue). Al aprobar: **D103**.
+- Modelo: **v1.10** (P1). **Cambia la `0001`**: cada integrante recrea su
+  base local.
+- No cambia `.env.example`.
+- Fuera de A4e: ordenar dentro del calendario (RF-13) o del recuerdo (RF-08,
+  que tiene su propio orden con arrastrar y soltar), y un orden distinto
+  para cada persona (Victor eligió que el orden sea del álbum).
+- Estado: **borrador**, para revisar con Victor.
+
+### HU-30 Elegir cómo se ordenan las fotos del álbum (RF-34, RN-87)
+
+- **Dado** que soy el dueño, **cuando** elijo el orden del álbum,
+  **entonces** todos los miembros ven las fotos en ese orden. Hay cuatro
+  (P2): "Fecha de la foto: más recientes primero" (el de hoy y el que trae
+  todo álbum nuevo), "Fecha de la foto: más antiguas primero", "Últimas
+  subidas primero" y "Personalizado".
+- **Dado** que soy editor o lector, **cuando** intento cambiar el modo,
+  **entonces** 403 `album_permission_denied` (D93). Si no soy miembro, 404.
+- El álbum dice su modo en la respuesta (`photo_order`), para que la app
+  muestre cuál está elegido.
+
+### HU-31 Ordenar las fotos a mano (RF-34, RN-88)
+
+- **Dado** que soy el dueño, **cuando** guardo un orden a mano, **entonces**
+  las fotos quedan en ese orden y el álbum pasa a "Personalizado".
+- **Dado** que soy editor y el álbum está en "Personalizado", **cuando**
+  guardo un orden, **entonces** queda así. Si el álbum está en otro modo,
+  403 `album_permission_denied`: el modo lo decide el dueño (P3).
+- **Dado** que soy lector, **entonces** 403; si no soy miembro, 404.
+- **Dado** que alguien subió o borró fotos mientras yo ordenaba, **cuando**
+  guardo, **entonces** 409 `photo_order_outdated` "Las fotos del álbum
+  cambiaron mientras ordenabas. Vuelve a intentarlo." y no cambia nada (P4).
+- Mandar una foto repetida o de otro álbum: 422 `invalid_photo_order`.
+
+### HU-32 Las fotos nuevas en el orden personalizado (RN-88)
+
+- **Dado** un álbum en "Personalizado", **cuando** alguien sube fotos,
+  **entonces** van al final, en el orden en que se subieron (P5).
+- Borrar una foto no mueve las demás.
+
+### HU-33 Ver las fotos en el orden del álbum (RF-34, D98)
+
+- **Dado** un álbum con un modo, **cuando** pido sus fotos, **entonces**
+  llegan en ese orden, de a 30 con cursor, como hoy.
+- **Dado** que el dueño cambia el modo mientras alguien pasa las páginas,
+  **cuando** esa persona pide la página siguiente con el cursor viejo,
+  **entonces** 409 `photo_order_changed`, y la app vuelve a la primera
+  página (P6).
+
+### Preguntas para aprobar (P1 a P7)
+
+- **P1 · Modelo v1.10.** [PROPUESTA] `photo.position integer NOT NULL`
+  (`CHECK position >= 1`, `UNIQUE (album_id, position) DEFERRABLE INITIALLY
+  IMMEDIATE`, que además sirve de índice para listar en ese orden) y
+  `album.photo_order text NOT NULL DEFAULT 'taken_desc'` con `CHECK` de los
+  cuatro valores. Toda foto tiene posición desde que se sube, aunque el
+  álbum no esté en "Personalizado".
+- **P2 · Modos.** [PROPUESTA] `taken_desc`, `taken_asc`, `uploaded_desc` y
+  `custom`. Dentro de la misma fecha, el desempate es el de hoy (la subida
+  más reciente primero; en `taken_asc`, la más antigua).
+- **P3 · Quién.** [DECIDIDO por Victor el 2026-12-17] El modo es del
+  álbum y lo elige el dueño. El orden a mano lo guardan el dueño y los
+  editores. [PROPUESTA] Un editor solo ordena si el dueño ya eligió
+  "Personalizado", y guardar del dueño pasa el álbum a "Personalizado".
+- **P4 · Guardar el orden completo.** [PROPUESTA] `PUT
+  /api/v1/albums/{id}/photos/order` con `{"photo_ids": [...]}`: la lista
+  entera, en el orden nuevo. Debe traer exactamente las fotos del álbum
+  (si no, 409 `photo_order_outdated`). Se reescriben las posiciones del 1
+  al N en una sola transacción, con el álbum bloqueado (`FOR UPDATE`). Así
+  la API no tiene que adivinar qué movió la persona y nunca queda un orden a
+  medias. Tope del cuerpo: 5000 ids (no hay tope de fotos por álbum, D98;
+  si un álbum pasa de ese número, se revisa).
+- **P5 · Fotos nuevas.** [PROPUESTA] Al subir, `position` es la última + 1,
+  con el álbum bloqueado para que dos subidas a la vez no choquen. En
+  "Personalizado" quedan al final.
+- **P6 · Cursor.** [PROPUESTA] El cursor (que la app no lee) lleva el modo
+  y los valores del orden de ese modo. Si el modo cambió, 409
+  `photo_order_changed`.
+- **P7 · Cambiar el modo.** [PROPUESTA] Con el `PATCH /api/v1/albums/{id}`
+  que ya existe, que suma `photo_order` (solo el dueño, como el resto del
+  `PATCH`). Pasar a "Personalizado" sin haber ordenado nunca muestra las
+  fotos en el orden en que se subieron.

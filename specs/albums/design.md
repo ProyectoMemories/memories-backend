@@ -1015,3 +1015,95 @@ el límite de 5 MB se revisan antes, sobre lo que mandó la persona.
   álbumes de prueba de cada uno; se avisa en el PR.
 - **Volver a guardar el JPEG** cambia un poco el archivo y usa CPU al
   subir (fotos de hasta 5 MB, de a una). Si pesa, se mide y se revisa.
+
+## 14. A4e · Orden de las fotos
+
+Requisitos: HU-30 a HU-33 y P1 a P7 (**borrador**). **Cambia la `0001`**
+(modelo v1.10, D64): cada integrante recrea su base local. No cambia
+`.env.example`.
+
+### 14.1 Modelo (P1)
+
+```sql
+-- album
+photo_order  text  NOT NULL DEFAULT 'taken_desc',   -- RN-87
+CONSTRAINT ck_album_photo_order
+  CHECK (photo_order IN ('taken_desc', 'taken_asc', 'uploaded_desc', 'custom')),
+
+-- photo
+position     integer  NOT NULL,                     -- RN-88: 1 = primera en "Personalizado"
+CONSTRAINT ck_photo_position CHECK (position >= 1),
+CONSTRAINT uq_photo_album_position UNIQUE (album_id, position)
+  DEFERRABLE INITIALLY IMMEDIATE,  -- se revisa al final de cada sentencia: reescribir todas no choca
+```
+
+`uq_photo_album_position` también sirve para listar en "Personalizado". Los
+huecos que deja borrar una foto no importan: solo cuenta el orden. El modelo
+v1.10 se sube a Drive al aprobar.
+
+### 14.2 Entidades
+
+- `PhotoOrder` (enum de los cuatro modos) en `Album`, con
+  `album.change_photo_order(mode, by)`: solo el dueño (`AlbumPermissionDeniedError`).
+- `PhotoArrangement.of(current_ids, new_ids)`: revisa que no haya repetidas
+  (`InvalidPhotoOrderError`, 422) y que sean exactamente las del álbum
+  (`PhotoOrderOutdatedError`, 409). `can_arrange(role, mode)`: dueño
+  siempre; editor solo en `custom` (P3).
+
+### 14.3 API
+
+| Método y ruta | Quién | Cuerpo | Respuesta |
+|---|---|---|---|
+| `PATCH /api/v1/albums/{id}` (ya existe) | Dueño | suma `photo_order` | `AlbumResponse`, que suma `photo_order` |
+| `PUT /api/v1/albums/{id}/photos/order` (nuevo) | Dueño; editor si `custom` | `{"photo_ids": [uuid, …]}` (1 a 5000) | 204 |
+| `GET /api/v1/albums/{id}/photos` (ya existe) | Miembros | — | en el orden del álbum; 409 `photo_order_changed` si el cursor es de otro modo |
+
+Errores nuevos: `invalid_photo_order` (422), `photo_order_outdated` (409),
+`photo_order_changed` (409). Los de siempre: 403
+`album_permission_denied` (D93), 404 a quien no es miembro (D60).
+
+### 14.4 Casos de uso y gateway
+
+- `ArrangePhotos` (nuevo, `use_cases/arrange_photos.py`): bloquea el álbum
+  (`lock_for_update`), lee los ids, valida con `PhotoArrangement`, reescribe
+  `position` 1..N con un solo `UPDATE … FROM (VALUES …)` y, si es el dueño,
+  pone el modo en `custom`. Todo en la misma transacción.
+- `UploadPhoto`: con el álbum bloqueado, `position = max + 1` (P5).
+- `UpdateAlbum`: acepta `photo_order`.
+- `ListAlbumPhotos`: lee el modo del álbum y pide al gateway ese orden.
+- `SqlPhotoGateway.list_of(album_id, order, limit, after)`: un orden por
+  modo (`taken_on`, `created_at`, `id` en las dos direcciones; o
+  `position`). El cursor pasa a ser `PhotoCursor(mode, values)` y
+  `photo_cursor.py` lo codifica con el modo adentro (P6).
+
+### 14.5 Capas
+
+| Capa | Cambia |
+|---|---|
+| Entidades | `Album` (`photo_order`), `PhotoOrder`, `PhotoArrangement` y sus errores |
+| Casos de uso | `ArrangePhotos` (nuevo), `UploadPhoto`, `UpdateAlbum`, la lista de fotos |
+| Gateways | `AlbumRecord`, `PhotoRecord`, `SqlPhotoGateway` (orden, posiciones, bloqueo) |
+| Controllers y presenters | `photo_controller.py` (ruta nueva), `requests.py`, `AlbumResponse`, `photo_cursor.py` |
+| Base | `0001` (v1.10) y `tests/db/test_constraints.py` |
+
+### 14.6 Pruebas
+
+- Entidad: cada rol y modo de `can_arrange`; repetidas, faltantes y de más.
+- Base: `CHECK` del modo y de la posición, posición repetida, reescribir
+  todas en una sentencia sin error.
+- Gateway contra PostgreSQL: los cuatro órdenes con cursor; una subida va al
+  final; dos subidas a la vez no repiten posición.
+- API por rol (RNF-02): dueño cambia el modo y ordena; editor ordena solo en
+  `custom`; lector 403; otra cuenta 404; 409 si cambiaron las fotos; 409 con
+  un cursor de otro modo; 422 con repetidas.
+
+### 14.7 Riesgos
+
+- **Cambiar la `0001`**: recrear la base borra los datos locales; se avisa
+  en el PR.
+- **Álbumes muy grandes**: guardar manda la lista entera (5000 ids son unos
+  190 KB). Sin tope de fotos (D98), un álbum enorme no se podría ordenar a
+  mano; se revisa si pasa.
+- **Dos personas ordenando a la vez**: gana la última que guarda; la otra
+  solo recibe 409 si cambiaron las fotos, no si cambió el orden. Aceptable
+  para el MVP: el orden es fácil de rehacer y no se pierden fotos.
