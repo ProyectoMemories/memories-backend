@@ -22,7 +22,7 @@ Memories es un espacio privado para guardar tus fotos con la historia que las hi
 - **El estado de tu cuenta:** si está activa, sin verificar, desactivada, pendiente de eliminación o suspendida, y las fechas de esos cambios.
 - **Datos técnicos de seguridad:** la dirección IP desde la que haces ciertas acciones (iniciar sesión, registrarte, reenviar la verificación, recuperar o cambiar la contraseña, cambiar tu usuario), durante un minuto, para frenar intentos repetidos. Además, el servidor registra la IP y la hora de cada petición en sus registros técnicos, que se guardan [PENDIENTE: plazo, se define con el despliegue].
 
-No leemos la información interna de tus fotos (como los datos EXIF de la cámara) y no usamos inteligencia artificial sobre tu contenido.
+De la información interna de tus fotos solo usamos la fecha en que se tomaron, que se lee en tu propio dispositivo para proponértela (puedes cambiarla), y la orientación, para mostrar la foto derecha. Al recibir una foto, nuestro servidor le quita la ubicación (GPS) y los datos de la cámara y la guarda sin ellos. No usamos inteligencia artificial sobre tu contenido.
 
 ## 3. Para qué los usamos
 
@@ -48,7 +48,7 @@ Memories es solo para personas de 14 años o más. Si la fecha de nacimiento ind
 - **Enlace anónimo de un recuerdo:** si el dueño de un álbum comparte un recuerdo con un enlace, cualquiera que tenga ese enlace puede verlo durante 7 días, sin cuenta. Ten en cuenta que, mientras esté vigente, el enlace se puede reenviar.
 - **El superusuario de Memories** podrá ver la lista de cuentas y suspender una cuenta (todavía no está disponible), pero nunca ve tus fotos, recuerdos ni álbumes.
 - **Proveedores que nos ayudan a dar el servicio:** almacenamiento de las fotos, envío de correos y alojamiento de la aplicación: [PENDIENTE: nombres y países, se definen con el despliegue]. Si alguno está fuera del Perú, habrá una transferencia internacional de datos con las garantías que exige la ley: [PENDIENTE].
-- **Mapas:** para elegir la ubicación de una foto usamos OpenStreetMap; se envía la búsqueda del lugar, no tu nombre ni tus fotos.
+- **Mapas:** para elegir y mostrar la ubicación de una foto usamos OpenStreetMap. Lo que escribes para buscar un lugar, o el punto que tocas en el mapa, lo envía nuestro servidor a su buscador (Nominatim), sin tu nombre ni tus fotos. Las imágenes del mapa las pide tu dispositivo directamente a OpenStreetMap, también al ver una foto con lugar, así que reciben tu dirección IP y la zona del mapa. La Fundación OpenStreetMap está en el Reino Unido: [PENDIENTE: garantías de esta transferencia internacional].
 - **Autoridades:** solo cuando una ley o una orden judicial lo exija.
 
 ## 7. Cuánto tiempo los guardamos
