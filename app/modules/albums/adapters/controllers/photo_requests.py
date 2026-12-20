@@ -1,9 +1,11 @@
-"""Entradas de las fotos: los campos del formulario al subir (A4a, HU-22) y
-el cambio de fecha y lugar (A4b, HU-25, P4).
+"""Entradas de las fotos: los campos del formulario al subir (A4a, HU-22), el
+cambio de fecha y lugar (A4b, HU-25, P4) y el orden a mano (A4e, HU-31).
 
 La fecha y el lugar los revisan las entidades (invalid_photo_date,
 invalid_location): aquí solo se arman los datos.
 """
+
+import uuid
 
 from fastapi import UploadFile
 from pydantic import BaseModel, ConfigDict, Field
@@ -17,6 +19,7 @@ from app.modules.albums.use_cases.album_photos import (
 )
 
 _DATE_FIELDS = {"year", "month", "day"}
+MAX_ARRANGED_PHOTOS = 5000  # P4 de A4e: tope del cuerpo, no del álbum
 
 
 class PhotoForm(BaseModel):
@@ -76,3 +79,11 @@ class UpdatePhotoRequest(BaseModel):
             else None
         )
         return PhotoChanges(date, location_sent, location)
+
+
+class ArrangePhotosRequest(BaseModel):
+    """Todas las fotos del álbum, una vez cada una, en el orden nuevo (RN-88)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    photo_ids: list[uuid.UUID] = Field(min_length=1, max_length=MAX_ARRANGED_PHOTOS)

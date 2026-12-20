@@ -1,9 +1,11 @@
-"""Dobles de las fotos (A4a): base, almacenamiento e inspector en memoria."""
+"""Dobles de las fotos (A4a, A4e): base, almacenamiento e inspector en memoria."""
 
 import uuid
 from collections.abc import Iterable, Iterator, Sequence
-from datetime import date, datetime
+from datetime import datetime
+from typing import Any
 
+from app.modules.albums.entities.album import PhotoOrder
 from app.modules.albums.entities.errors import UnsupportedPhotoTypeError
 from app.modules.albums.entities.photo import ImageFacts, Photo, PhotoType
 from app.modules.albums.use_cases.member_ports import PeopleDirectory
@@ -26,6 +28,7 @@ class FakePhotoGateway:
 
     def __init__(self, people: PeopleDirectory) -> None:
         self.photos: dict[uuid.UUID, Photo] = {}
+        self.positions: dict[uuid.UUID, int] = {}  # RN-88 (A4e)
         self.cover_keys: set[str] = set()  # portadas subidas (A4a, HU-20)
         self.failing_add = False
         self.updates = 0  # cuántas veces se llamó update (A4b)
@@ -34,6 +37,8 @@ class FakePhotoGateway:
     def add(self, photo: Photo) -> None:
         if self.failing_add:
             raise RuntimeError("la base se cayó")
+        used = [self.positions[i] for i in self.ids_of_album(photo.album_id)]
+        self.positions[photo.id] = max(used, default=0) + 1
         self.photos[photo.id] = photo
 
     def find(self, album_id: uuid.UUID, photo_id: uuid.UUID) -> Photo | None:
@@ -45,20 +50,34 @@ class FakePhotoGateway:
         return self._view(photo) if photo else None
 
     def list_of(
-        self, album_id: uuid.UUID, limit: int, after: PhotoCursor | None
+        self,
+        album_id: uuid.UUID,
+        order: PhotoOrder,
+        limit: int,
+        after: PhotoCursor | None,
     ) -> list[PhotoView]:
-        def order(photo: Photo) -> tuple[date, datetime, uuid.UUID]:
-            return (photo.taken_on.value, photo.created_at, photo.id)
+        # Solo los dos órdenes que usan los casos de uso; los cuatro se
+        # prueban contra PostgreSQL (test_photo_gateway).
+        def key(cursor: PhotoCursor) -> tuple[Any, ...]:
+            if order is PhotoOrder.CUSTOM:
+                return (-cursor.position,)
+            return (cursor.taken_on, cursor.created_at, cursor.photo_id)
 
-        ordered = sorted(
-            (p for p in self.photos.values() if p.album_id == album_id),
-            key=order,
-            reverse=True,
-        )
+        assert order in (PhotoOrder.TAKEN_DESC, PhotoOrder.CUSTOM)
+        views = [self._view(self.photos[i]) for i in self.ids_of_album(album_id)]
+        views.sort(key=lambda v: key(PhotoCursor.after(v, order)), reverse=True)
         if after is not None:
-            last = (after.taken_on, after.created_at, after.photo_id)
-            ordered = [p for p in ordered if order(p) < last]
-        return [self._view(p) for p in ordered[:limit]]
+            last = key(after)
+            views = [v for v in views if key(PhotoCursor.after(v, order)) < last]
+        return views[:limit]
+
+    def ids_of_album(self, album_id: uuid.UUID) -> list[uuid.UUID]:
+        return [p.id for p in self.photos.values() if p.album_id == album_id]
+
+    def arrange(self, album_id: uuid.UUID, photo_ids: Sequence[uuid.UUID]) -> None:
+        for place, photo_id in enumerate(photo_ids, start=1):
+            assert self.photos[photo_id].album_id == album_id
+            self.positions[photo_id] = place
 
     def update(self, photo: Photo) -> None:
         if self.find(photo.album_id, photo.id):
@@ -85,7 +104,7 @@ class FakePhotoGateway:
             if person
             else None
         )
-        return PhotoView(photo, uploader)
+        return PhotoView(photo, uploader, self.positions[photo.id])
 
 
 class FakePhotoStorage:

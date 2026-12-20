@@ -14,6 +14,7 @@ from app.modules.albums.use_cases.album_photos import (
     UpdatePhoto,
     UploadPhoto,
 )
+from app.modules.albums.use_cases.arrange_photos import ArrangePhotos
 from app.modules.albums.use_cases.photo_ports import PhotoView
 from tests.modules.albums.use_cases.photo_fakes import JPEG, FakeInspector
 
@@ -42,6 +43,7 @@ class Photos:
         self.list_case = ListPhotos(kit.albums, self.gateway)
         self.file_case = GetPhotoFile(kit.albums, self.gateway, self.storage)
         self.delete_case = DeletePhoto(kit.albums, self.gateway, self.storage, self.uow)
+        self.arrange_case = ArrangePhotos(kit.albums, self.gateway, self.uow)
         self.update_case = UpdatePhoto(kit.albums, self.gateway, self.uow, kit.clock)
 
     def upload(

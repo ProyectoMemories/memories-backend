@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.modules.albums.entities.album import AlbumRole, BaseCategory
+from app.modules.albums.entities.album import AlbumRole, BaseCategory, PhotoOrder
 
 
 class AlbumSummaryResponse(BaseModel):
@@ -46,6 +46,9 @@ class AlbumResponse(AlbumSummaryResponse):
     """Un álbum abierto: con sus etiquetas en orden alfabético (A2)."""
 
     tags: list[TagResponse]
+    photo_order: PhotoOrder = Field(
+        description="En qué orden se ven sus fotos; lo elige el dueño (RN-87)."
+    )
 
 
 class AlbumTagsResponse(BaseModel):

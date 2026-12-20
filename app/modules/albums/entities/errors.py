@@ -127,6 +127,24 @@ class InvalidPhotoDateError(BusinessRuleError):
     message = "Elige una fecha válida que no esté en el futuro."
 
 
+class InvalidPhotoOrderError(BusinessRuleError):
+    # RN-88: cada foto va una sola vez en el orden.
+    code = "invalid_photo_order"
+    message = "Hay una foto repetida en el orden."
+
+
+class PhotoOrderOutdatedError(ConflictError):
+    # RN-88: se subió o se borró una foto mientras alguien ordenaba.
+    code = "photo_order_outdated"
+    message = "Las fotos del álbum cambiaron mientras ordenabas. Vuelve a intentarlo."
+
+
+class PhotoOrderChangedError(ConflictError):
+    # RN-87: el cursor es de otro orden; la app vuelve a la primera página.
+    code = "photo_order_changed"
+    message = "El orden del álbum cambió. Vuelve a cargar las fotos."
+
+
 class InvalidLocationError(BusinessRuleError):
     # RN-84: nombre (1 a 150), latitud y longitud, los tres o ninguno.
     code = "invalid_location"

@@ -48,6 +48,7 @@ from app.modules.albums.use_cases.album_photos import (
     UploadPhoto,
 )
 from app.modules.albums.use_cases.album_tags import AddAlbumTag, RemoveAlbumTag
+from app.modules.albums.use_cases.arrange_photos import ArrangePhotos
 from app.modules.albums.use_cases.create_album import CreateAlbum
 from app.modules.albums.use_cases.delete_album import DeleteAlbum
 from app.modules.albums.use_cases.get_album import GetAlbum
@@ -188,6 +189,9 @@ class AlbumsUseCaseFactory:
         return DeletePhoto(
             self._albums, self._photos, self._storage, self._unit_of_work
         )
+
+    def arrange_photos(self) -> ArrangePhotos:
+        return ArrangePhotos(self._albums, self._photos, self._unit_of_work)
 
     def update_photo(self) -> UpdatePhoto:
         return UpdatePhoto(self._albums, self._photos, self._unit_of_work, self._clock)

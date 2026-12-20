@@ -25,6 +25,7 @@ from app.modules.albums.entities.album import (
     AlbumDates,
     BaseCategory,
     Category,
+    PhotoOrder,
 )
 from app.modules.albums.entities.errors import InvalidTagError
 from app.modules.albums.entities.tag import TagName
@@ -106,6 +107,9 @@ class UpdateAlbumRequest(BaseModel):
     description: Description | None = None
     date_start: date | None = None
     date_end: date | None = None
+    photo_order: PhotoOrder | None = Field(
+        default=None, description="En qué orden se ven las fotos (RN-87)"
+    )
 
     @model_validator(mode="after")
     def _rules(self) -> Self:
@@ -113,6 +117,10 @@ class UpdateAlbumRequest(BaseModel):
         if "name" in sent and self.name is None:
             raise PydanticCustomError(
                 "name_required", "El nombre no puede quedar vacío."
+            )
+        if "photo_order" in sent and self.photo_order is None:
+            raise PydanticCustomError(
+                "photo_order_required", "Elige uno de los órdenes del álbum."
             )
         if sent & {"base_category", "custom_category"}:
             _one_category(self.base_category, self.custom_category)
@@ -132,6 +140,7 @@ class UpdateAlbumRequest(BaseModel):
             description=self.description if "description" in sent else UNCHANGED,
             date_start=self.date_start if "date_start" in sent else UNCHANGED,
             date_end=self.date_end if "date_end" in sent else UNCHANGED,
+            photo_order=self.photo_order or UNCHANGED,
         )
 
 

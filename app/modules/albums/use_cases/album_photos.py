@@ -1,7 +1,7 @@
 """Casos de uso de las fotos de un álbum (A4a y A4b, RF-11, RF-18).
 
-HU-17 a HU-19 (subir, ver y borrar) y HU-22 y HU-25 (el lugar al subir y
-cambiar la fecha y el lugar después).
+HU-17 a HU-19 (subir, ver y borrar), HU-22 y HU-25 (el lugar al subir y
+cambiar la fecha y el lugar después) y HU-32 y HU-33 (el orden, A4e).
 
 Los archivos van a S3 antes de guardar la fila, y se borran de S3 después de
 confirmar el borrado de la fila (D97). Si S3 falla al borrar, la respuesta no
@@ -15,6 +15,7 @@ from app.modules.albums.entities.errors import (
     AlbumPermissionDeniedError,
     InvalidLocationError,
     PhotoNotFoundError,
+    PhotoOrderChangedError,
 )
 from app.modules.albums.entities.photo import (
     PHOTOS_PAGE_SIZE,
@@ -39,7 +40,7 @@ from app.modules.albums.use_cases.photo_ports import (
     PhotoView,
     StoredFile,
 )
-from app.modules.albums.use_cases.ports import AlbumGateway
+from app.modules.albums.use_cases.ports import AlbumAccess, AlbumGateway
 from app.shared.entities.clock import Clock
 from app.shared.use_cases.ports import UnitOfWork
 
@@ -105,9 +106,7 @@ class UploadPhoto:
     def execute(
         self, user_id: uuid.UUID, album_id: uuid.UUID, new: NewPhoto
     ) -> PhotoView:
-        access = member_access(self._albums, album_id, user_id)
-        if not can_upload_photos(access.role):
-            raise AlbumPermissionDeniedError
+        access = self._uploader_access(user_id, album_id)
         check_photo_size(len(new.data))
         now = self._clock()
         taken_on = PhotoDate.of(new.year, new.month, new.day, now.date())
@@ -122,13 +121,21 @@ class UploadPhoto:
             now=now,
             location=new.location.to_location(),
         )
-        self._store(photo, data)
+        self._store(photo, data, user_id)
         view = self._photos.view(photo.album_id, photo.id)
         if view is None:  # alguien la borró justo después de subirla
             raise PhotoNotFoundError
         return view
 
-    def _store(self, photo: Photo, data: bytes) -> None:
+    def _uploader_access(
+        self, user_id: uuid.UUID, album_id: uuid.UUID, *, for_update: bool = False
+    ) -> AlbumAccess:
+        access = member_access(self._albums, album_id, user_id, for_update=for_update)
+        if not can_upload_photos(access.role):
+            raise AlbumPermissionDeniedError
+        return access
+
+    def _store(self, photo: Photo, data: bytes, user_id: uuid.UUID) -> None:
         self._storage.put(photo.file_key, data, photo.photo_type.value)
         try:
             self._storage.put(
@@ -138,6 +145,9 @@ class UploadPhoto:
             delete_files_quietly(self._storage, [photo.file_key])
             raise
         try:
+            # Bloqueado recién aquí, no mientras S3 guarda: la foto toma la
+            # última posición sin chocar con otra subida (RN-88).
+            self._uploader_access(user_id, photo.album_id, for_update=True)
             self._photos.add(photo)
             self._unit_of_work.commit()
         except Exception:
@@ -154,11 +164,14 @@ class ListPhotos:
     def execute(
         self, user_id: uuid.UUID, album_id: uuid.UUID, after: PhotoCursor | None
     ) -> PhotoPage:
-        access = member_access(self._albums, album_id, user_id)
-        items = self._photos.list_of(access.album.id, PHOTOS_PAGE_SIZE + 1, after)
+        album = member_access(self._albums, album_id, user_id).album
+        order = album.photo_order
+        if after is not None and after.order is not order:
+            raise PhotoOrderChangedError  # seguir mezclaría dos órdenes (HU-33)
+        items = self._photos.list_of(album.id, order, PHOTOS_PAGE_SIZE + 1, after)
         has_more = len(items) > PHOTOS_PAGE_SIZE
         items = items[:PHOTOS_PAGE_SIZE]
-        next_cursor = PhotoCursor.after(items[-1].photo) if has_more else None
+        next_cursor = PhotoCursor.after(items[-1], order) if has_more else None
         return PhotoPage(items, next_cursor)
 
 
@@ -199,7 +212,9 @@ class DeletePhoto:
     def execute(
         self, user_id: uuid.UUID, album_id: uuid.UUID, photo_id: uuid.UUID
     ) -> None:
-        access = member_access(self._albums, album_id, user_id)
+        # Primero el álbum, como ArrangePhotos: borrar la foto de portada también
+        # lo cambia, y en el orden contrario se bloquearían entre sí.
+        access = member_access(self._albums, album_id, user_id, for_update=True)
         photo = photo_to_change(self._photos, access, user_id, photo_id)
         self._photos.delete(photo.album_id, photo.id)
         self._unit_of_work.commit()
