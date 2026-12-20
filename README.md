@@ -679,6 +679,27 @@ a crearla ("Limpiar la base local y empezar de cero", más abajo).
    GPS, marca ni modelo, y se ve derecha. `size_bytes` es el peso del archivo
    guardado, no el del que subiste. Con la portada subida pasa lo mismo.
 
+### Orden de las fotos (A4e)
+
+Esta parte cambia la migración `0001`: si ya tenías la base, bórrala y vuelve
+a crearla ("Limpiar la base local y empezar de cero", más abajo). Sube antes
+tres fotos con fechas distintas.
+
+1. **Elegir el orden, con la dueña:** `PATCH /api/v1/albums/{id}` con
+   `{"photo_order": "taken_asc"}`: **200** con ese `photo_order` (RN-87), y
+   `GET …/photos` va de la más antigua a la más reciente, también para la
+   editora y la lectora. Los otros: `taken_desc` (el de un álbum nuevo),
+   `uploaded_desc` y `custom`. Con la editora: **403**
+   `album_permission_denied`.
+2. **Ordenar a mano, con la dueña:** `PUT …/photos/order` con
+   `{"photo_ids": ["…", "…", "…"]}`, todas las fotos en el orden que quieras:
+   **204**. El álbum queda en `custom` y la lista sale así (RN-88).
+3. **Con la editora:** el mismo `PUT` da **204** si el álbum está en `custom`
+   y **403** si no. La lectora: **403**. La cuenta que no es miembro: **404**.
+4. **Una foto nueva** va al final en `custom`.
+5. **Errores:** si falta una foto: **409** `photo_order_outdated`; si una se
+   repite: **422** `invalid_photo_order`.
+
 ### Leer la política de privacidad
 
 `GET /api/v1/legal/privacy-policy` (sin **Authorize**): **200** con
