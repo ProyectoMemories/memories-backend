@@ -1018,7 +1018,7 @@ el límite de 5 MB se revisan antes, sobre lo que mandó la persona.
 
 ## 14. A4e · Orden de las fotos
 
-Requisitos: HU-30 a HU-33 y P1 a P7 (**borrador**). **Cambia la `0001`**
+Requisitos: HU-30 a HU-33 y P1 a P7 (aprobados el 2026-12-20, D103). **Cambia la `0001`**
 (modelo v1.10, D64): cada integrante recrea su base local. No cambia
 `.env.example`.
 
@@ -1039,16 +1039,17 @@ CONSTRAINT uq_photo_album_position UNIQUE (album_id, position)
 
 `uq_photo_album_position` también sirve para listar en "Personalizado". Los
 huecos que deja borrar una foto no importan: solo cuenta el orden. El modelo
-v1.10 se sube a Drive al aprobar.
+v1.10 está en Drive.
 
 ### 14.2 Entidades
 
 - `PhotoOrder` (enum de los cuatro modos) en `Album`, con
-  `album.change_photo_order(mode, by)`: solo el dueño (`AlbumPermissionDeniedError`).
-- `PhotoArrangement.of(current_ids, new_ids)`: revisa que no haya repetidas
-  (`InvalidPhotoOrderError`, 422) y que sean exactamente las del álbum
-  (`PhotoOrderOutdatedError`, 409). `can_arrange(role, mode)`: dueño
-  siempre; editor solo en `custom` (P3).
+  `album.change_photo_order(order)`. Que sea el dueño lo revisa `owner_access`,
+  como en el resto del `PATCH`.
+- `entities/photo_arrangement.py`: `check_arrangement(current, wanted)` revisa
+  que no haya repetidas (`InvalidPhotoOrderError`, 422) y que sean exactamente
+  las del álbum (`PhotoOrderOutdatedError`, 409).
+  `can_arrange_photos(role, order)`: dueño siempre; editor solo en `custom` (P3).
 
 ### 14.3 API
 
@@ -1065,30 +1066,34 @@ Errores nuevos: `invalid_photo_order` (422), `photo_order_outdated` (409),
 ### 14.4 Casos de uso y gateway
 
 - `ArrangePhotos` (nuevo, `use_cases/arrange_photos.py`): bloquea el álbum
-  (`lock_for_update`), lee los ids, valida con `PhotoArrangement`, reescribe
-  `position` 1..N con un solo `UPDATE … FROM (VALUES …)` y, si es el dueño,
-  pone el modo en `custom`. Todo en la misma transacción.
-- `UploadPhoto`: con el álbum bloqueado, `position = max + 1` (P5).
+  (`for_update`), lee los ids, valida con `check_arrangement`, reescribe
+  `position` 1..N con un solo `UPDATE … FROM unnest(ids) WITH ORDINALITY` (un
+  parámetro, no miles) y, si es el dueño, pone el modo en `custom`. Todo en la misma transacción.
+- `UploadPhoto`: después de guardar en S3 bloquea el álbum, revisa otra vez
+  el permiso y `SqlPhotoGateway.add` pone `position = max + 1` (P5). El
+  bloqueo no dura lo que tarda la subida.
+- `DeletePhoto`: también bloquea primero el álbum. Borrar la foto de portada
+  cambia el álbum; en el orden contrario se bloquearía con `ArrangePhotos`.
 - `UpdateAlbum`: acepta `photo_order`.
-- `ListAlbumPhotos`: lee el modo del álbum y pide al gateway ese orden.
+- `ListPhotos`: lee el modo del álbum y pide al gateway ese orden.
 - `SqlPhotoGateway.list_of(album_id, order, limit, after)`: un orden por
   modo (`taken_on`, `created_at`, `id` en las dos direcciones; o
-  `position`). El cursor pasa a ser `PhotoCursor(mode, values)` y
-  `photo_cursor.py` lo codifica con el modo adentro (P6).
+  `position`). `PhotoCursor` suma `order` y `position`, y
+  `photo_cursor.py` los codifica (P6). `PhotoView` suma `position`.
 
 ### 14.5 Capas
 
 | Capa | Cambia |
 |---|---|
-| Entidades | `Album` (`photo_order`), `PhotoOrder`, `PhotoArrangement` y sus errores |
-| Casos de uso | `ArrangePhotos` (nuevo), `UploadPhoto`, `UpdateAlbum`, la lista de fotos |
+| Entidades | `Album` (`photo_order`), `PhotoOrder`, `photo_arrangement.py` y sus errores |
+| Casos de uso | `ArrangePhotos` (nuevo), `UploadPhoto`, `DeletePhoto`, `UpdateAlbum`, `ListPhotos` |
 | Gateways | `AlbumRecord`, `PhotoRecord`, `SqlPhotoGateway` (orden, posiciones, bloqueo) |
 | Controllers y presenters | `photo_controller.py` (ruta nueva), `requests.py`, `AlbumResponse`, `photo_cursor.py` |
 | Base | `0001` (v1.10) y `tests/db/test_constraints.py` |
 
 ### 14.6 Pruebas
 
-- Entidad: cada rol y modo de `can_arrange`; repetidas, faltantes y de más.
+- Entidad: cada rol y modo de `can_arrange_photos`; repetidas, faltantes y de más.
 - Base: `CHECK` del modo y de la posición, posición repetida, reescribir
   todas en una sentencia sin error.
 - Gateway contra PostgreSQL: los cuatro órdenes con cursor; una subida va al
