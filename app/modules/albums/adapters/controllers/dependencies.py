@@ -39,6 +39,7 @@ from app.modules.albums.use_cases.album_photos import (
     UploadPhoto,
 )
 from app.modules.albums.use_cases.album_tags import AddAlbumTag, RemoveAlbumTag
+from app.modules.albums.use_cases.arrange_photos import ArrangePhotos
 from app.modules.albums.use_cases.create_album import CreateAlbum
 from app.modules.albums.use_cases.delete_album import DeleteAlbum
 from app.modules.albums.use_cases.get_album import GetAlbum
@@ -95,6 +96,8 @@ class AlbumsUseCases(Protocol):
     def delete_photo(self) -> DeletePhoto: ...
 
     def update_photo(self) -> UpdatePhoto: ...
+
+    def arrange_photos(self) -> ArrangePhotos: ...
 
     def search_places(self) -> SearchPlaces: ...
 

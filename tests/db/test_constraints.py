@@ -231,6 +231,7 @@ def test_portada_debe_ser_foto_del_mismo_album(conn: psycopg.Connection) -> None
         ("size_bytes", 5_242_881, "ck_photo_size"),
         ("mime_type", "image/gif", "ck_photo_mime_type"),
         ("latitude", -12.0464, "ck_photo_coordinates_pair"),
+        ("position", 0, "ck_photo_position"),
     ],
 )
 def test_rechaza_fotos_invalidas(
@@ -244,6 +245,49 @@ def test_rechaza_fotos_invalidas(
         f"UPDATE photo SET {column} = %s WHERE id = %s",  # noqa: S608
         (value, photo_id),
     )
+
+
+def test_el_album_nace_por_fecha_y_solo_acepta_los_cuatro_ordenes(
+    conn: psycopg.Connection,
+) -> None:
+    # RN-87 (D103)
+    album_id = new_album(conn, new_user(conn))
+    query = "SELECT photo_order FROM album WHERE id = %s"
+    assert _one(conn.execute(query, (album_id,))) == ("taken_desc",)
+    for order in ("taken_asc", "uploaded_desc", "custom"):
+        conn.execute(
+            "UPDATE album SET photo_order = %s WHERE id = %s", (order, album_id)
+        )
+    assert_violates(
+        conn,
+        "ck_album_photo_order",
+        "UPDATE album SET photo_order = 'random' WHERE id = %s",
+        (album_id,),
+    )
+
+
+def test_dos_fotos_no_comparten_posicion_pero_se_pueden_intercambiar(
+    conn: psycopg.Connection,
+) -> None:
+    # RN-88: el UNIQUE se revisa al final de la sentencia, no fila por fila.
+    owner_id = new_user(conn)
+    album_id = new_album(conn, owner_id)
+    first, second = (new_photo(conn, album_id, owner_id) for _ in range(2))
+
+    assert_violates(
+        conn,
+        "uq_photo_album_position",
+        "UPDATE photo SET position = 2 WHERE id = %s",
+        (first,),
+    )
+    conn.execute(
+        "UPDATE photo SET position = 3 - position WHERE album_id = %s", (album_id,)
+    )
+
+    rows = conn.execute(
+        "SELECT id FROM photo WHERE album_id = %s ORDER BY position", (album_id,)
+    ).fetchall()
+    assert rows == [(second,), (first,)]
 
 
 def test_mes_sin_dia_exige_el_dia_1(conn: psycopg.Connection) -> None:

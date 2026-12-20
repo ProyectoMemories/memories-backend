@@ -1,6 +1,7 @@
-"""Esquema inicial: modelo físico v1.9 (D53, D56, D64, D92, D94, D98, D102).
+"""Esquema inicial: modelo físico v1.10 (D53, D56, D64, D92, D94, D98, D102,
+D103).
 
-El SQL de cada sección es una copia literal de memories-physical-v1.9.sql
+El SQL de cada sección es una copia literal de memories-physical-v1.10.sql
 (Drive, carpeta "Proyecto Recuerdos"), sin el BEGIN/COMMIT: Alembic maneja la
 transacción. Se escribe a mano y no con --autogenerate porque este no reproduce
 los triggers, `ON DELETE SET NULL (columna)` ni todos los CHECK (CLAUDE.md §8).
@@ -144,6 +145,7 @@ CREATE TABLE album (
   date_start       date,
   date_end         date,
   last_reminder_sent_on date,                    -- RN-66, D44: last yearly reminder sent
+  photo_order      text          NOT NULL DEFAULT 'taken_desc',   -- RN-87, D103: how members see the photos
   created_at       timestamptz   NOT NULL DEFAULT now(),
   updated_at       timestamptz   NOT NULL DEFAULT now(),
   CONSTRAINT pk_album PRIMARY KEY (id),
@@ -161,7 +163,9 @@ CREATE TABLE album (
   CONSTRAINT ck_album_one_cover
     CHECK (num_nonnulls(cover_photo_id, cover_upload_key) <= 1),             -- RN-24, D29
   CONSTRAINT ck_album_date_range
-    CHECK (date_end IS NULL OR (date_start IS NOT NULL AND date_end >= date_start))   -- RN-25
+    CHECK (date_end IS NULL OR (date_start IS NOT NULL AND date_end >= date_start)),  -- RN-25
+  CONSTRAINT ck_album_photo_order
+    CHECK (photo_order IN ('taken_desc', 'taken_asc', 'uploaded_desc', 'custom'))     -- RN-87
 );
 CREATE UNIQUE INDEX uq_album_owner_name_ci ON album (owner_id, lower(name));  -- RN-21 (also serves FK owner_id)
 CREATE TRIGGER trg_album_updated_at BEFORE UPDATE ON album
@@ -278,6 +282,7 @@ CREATE TABLE photo (
   location_name text,
   latitude      numeric(9,6),
   longitude     numeric(9,6),
+  position      integer       NOT NULL,        -- RN-88, D103: 1 = first in the 'custom' order; gaps are fine
   created_at    timestamptz   NOT NULL DEFAULT now(),
   updated_at    timestamptz   NOT NULL DEFAULT now(),   -- D64: date and location can be edited
   CONSTRAINT pk_photo PRIMARY KEY (id),
@@ -305,7 +310,10 @@ CREATE TABLE photo (
              WHEN 'year'  THEN extract(month FROM taken_on) = 1
                                AND extract(day FROM taken_on) = 1
              ELSE true
-           END)                                                                 -- RN-62, RN-85
+           END),                                                                -- RN-62, RN-85
+  CONSTRAINT ck_photo_position CHECK (position >= 1),
+  CONSTRAINT uq_photo_album_position UNIQUE (album_id, position)
+    DEFERRABLE INITIALLY IMMEDIATE                                            -- RN-88: checked once per statement, so one UPDATE can renumber the album
 );
 CREATE INDEX ix_photo_album_taken_on ON photo (album_id, taken_on);          -- album calendar (RN-61); also serves FK album_id
 CREATE INDEX ix_photo_uploaded_by    ON photo (uploaded_by);

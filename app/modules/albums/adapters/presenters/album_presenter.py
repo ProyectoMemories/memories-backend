@@ -43,7 +43,9 @@ def present_album(access: AlbumAccess | AlbumDetail) -> AlbumResponse:
     """Un álbum abierto. Recién creado (AlbumAccess) todavía no tiene etiquetas."""
     tags = access.tags if isinstance(access, AlbumDetail) else ()
     return AlbumResponse(
-        **present_album_summary(access).model_dump(), tags=_present_tags(tags)
+        **present_album_summary(access).model_dump(),
+        tags=_present_tags(tags),
+        photo_order=access.album.photo_order,
     )
 
 

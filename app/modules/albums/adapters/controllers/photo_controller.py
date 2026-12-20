@@ -1,6 +1,7 @@
 """Fotos del álbum, bajo /api/v1/albums/{album_id}/photos.
 
-A4a (HU-17 a HU-19) y A4b (HU-22, HU-23 y HU-25: el lugar y editar).
+A4a (HU-17 a HU-19), A4b (HU-22, HU-23 y HU-25: el lugar y editar) y A4e
+(HU-31 y HU-33: el orden).
 
 Endpoints `def`: boto3 y Pillow son síncronos y FastAPI los corre en su grupo
 de hilos. Sin acceso al álbum o foto de otro álbum: 404 (D60); miembro sin
@@ -27,6 +28,7 @@ from app.modules.albums.adapters.controllers.file_responses import (
     file_response,
 )
 from app.modules.albums.adapters.controllers.photo_requests import (
+    ArrangePhotosRequest,
     PhotoForm,
     UpdatePhotoRequest,
 )
@@ -63,6 +65,22 @@ _INVALID_CHANGE = {
         "lugar está a medias o fuera de rango (invalid_location, RN-84)"
     ),
 }
+_ORDER_CHANGED = {
+    "model": ErrorResponse,
+    "description": (
+        "photo_order_changed: el álbum cambió de orden; pide la primera página"
+    ),
+}
+_ORDER_OUTDATED = {
+    "model": ErrorResponse,
+    "description": (
+        "photo_order_outdated: la lista no trae exactamente las fotos del álbum"
+    ),
+}
+_INVALID_ORDER = {
+    "model": ValidationErrorResponse | ErrorResponse,
+    "description": "Hay una foto repetida (invalid_photo_order, RN-88)",
+}
 
 
 @photos_router.post(
@@ -90,7 +108,13 @@ def upload_photo(
 
 
 @photos_router.get(
-    "", responses={400: _INVALID_CURSOR, 401: UNAUTHORIZED, 404: NOT_FOUND}
+    "",
+    responses={
+        400: _INVALID_CURSOR,
+        401: UNAUTHORIZED,
+        404: NOT_FOUND,
+        409: _ORDER_CHANGED,
+    },
 )
 def list_photos(
     album_id: uuid.UUID,
@@ -101,10 +125,33 @@ def list_photos(
         Query(max_length=200, description="next_cursor de la página anterior."),
     ] = None,
 ) -> PhotoPageResponse:
-    """De la más reciente a la más antigua por su fecha, de 30 en 30 (HU-18)."""
+    """En el orden del álbum (`photo_order`), de 30 en 30 (HU-18, HU-33)."""
     after = decode_cursor(cursor)
     page = use_cases.list_photos().execute(user.id, album_id, after)
     return present_photo_page(page)
+
+
+@photos_router.put(
+    "/order",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        401: UNAUTHORIZED,
+        403: FORBIDDEN,
+        404: NOT_FOUND,
+        409: _ORDER_OUTDATED,
+        422: _INVALID_ORDER,
+    },
+)
+def arrange_photos(
+    album_id: uuid.UUID,
+    body: ArrangePhotosRequest,
+    user: CurrentUser,
+    use_cases: UseCases,
+) -> Response:
+    """Guarda el orden a mano (HU-31, RN-88). Si lo guarda el dueño, el álbum
+    pasa a `custom`; un editor solo puede si ya está en `custom`."""
+    use_cases.arrange_photos().execute(user.id, album_id, body.photo_ids)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @photos_router.get(

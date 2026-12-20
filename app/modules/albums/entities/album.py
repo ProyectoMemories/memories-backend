@@ -3,7 +3,7 @@
 Reglas: RN-20 (campos), RN-22 y RN-63 (una categoría base o una
 personalizada, nunca las dos), RN-25 (fecha única o rango), RN-36 y D39
 (largos). La portada (RN-23, RN-24) es una foto del álbum o una imagen subida
-(A4a, D98).
+(A4a, D98). El orden de sus fotos es del álbum: todos ven el mismo (RN-87).
 """
 
 import uuid
@@ -38,6 +38,15 @@ class AlbumRole(StrEnum):
     OWNER = "owner"
     EDITOR = "editor"
     VIEWER = "viewer"
+
+
+class PhotoOrder(StrEnum):
+    """En qué orden se ven las fotos del álbum (RN-87, D103)."""
+
+    TAKEN_DESC = "taken_desc"
+    TAKEN_ASC = "taken_asc"
+    UPLOADED_DESC = "uploaded_desc"
+    CUSTOM = "custom"
 
 
 @dataclass(frozen=True)
@@ -115,6 +124,7 @@ class Album:
     created_at: datetime
     updated_at: datetime
     cover: AlbumCover | None = None
+    photo_order: PhotoOrder = PhotoOrder.TAKEN_DESC
 
     @classmethod
     def create(
@@ -154,6 +164,9 @@ class Album:
             description=_clean_description(description),
             dates=dates,
         )
+
+    def change_photo_order(self, order: PhotoOrder) -> "Album":
+        return replace(self, photo_order=order)
 
 
 def _clean_name(name: str) -> str:
