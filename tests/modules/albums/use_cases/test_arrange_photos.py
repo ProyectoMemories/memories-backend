@@ -85,8 +85,10 @@ def test_si_las_fotos_cambiaron_no_guarda_nada(photos: Photos) -> None:
 def test_una_foto_nueva_va_al_final_con_el_album_bloqueado(photos: Photos) -> None:
     a, b, c = _three(photos)
     photos.arrange_case.execute(photos.owner, photos.album, [c, b, a])
-    photos.delete_case.execute(photos.owner, photos.album, b)
     locked = photos.scene.kit.albums.locked
+    locked.clear()
+    photos.delete_case.execute(photos.owner, photos.album, b)
+    assert locked == [photos.album]  # sin esto, borrar y ordenar se traban
     locked.clear()
 
     new = photos.upload(photos.editor, month=12, year=2020).photo.id

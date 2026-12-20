@@ -51,10 +51,15 @@ class SqlAlbumGateway:
     ) -> AlbumAccess | None:
         query = _visible_to(user_id).where(AlbumRecord.id == album_id)
         if for_update:
-            # Solo la fila del álbum: la de album_member puede no existir.
-            query = query.with_for_update(of=AlbumRecord).execution_options(
-                populate_existing=True
+            # Se bloquea en una sentencia y se lee en otra: si hubo que esperar,
+            # la segunda ya ve el rol que dejó la otra transacción. En una sola,
+            # PostgreSQL devuelve el album_member de antes de esperar.
+            self._session.execute(
+                select(AlbumRecord.id)
+                .where(AlbumRecord.id == album_id)
+                .with_for_update()
             )
+            query = query.execution_options(populate_existing=True)
         row = self._session.execute(query).one_or_none()
         return _to_access(row, user_id) if row else None
 

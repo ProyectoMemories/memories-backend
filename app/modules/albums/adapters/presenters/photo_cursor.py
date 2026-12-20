@@ -15,6 +15,7 @@ from app.modules.albums.entities.errors import InvalidCursorError
 from app.modules.albums.use_cases.photo_ports import PhotoCursor
 
 _SEPARATOR = "|"
+_MAX_POSITION = 2**31 - 1  # photo.position es integer
 
 
 def encode_cursor(cursor: PhotoCursor | None) -> str | None:
@@ -42,6 +43,8 @@ def decode_cursor(text: str | None) -> PhotoCursor | None:
         moment = datetime.fromisoformat(created_at)
         if moment.tzinfo is None:
             raise ValueError("sin zona horaria")
+        if not 1 <= int(position) <= _MAX_POSITION:
+            raise ValueError("posición fuera de rango")
         return PhotoCursor(
             PhotoOrder(order),
             date.fromisoformat(taken_on),

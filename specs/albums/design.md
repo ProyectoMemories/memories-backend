@@ -1072,6 +1072,9 @@ Errores nuevos: `invalid_photo_order` (422), `photo_order_outdated` (409),
 - `UploadPhoto`: después de guardar en S3 bloquea el álbum, revisa otra vez
   el permiso y `SqlPhotoGateway.add` pone `position = max + 1` (P5). El
   bloqueo no dura lo que tarda la subida.
+- `SqlAlbumGateway.find_for_user` con `for_update` bloquea el álbum en una
+  sentencia y lee el rol en otra: si esperó a que el dueño sacara a alguien,
+  ya ve el cambio.
 - `DeletePhoto`: también bloquea primero el álbum. Borrar la foto de portada
   cambia el álbum; en el orden contrario se bloquearía con `ArrangePhotos`.
 - `UpdateAlbum`: acepta `photo_order`.
@@ -1112,3 +1115,12 @@ Errores nuevos: `invalid_photo_order` (422), `photo_order_outdated` (409),
 - **Dos personas ordenando a la vez**: gana la última que guarda; la otra
   solo recibe 409 si cambiaron las fotos, no si cambió el orden. Aceptable
   para el MVP: el orden es fácil de rehacer y no se pierden fotos.
+- **Reordenar mientras otro pasa las páginas**: el cursor detecta el cambio de
+  modo, no un orden nuevo dentro de `custom`. Esa persona puede ver una foto
+  repetida o saltarse una hasta recargar. La pantalla de ordenar del frontend
+  quita las repetidas antes de guardar; si falta alguna, la API responde 409.
+- **Borrado definitivo de una cuenta a la vez que alguien ordena**: las dos
+  tocan las mismas fotos y PostgreSQL puede cancelar una. No se pierde nada: el
+  borrado se reintenta en la vuelta siguiente; quien ordena ve un error y vuelve
+  a guardar.
+- `photo.updated_at` también cambia al mover una foto a mano. Hoy nadie lo usa.
