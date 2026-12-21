@@ -135,7 +135,7 @@ Rama `feat/albums-photo-order`. **Cambia la `0001`** (v1.10). No cambia
 - [x] `ArrangePhotos` y `PUT …/photos/order` · tests con dobles y de la API por rol (RNF-02)
 - [x] `photo_order` en `PATCH /albums/{id}` y `AlbumResponse` · tests de la API
 - [x] README, guía del backend en Drive y Lista de requisitos (RF-34 en curso)
-- [ ] Prueba manual en `/docs` contra el Docker local
+- [x] Prueba manual: ya no aplica, la reemplazó la A4e revisada (D104)
 
 ## A4e revisada · Un solo orden, arrastrando (D104)
 
@@ -150,4 +150,4 @@ reemplaza los modos de D103 y RN-87, y ajusta RN-88.
 - [x] `ArrangePhotos` para dueño y editor, que sube `order_version`; `ListPhotos` con 409 `photo_order_changed` · tests con dobles
 - [x] Sin `photo_order` en `PATCH /albums/{id}` ni en `AlbumResponse` · tests de la API por rol (RNF-02)
 - [x] README, guía del backend en Drive y CLAUDE.md (modelo v1.11)
-- [ ] Prueba manual en `/docs` contra el Docker local
+- [x] Prueba contra el Docker local: desde la app de Victor y el recorrido en Chrome del frontend (2026-12-21)
