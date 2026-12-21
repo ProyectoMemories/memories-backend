@@ -1,21 +1,18 @@
-"""Ordenar las fotos a mano: quién puede y qué listas valen (RN-88, D103)."""
+"""Ordenar las fotos: quién puede y qué listas valen (RN-88, D104)."""
 
 import uuid
 from collections.abc import Collection, Sequence
 
-from app.modules.albums.entities.album import AlbumRole, PhotoOrder
+from app.modules.albums.entities.album import AlbumRole
 from app.modules.albums.entities.errors import (
     InvalidPhotoOrderError,
     PhotoOrderOutdatedError,
 )
 
 
-def can_arrange_photos(role: AlbumRole, order: PhotoOrder) -> bool:
-    """El dueño siempre. Un editor, solo si el dueño ya eligió
-    "Personalizado": el modo del álbum lo decide el dueño (RN-87)."""
-    if role is AlbumRole.OWNER:
-        return True
-    return role is AlbumRole.EDITOR and order is PhotoOrder.CUSTOM
+def can_arrange_photos(role: AlbumRole) -> bool:
+    """El dueño y los editores, con las mismas condiciones (D104)."""
+    return role in (AlbumRole.OWNER, AlbumRole.EDITOR)
 
 
 def check_arrangement(

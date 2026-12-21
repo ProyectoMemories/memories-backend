@@ -3,10 +3,9 @@
 import uuid
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import datetime
 from typing import Protocol
 
-from app.modules.albums.entities.album import PhotoOrder
 from app.modules.albums.entities.photo import ImageFacts, Photo
 from app.shared.entities.errors import ServiceUnavailableError
 
@@ -24,30 +23,23 @@ class PhotoUploader:
 class PhotoView:
     photo: Photo
     uploader: PhotoUploader | None
-    position: int  # su lugar en "Personalizado" (RN-88)
+    position: int  # su lugar en el álbum (RN-88)
 
 
 @dataclass(frozen=True)
 class PhotoCursor:
-    """Dónde quedó la página anterior (D98) y en qué orden se pidió (D103).
+    """Dónde quedó la página anterior (D98) y con qué orden se pidió (D104).
 
-    Lleva los valores de todos los órdenes: cada uno usa los suyos.
     No depende de que esa foto siga existiendo: si alguien la borra, la
     página siguiente igual empieza en el lugar correcto.
     """
 
-    order: PhotoOrder
-    taken_on: date
-    created_at: datetime
-    photo_id: uuid.UUID
+    order_version: int
     position: int
 
     @classmethod
-    def after(cls, view: PhotoView, order: PhotoOrder) -> "PhotoCursor":
-        photo = view.photo
-        return cls(
-            order, photo.taken_on.value, photo.created_at, photo.id, view.position
-        )
+    def after(cls, view: PhotoView, order_version: int) -> "PhotoCursor":
+        return cls(order_version, view.position)
 
 
 @dataclass(frozen=True)
@@ -95,13 +87,11 @@ class PhotoGateway(Protocol):
     def list_of(
         self,
         album_id: uuid.UUID,
-        order: PhotoOrder,
         limit: int,
         after: PhotoCursor | None,
     ) -> list[PhotoView]:
-        """En el orden pedido (RN-87). En la misma fecha, la última subida
-        primero; en `taken_asc`, la primera. `after`: dónde quedó la página
-        anterior."""
+        """En el orden del álbum, por `position` (RN-88, D104). `after`:
+        dónde quedó la página anterior."""
         ...
 
     def ids_of_album(self, album_id: uuid.UUID) -> list[uuid.UUID]: ...

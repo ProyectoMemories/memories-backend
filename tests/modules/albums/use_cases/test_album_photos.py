@@ -111,14 +111,15 @@ def test_si_falla_la_miniatura_borra_el_original_ya_subido(
 # ─── Listar y ver (HU-18) ──────────────────────────────────────────────────
 
 
-def test_lista_de_la_fecha_mas_reciente_a_la_mas_antigua(photos: Photos) -> None:
+def test_lista_en_el_orden_de_llegada(photos: Photos) -> None:
+    # D104: la fecha de la foto no ordena; la primera subida va primero.
     march = photos.upload(month=3).photo.id
     may = photos.upload(month=5).photo.id
     january = photos.upload(month=1).photo.id
 
     page = photos.list_case.execute(photos.viewer, photos.album, None)
 
-    assert [v.photo.id for v in page.items] == [may, march, january]
+    assert [v.photo.id for v in page.items] == [march, may, january]
     assert page.next_cursor is None
 
 

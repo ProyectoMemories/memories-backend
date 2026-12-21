@@ -140,7 +140,8 @@ class PhotoOrderOutdatedError(ConflictError):
 
 
 class PhotoOrderChangedError(ConflictError):
-    # RN-87: el cursor es de otro orden; la app vuelve a la primera página.
+    # D104: alguien guardó otro orden después de esa página (otra order_version);
+    # la app vuelve a la primera página.
     code = "photo_order_changed"
     message = "El orden del álbum cambió. Vuelve a cargar las fotos."
 

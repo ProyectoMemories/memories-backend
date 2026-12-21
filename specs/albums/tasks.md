@@ -136,3 +136,18 @@ Rama `feat/albums-photo-order`. **Cambia la `0001`** (v1.10). No cambia
 - [x] `photo_order` en `PATCH /albums/{id}` y `AlbumResponse` · tests de la API
 - [x] README, guía del backend en Drive y Lista de requisitos (RF-34 en curso)
 - [ ] Prueba manual en `/docs` contra el Docker local
+
+## A4e revisada · Un solo orden, arrastrando (D104)
+
+Rama `feat/albums-single-photo-order`. **Cambia la `0001`** (v1.11). No
+cambia `.env.example`. Victor aprobó la revisión el 2026-12-20 (D104):
+reemplaza los modos de D103 y RN-87, y ajusta RN-88.
+
+- [x] D104 en el 01, RN-89 en el 05 (reemplaza RN-87 y ajusta RN-88) y el modelo v1.11 en Drive
+- [x] `0001` v1.11 (sin `photo_order`, con `order_version`) y `AlbumRecord` · tests de los `CHECK` contra PostgreSQL
+- [x] `Album.order_version`, `photos_arranged()` y `can_arrange_photos(role)` sin modos · tests de la entidad
+- [x] `SqlPhotoGateway.list_of` por `position` y el cursor con `order_version` · tests contra PostgreSQL y del cursor
+- [x] `ArrangePhotos` para dueño y editor, que sube `order_version`; `ListPhotos` con 409 `photo_order_changed` · tests con dobles
+- [x] Sin `photo_order` en `PATCH /albums/{id}` ni en `AlbumResponse` · tests de la API por rol (RNF-02)
+- [x] README, guía del backend en Drive y CLAUDE.md (modelo v1.11)
+- [ ] Prueba manual en `/docs` contra el Docker local

@@ -54,7 +54,7 @@ class AlbumRecord(Base):
     # Una foto del álbum o una imagen subida, nunca las dos (ck_album_one_cover).
     cover_photo_id: Mapped[uuid.UUID | None]
     cover_upload_key: Mapped[str | None]
-    photo_order: Mapped[str]  # RN-87
+    order_version: Mapped[int]  # D104
 
 
 class PhotoRecord(Base):
@@ -75,7 +75,7 @@ class PhotoRecord(Base):
     location_name: Mapped[str | None]
     latitude: Mapped[Decimal | None]
     longitude: Mapped[Decimal | None]
-    position: Mapped[int]  # RN-88: su lugar en "Personalizado"
+    position: Mapped[int]  # RN-88: su lugar en el álbum
     created_at: Mapped[datetime]
     # Lo pone la base: DEFAULT now() al crear y el trigger trg_photo_updated_at
     # al cambiar (D64). La entidad no lo usa.

@@ -90,7 +90,7 @@ def test_todos_los_miembros_ven_la_lista_y_un_ajeno_no(scene: PhotoScene) -> Non
         response = scene.api.get(scene.photos, headers=bearer(tokens))
         assert response.status_code == 200
         body = response.json()
-        assert [item["id"] for item in body["items"]] == [newer, older]
+        assert [item["id"] for item in body["items"]] == [older, newer]  # D104
         assert body["next_cursor"] is None
     stranger = scene.api.get(scene.photos, headers=bearer(scene.pedro))
     assert stranger.status_code == 404

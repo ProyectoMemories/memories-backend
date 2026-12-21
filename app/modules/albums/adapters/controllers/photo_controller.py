@@ -1,7 +1,7 @@
 """Fotos del álbum, bajo /api/v1/albums/{album_id}/photos.
 
 A4a (HU-17 a HU-19), A4b (HU-22, HU-23 y HU-25: el lugar y editar) y A4e
-(HU-31 y HU-33: el orden).
+(HU-30 y HU-31: el orden).
 
 Endpoints `def`: boto3 y Pillow son síncronos y FastAPI los corre en su grupo
 de hilos. Sin acceso al álbum o foto de otro álbum: 404 (D60); miembro sin
@@ -68,7 +68,7 @@ _INVALID_CHANGE = {
 _ORDER_CHANGED = {
     "model": ErrorResponse,
     "description": (
-        "photo_order_changed: el álbum cambió de orden; pide la primera página"
+        "photo_order_changed: alguien guardó otro orden; pide la primera página"
     ),
 }
 _ORDER_OUTDATED = {
@@ -125,7 +125,7 @@ def list_photos(
         Query(max_length=200, description="next_cursor de la página anterior."),
     ] = None,
 ) -> PhotoPageResponse:
-    """En el orden del álbum (`photo_order`), de 30 en 30 (HU-18, HU-33)."""
+    """En el orden del álbum (por posición, D104), de 30 en 30 (HU-18, HU-30)."""
     after = decode_cursor(cursor)
     page = use_cases.list_photos().execute(user.id, album_id, after)
     return present_photo_page(page)
@@ -148,8 +148,8 @@ def arrange_photos(
     user: CurrentUser,
     use_cases: UseCases,
 ) -> Response:
-    """Guarda el orden a mano (HU-31, RN-88). Si lo guarda el dueño, el álbum
-    pasa a `custom`; un editor solo puede si ya está en `custom`."""
+    """Guarda el orden de las fotos (HU-31, RN-88): el dueño y los editores,
+    igual (D104). Las páginas pedidas antes dan 409 `photo_order_changed`."""
     use_cases.arrange_photos().execute(user.id, album_id, body.photo_ids)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 

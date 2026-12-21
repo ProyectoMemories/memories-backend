@@ -45,7 +45,6 @@ def present_album(access: AlbumAccess | AlbumDetail) -> AlbumResponse:
     return AlbumResponse(
         **present_album_summary(access).model_dump(),
         tags=_present_tags(tags),
-        photo_order=access.album.photo_order,
     )
 
 
