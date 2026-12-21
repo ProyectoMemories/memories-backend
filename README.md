@@ -685,20 +685,19 @@ Esta parte cambia la migración `0001`: si ya tenías la base, bórrala y vuelve
 a crearla ("Limpiar la base local y empezar de cero", más abajo). Sube antes
 tres fotos con fechas distintas.
 
-1. **Elegir el orden, con la dueña:** `PATCH /api/v1/albums/{id}` con
-   `{"photo_order": "taken_asc"}`: **200** con ese `photo_order` (RN-87), y
-   `GET …/photos` va de la más antigua a la más reciente, también para la
-   editora y la lectora. Los otros: `taken_desc` (el de un álbum nuevo),
-   `uploaded_desc` y `custom`. Con la editora: **403**
-   `album_permission_denied`.
-2. **Ordenar a mano, con la dueña:** `PUT …/photos/order` con
+1. **Sin ordenar:** `GET …/photos` las trae en el orden en que se subieron,
+   la primera primero, sin importar su fecha (D104). `GET /api/v1/albums/{id}`
+   ya no trae `photo_order`.
+2. **Ordenar, con la dueña o la editora:** `PUT …/photos/order` con
    `{"photo_ids": ["…", "…", "…"]}`, todas las fotos en el orden que quieras:
-   **204**. El álbum queda en `custom` y la lista sale así (RN-88).
-3. **Con la editora:** el mismo `PUT` da **204** si el álbum está en `custom`
-   y **403** si no. La lectora: **403**. La cuenta que no es miembro: **404**.
-4. **Una foto nueva** va al final en `custom`.
-5. **Errores:** si falta una foto: **409** `photo_order_outdated`; si una se
-   repite: **422** `invalid_photo_order`.
+   **204** y la lista sale así para todos (RN-88). La lectora: **403**. La
+   cuenta que no es miembro: **404**.
+3. **Una foto nueva** va al final.
+4. **Errores:** si falta una foto: **409** `photo_order_outdated`; si una se
+   repite: **422** `invalid_photo_order`. `PATCH /api/v1/albums/{id}` con
+   `photo_order`: **422** (ya no existe).
+5. **Páginas:** con más de 30 fotos, guarda un orden y pide la página
+   siguiente con el `next_cursor` de antes: **409** `photo_order_changed`.
 
 ### Leer la política de privacidad
 

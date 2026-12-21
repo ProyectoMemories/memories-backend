@@ -1,9 +1,8 @@
-"""Caso de uso: guardar el orden a mano de las fotos (A4e, HU-31, RF-34, RN-88)."""
+"""Caso de uso: guardar el orden de las fotos (A4e, HU-31, RF-34, RN-88, D104)."""
 
 import uuid
 from collections.abc import Sequence
 
-from app.modules.albums.entities.album import AlbumRole, PhotoOrder
 from app.modules.albums.entities.errors import AlbumPermissionDeniedError
 from app.modules.albums.entities.photo_arrangement import (
     can_arrange_photos,
@@ -31,10 +30,10 @@ class ArrangePhotos:
     ) -> None:
         access = member_access(self._albums, album_id, user_id, for_update=True)
         album = access.album
-        if not can_arrange_photos(access.role, album.photo_order):
+        if not can_arrange_photos(access.role):
             raise AlbumPermissionDeniedError
         check_arrangement(self._photos.ids_of_album(album.id), photo_ids)
         self._photos.arrange(album.id, photo_ids)
-        if access.role is AlbumRole.OWNER and album.photo_order != PhotoOrder.CUSTOM:
-            self._albums.save(album.change_photo_order(PhotoOrder.CUSTOM))
+        # Quien pasa las páginas con un cursor de antes recibe 409 (P3).
+        self._albums.save(album.photos_arranged())
         self._unit_of_work.commit()

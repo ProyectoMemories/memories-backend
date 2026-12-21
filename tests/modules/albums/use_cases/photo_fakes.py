@@ -3,9 +3,7 @@
 import uuid
 from collections.abc import Iterable, Iterator, Sequence
 from datetime import datetime
-from typing import Any
 
-from app.modules.albums.entities.album import PhotoOrder
 from app.modules.albums.entities.errors import UnsupportedPhotoTypeError
 from app.modules.albums.entities.photo import ImageFacts, Photo, PhotoType
 from app.modules.albums.use_cases.member_ports import PeopleDirectory
@@ -50,25 +48,12 @@ class FakePhotoGateway:
         return self._view(photo) if photo else None
 
     def list_of(
-        self,
-        album_id: uuid.UUID,
-        order: PhotoOrder,
-        limit: int,
-        after: PhotoCursor | None,
+        self, album_id: uuid.UUID, limit: int, after: PhotoCursor | None
     ) -> list[PhotoView]:
-        # Solo los dos órdenes que usan los casos de uso; los cuatro se
-        # prueban contra PostgreSQL (test_photo_gateway).
-        def key(cursor: PhotoCursor) -> tuple[Any, ...]:
-            if order is PhotoOrder.CUSTOM:
-                return (-cursor.position,)
-            return (cursor.taken_on, cursor.created_at, cursor.photo_id)
-
-        assert order in (PhotoOrder.TAKEN_DESC, PhotoOrder.CUSTOM)
         views = [self._view(self.photos[i]) for i in self.ids_of_album(album_id)]
-        views.sort(key=lambda v: key(PhotoCursor.after(v, order)), reverse=True)
+        views.sort(key=lambda view: view.position)
         if after is not None:
-            last = key(after)
-            views = [v for v in views if key(PhotoCursor.after(v, order)) < last]
+            views = [view for view in views if view.position > after.position]
         return views[:limit]
 
     def ids_of_album(self, album_id: uuid.UUID) -> list[uuid.UUID]:

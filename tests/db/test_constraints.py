@@ -247,21 +247,17 @@ def test_rechaza_fotos_invalidas(
     )
 
 
-def test_el_album_nace_por_fecha_y_solo_acepta_los_cuatro_ordenes(
+def test_la_version_del_orden_nace_en_cero_y_no_es_negativa(
     conn: psycopg.Connection,
 ) -> None:
-    # RN-87 (D103)
+    # D104: sube con cada orden guardado.
     album_id = new_album(conn, new_user(conn))
-    query = "SELECT photo_order FROM album WHERE id = %s"
-    assert _one(conn.execute(query, (album_id,))) == ("taken_desc",)
-    for order in ("taken_asc", "uploaded_desc", "custom"):
-        conn.execute(
-            "UPDATE album SET photo_order = %s WHERE id = %s", (order, album_id)
-        )
+    query = "SELECT order_version FROM album WHERE id = %s"
+    assert _one(conn.execute(query, (album_id,))) == (0,)
     assert_violates(
         conn,
-        "ck_album_photo_order",
-        "UPDATE album SET photo_order = 'random' WHERE id = %s",
+        "ck_album_order_version",
+        "UPDATE album SET order_version = -1 WHERE id = %s",
         (album_id,),
     )
 

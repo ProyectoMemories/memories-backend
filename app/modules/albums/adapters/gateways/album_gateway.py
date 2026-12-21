@@ -24,7 +24,6 @@ from app.modules.albums.entities.album import (
     AlbumDates,
     AlbumRole,
     Category,
-    PhotoOrder,
 )
 from app.modules.albums.entities.errors import AlbumNameTakenError
 from app.modules.albums.use_cases.ports import AlbumAccess, AlbumListItem
@@ -168,7 +167,7 @@ def _copy(album: Album, record: AlbumRecord) -> None:
     record.description = album.description
     record.date_start = album.dates.start
     record.date_end = album.dates.end
-    record.photo_order = album.photo_order.value
+    record.order_version = album.order_version
 
 
 def _to_entity(record: AlbumRecord) -> Album:
@@ -182,7 +181,7 @@ def _to_entity(record: AlbumRecord) -> Album:
         created_at=record.created_at,
         updated_at=record.updated_at,
         cover=_cover(record),
-        photo_order=PhotoOrder(record.photo_order),
+        order_version=record.order_version,
     )
 
 

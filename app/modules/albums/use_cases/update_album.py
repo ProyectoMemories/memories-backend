@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import date
 from enum import Enum
 
-from app.modules.albums.entities.album import AlbumDates, Category, PhotoOrder
+from app.modules.albums.entities.album import AlbumDates, Category
 from app.modules.albums.entities.errors import AlbumNameTakenError
 from app.modules.albums.use_cases.album_tags import visible_tags
 from app.modules.albums.use_cases.owner_access import owner_access
@@ -34,7 +34,6 @@ class AlbumChanges:
     description: str | None | Unchanged = UNCHANGED
     date_start: date | None | Unchanged = UNCHANGED
     date_end: date | None | Unchanged = UNCHANGED
-    photo_order: PhotoOrder | Unchanged = UNCHANGED
 
 
 class UpdateAlbum:
@@ -66,7 +65,7 @@ class UpdateAlbum:
                 _pick(changes.date_start, album.dates.start),
                 _pick(changes.date_end, album.dates.end),
             ),
-        ).change_photo_order(_pick(changes.photo_order, album.photo_order))
+        )
         if edited == album:
             return access
         if edited.name.lower() != album.name.lower() and self._albums.owner_has_name(

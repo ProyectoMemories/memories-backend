@@ -1,10 +1,10 @@
-"""Quién ordena las fotos a mano y qué listas valen (RN-88, D103)."""
+"""Quién ordena las fotos y qué listas valen (RN-88, D104)."""
 
 import uuid
 
 import pytest
 
-from app.modules.albums.entities.album import AlbumRole, PhotoOrder
+from app.modules.albums.entities.album import AlbumRole
 from app.modules.albums.entities.errors import (
     InvalidPhotoOrderError,
     PhotoOrderOutdatedError,
@@ -17,11 +17,10 @@ from app.modules.albums.entities.photo_arrangement import (
 A, B, C = (uuid.uuid4() for _ in range(3))
 
 
-@pytest.mark.parametrize("order", PhotoOrder)
-def test_quien_puede_ordenar_en_cada_modo(order: PhotoOrder) -> None:
-    assert can_arrange_photos(AlbumRole.OWNER, order)
-    assert can_arrange_photos(AlbumRole.EDITOR, order) is (order is PhotoOrder.CUSTOM)
-    assert not can_arrange_photos(AlbumRole.VIEWER, order)
+def test_el_dueno_y_los_editores_ordenan_igual() -> None:
+    assert can_arrange_photos(AlbumRole.OWNER)
+    assert can_arrange_photos(AlbumRole.EDITOR)
+    assert not can_arrange_photos(AlbumRole.VIEWER)
 
 
 def test_vale_la_misma_lista_en_otro_orden() -> None:

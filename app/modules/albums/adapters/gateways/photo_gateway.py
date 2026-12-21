@@ -18,7 +18,6 @@ from sqlalchemy import (
     delete,
     func,
     select,
-    tuple_,
     union_all,
     update,
 )
@@ -30,7 +29,6 @@ from app.modules.albums.adapters.gateways.orm_models import (
     PersonRecord,
     PhotoRecord,
 )
-from app.modules.albums.entities.album import PhotoOrder
 from app.modules.albums.entities.photo import (
     DatePrecision,
     Photo,
@@ -43,22 +41,6 @@ from app.modules.albums.use_cases.photo_ports import (
     PhotoUploader,
     PhotoView,
 )
-
-# Los valores de PhotoCursor que forman cada orden (RN-87) y si va de menor a
-# mayor. El id desempata: dos fotos pueden tener la misma fecha y hora.
-_BY_DATE = ("taken_on", "created_at", "photo_id")
-_COLUMNS = {
-    "taken_on": PhotoRecord.taken_on,
-    "created_at": PhotoRecord.created_at,
-    "photo_id": PhotoRecord.id,
-    "position": PhotoRecord.position,
-}
-_SORTS: dict[PhotoOrder, tuple[tuple[str, ...], bool]] = {
-    PhotoOrder.TAKEN_DESC: (_BY_DATE, False),
-    PhotoOrder.TAKEN_ASC: (_BY_DATE, True),
-    PhotoOrder.UPLOADED_DESC: (("created_at", "photo_id"), False),
-    PhotoOrder.CUSTOM: (("position",), True),
-}
 
 ViewRow = Row[PhotoRecord, str | None, str | None, str | None]
 
@@ -94,21 +76,15 @@ class SqlPhotoGateway:
     def list_of(
         self,
         album_id: uuid.UUID,
-        order: PhotoOrder,
         limit: int,
         after: PhotoCursor | None,
     ) -> list[PhotoView]:
-        names, ascending = _SORTS[order]
-        columns = [_COLUMNS[name] for name in names]
+        # Un solo orden, por posición (D104): uq_photo_album_position es el
+        # índice. Sigue después de donde quedó la página anterior, sin OFFSET.
         query = _views().where(PhotoRecord.album_id == album_id)
         if after is not None:
-            # Sigue después de donde quedó la página anterior, sin OFFSET.
-            here = tuple_(*columns)
-            last = tuple_(*(getattr(after, name) for name in names))
-            query = query.where(here > last if ascending else here < last)
-        query = query.order_by(
-            *(item.asc() if ascending else item.desc() for item in columns)
-        ).limit(limit)
+            query = query.where(PhotoRecord.position > after.position)
+        query = query.order_by(PhotoRecord.position).limit(limit)
         return [_to_view(row) for row in self._session.execute(query)]
 
     def ids_of_album(self, album_id: uuid.UUID) -> list[uuid.UUID]:

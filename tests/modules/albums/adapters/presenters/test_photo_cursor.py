@@ -1,8 +1,6 @@
-"""El cursor de la lista de fotos como texto opaco (D98)."""
+"""El cursor de la lista de fotos como texto opaco (D98, D104)."""
 
 import base64
-import uuid
-from datetime import UTC, date, datetime
 
 import pytest
 
@@ -10,20 +8,14 @@ from app.modules.albums.adapters.presenters.photo_cursor import (
     decode_cursor,
     encode_cursor,
 )
-from app.modules.albums.entities.album import PhotoOrder
 from app.modules.albums.entities.errors import InvalidCursorError
 from app.modules.albums.use_cases.photo_ports import PhotoCursor
 
 
-def test_ida_y_vuelta_sin_perder_los_microsegundos() -> None:
-    cursor = PhotoCursor(
-        PhotoOrder.UPLOADED_DESC,
-        date(2025, 3, 1),
-        datetime(2026, 12, 15, 15, 0, 1, 123456, UTC),
-        uuid.uuid4(),
-        2_147_483_647,
-    )
-
+@pytest.mark.parametrize(
+    "cursor", [PhotoCursor(0, 1), PhotoCursor(2_147_483_647, 2_147_483_647)]
+)
+def test_ida_y_vuelta(cursor: PhotoCursor) -> None:
     text = encode_cursor(cursor)
 
     assert text is not None and "=" not in text
@@ -41,12 +33,13 @@ def _b64(raw: str) -> str:
     "text",
     [
         "no-es-mio",
-        _b64("custom|2025-03-01|ayer|x|1"),
-        _b64(f"custom|2025-03-01|2026-12-15T15:00:00|{uuid.uuid4()}|1"),  # sin zona
-        _b64("solo-dos|partes"),
-        _b64(f"al-azar|2025-03-01|2026-12-15T15:00:00+00:00|{uuid.uuid4()}|1"),
-        _b64(f"custom|2025-03-01|2026-12-15T15:00:00+00:00|{uuid.uuid4()}|0"),
-        _b64(f"custom|2025-03-01|2026-12-15T15:00:00+00:00|{uuid.uuid4()}|{10**20}"),
+        _b64("1|ayer"),
+        _b64("1|2|3"),
+        _b64("solo-una"),
+        _b64("-1|1"),
+        _b64("0|0"),
+        _b64(f"0|{10**20}"),
+        _b64(f"{10**20}|1"),
         "%%%",
     ],
 )

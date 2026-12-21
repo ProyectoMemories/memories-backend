@@ -40,15 +40,6 @@ class AlbumRole(StrEnum):
     VIEWER = "viewer"
 
 
-class PhotoOrder(StrEnum):
-    """En qué orden se ven las fotos del álbum (RN-87, D103)."""
-
-    TAKEN_DESC = "taken_desc"
-    TAKEN_ASC = "taken_asc"
-    UPLOADED_DESC = "uploaded_desc"
-    CUSTOM = "custom"
-
-
 @dataclass(frozen=True)
 class Category:
     """Una base o una personalizada que existe solo en su álbum (RN-63)."""
@@ -124,7 +115,8 @@ class Album:
     created_at: datetime
     updated_at: datetime
     cover: AlbumCover | None = None
-    photo_order: PhotoOrder = PhotoOrder.TAKEN_DESC
+    # Sube con cada orden guardado: un cursor de antes ya no sirve (D104).
+    order_version: int = 0
 
     @classmethod
     def create(
@@ -165,8 +157,9 @@ class Album:
             dates=dates,
         )
 
-    def change_photo_order(self, order: PhotoOrder) -> "Album":
-        return replace(self, photo_order=order)
+    def photos_arranged(self) -> "Album":
+        """Copia después de guardar un orden de las fotos (D104)."""
+        return replace(self, order_version=self.order_version + 1)
 
 
 def _clean_name(name: str) -> str:

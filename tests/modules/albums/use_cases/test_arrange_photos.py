@@ -1,10 +1,10 @@
-"""El orden de las fotos del álbum (A4e, HU-30 a HU-33, RN-87, RN-88)."""
+"""El orden de las fotos del álbum (A4e, HU-30 a HU-32, RN-88, D104)."""
 
 import uuid
 
 import pytest
 
-from app.modules.albums.entities.album import AlbumRole, PhotoOrder
+from app.modules.albums.entities.album import AlbumRole
 from app.modules.albums.entities.errors import (
     AlbumNotFoundError,
     AlbumPermissionDeniedError,
@@ -13,18 +13,11 @@ from app.modules.albums.entities.errors import (
     PhotoOrderOutdatedError,
 )
 from app.modules.albums.entities.photo import PHOTOS_PAGE_SIZE
-from app.modules.albums.use_cases.update_album import AlbumChanges
 from tests.modules.albums.use_cases.photo_scene import Photos
 
 
-def _set_order(photos: Photos, order: PhotoOrder) -> None:
-    photos.scene.kit.update_album().execute(
-        photos.owner, photos.album, AlbumChanges(photo_order=order)
-    )
-
-
-def _order(photos: Photos) -> PhotoOrder:
-    return photos.scene.kit.albums.albums[photos.album].photo_order
+def _version(photos: Photos) -> int:
+    return photos.scene.kit.albums.albums[photos.album].order_version
 
 
 def _listed(photos: Photos) -> list[uuid.UUID]:
@@ -36,30 +29,34 @@ def _three(photos: Photos) -> list[uuid.UUID]:
     return [photos.upload(month=month).photo.id for month in (1, 2, 3)]
 
 
-def test_el_dueno_ordena_y_el_album_pasa_a_personalizado(photos: Photos) -> None:
+def test_sin_ordenar_quedan_en_el_orden_de_llegada(photos: Photos) -> None:
+    # Las fechas de toma no importan (D104): la primera subida va primero.
+    ids = [photos.upload(month=month).photo.id for month in (3, 1, 2)]
+
+    assert _listed(photos) == ids
+
+
+def test_el_dueno_ordena_y_sube_la_version(photos: Photos) -> None:
     a, b, c = _three(photos)
 
     photos.arrange_case.execute(photos.owner, photos.album, [b, c, a])
 
-    assert _order(photos) is PhotoOrder.CUSTOM
+    assert _version(photos) == 1
     assert _listed(photos) == [b, c, a]
     assert photos.album in photos.scene.kit.albums.locked
 
 
-def test_el_editor_ordena_solo_si_ya_es_personalizado(photos: Photos) -> None:
+def test_el_editor_ordena_igual_que_el_dueno(photos: Photos) -> None:
     a, b, c = _three(photos)
-    with pytest.raises(AlbumPermissionDeniedError):
-        photos.arrange_case.execute(photos.editor, photos.album, [c, a, b])
-    _set_order(photos, PhotoOrder.CUSTOM)
 
     photos.arrange_case.execute(photos.editor, photos.album, [c, a, b])
 
     assert _listed(photos) == [c, a, b]
+    assert _version(photos) == 1
 
 
 def test_el_lector_no_ordena_y_un_ajeno_recibe_404(photos: Photos) -> None:
     ids = _three(photos)
-    _set_order(photos, PhotoOrder.CUSTOM)
     stranger = photos.scene.kit.people.register("x@ejemplo.pe")
 
     with pytest.raises(AlbumPermissionDeniedError):
@@ -78,7 +75,7 @@ def test_si_las_fotos_cambiaron_no_guarda_nada(photos: Photos) -> None:
     with pytest.raises(InvalidPhotoOrderError):
         photos.arrange_case.execute(photos.owner, photos.album, [a, b, c, a])
 
-    assert _order(photos) is PhotoOrder.TAKEN_DESC
+    assert _version(photos) == 0
     assert [photos.gateway.positions[i] for i in (a, b, c)] == [1, 2, 3]
 
 
@@ -116,22 +113,13 @@ def test_si_pierde_el_permiso_mientras_sube_no_queda_nada(
     assert photos.gateway.photos == {}
 
 
-def test_un_cursor_de_otro_orden_se_rechaza(photos: Photos) -> None:
-    for _ in range(PHOTOS_PAGE_SIZE + 1):
-        photos.upload()
+def test_un_cursor_de_antes_de_guardar_se_rechaza(photos: Photos) -> None:
+    ids = [photos.upload().photo.id for _ in range(PHOTOS_PAGE_SIZE + 1)]
     first = photos.list_case.execute(photos.viewer, photos.album, None)
-    _set_order(photos, PhotoOrder.CUSTOM)
+    second = photos.list_case.execute(photos.viewer, photos.album, first.next_cursor)
+    assert [view.photo.id for view in first.items + second.items] == ids
+
+    photos.arrange_case.execute(photos.editor, photos.album, ids[::-1])
 
     with pytest.raises(PhotoOrderChangedError):
         photos.list_case.execute(photos.viewer, photos.album, first.next_cursor)
-
-
-def test_solo_el_dueno_cambia_el_modo(photos: Photos) -> None:
-    changes = AlbumChanges(photo_order=PhotoOrder.TAKEN_ASC)
-    for user in (photos.editor, photos.viewer):
-        with pytest.raises(AlbumPermissionDeniedError):
-            photos.scene.kit.update_album().execute(user, photos.album, changes)
-
-    _set_order(photos, PhotoOrder.TAKEN_ASC)
-
-    assert _order(photos) is PhotoOrder.TAKEN_ASC

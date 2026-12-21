@@ -165,13 +165,13 @@ class ListPhotos:
         self, user_id: uuid.UUID, album_id: uuid.UUID, after: PhotoCursor | None
     ) -> PhotoPage:
         album = member_access(self._albums, album_id, user_id).album
-        order = album.photo_order
-        if after is not None and after.order is not order:
-            raise PhotoOrderChangedError  # seguir mezclaría dos órdenes (HU-33)
-        items = self._photos.list_of(album.id, order, PHOTOS_PAGE_SIZE + 1, after)
+        version = album.order_version
+        if after is not None and after.order_version != version:
+            raise PhotoOrderChangedError  # seguir mezclaría dos órdenes (HU-30)
+        items = self._photos.list_of(album.id, PHOTOS_PAGE_SIZE + 1, after)
         has_more = len(items) > PHOTOS_PAGE_SIZE
         items = items[:PHOTOS_PAGE_SIZE]
-        next_cursor = PhotoCursor.after(items[-1], order) if has_more else None
+        next_cursor = PhotoCursor.after(items[-1], version) if has_more else None
         return PhotoPage(items, next_cursor)
 
 
