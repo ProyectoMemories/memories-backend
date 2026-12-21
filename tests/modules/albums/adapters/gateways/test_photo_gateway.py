@@ -1,7 +1,7 @@
 """SqlPhotoGateway y la portada del álbum contra PostgreSQL real (A4a, A4b, A4e).
 
-Reglas: RN-15, RN-23, RN-24, RN-55, RN-62, RN-81, RN-84, RN-87, RN-88, RNF-02;
-D60, D64, D97, D98, D103.
+Reglas: RN-15, RN-23, RN-24, RN-55, RN-62, RN-81, RN-84, RN-88, RN-89, RNF-02;
+D60, D64, D97, D98, D103, D104.
 """
 
 import uuid

@@ -143,7 +143,7 @@ Rama `feat/albums-single-photo-order`. **Cambia la `0001`** (v1.11). No
 cambia `.env.example`. Victor aprobó la revisión el 2026-12-20 (D104):
 reemplaza los modos de D103 y RN-87, y ajusta RN-88.
 
-- [ ] D104 en el 01, RN-87 y RN-88 en el 05 y el modelo v1.11 en Drive
+- [x] D104 en el 01, RN-89 en el 05 (reemplaza RN-87 y ajusta RN-88) y el modelo v1.11 en Drive
 - [x] `0001` v1.11 (sin `photo_order`, con `order_version`) y `AlbumRecord` · tests de los `CHECK` contra PostgreSQL
 - [x] `Album.order_version`, `photos_arranged()` y `can_arrange_photos(role)` sin modos · tests de la entidad
 - [x] `SqlPhotoGateway.list_of` por `position` y el cursor con `order_version` · tests contra PostgreSQL y del cursor

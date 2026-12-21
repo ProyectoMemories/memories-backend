@@ -3,7 +3,7 @@
 Reglas: RN-20 (campos), RN-22 y RN-63 (una categoría base o una
 personalizada, nunca las dos), RN-25 (fecha única o rango), RN-36 y D39
 (largos). La portada (RN-23, RN-24) es una foto del álbum o una imagen subida
-(A4a, D98). El orden de sus fotos es del álbum: todos ven el mismo (RN-87).
+(A4a, D98). El orden de sus fotos es del álbum: todos ven el mismo (RN-89, D104).
 """
 
 import uuid

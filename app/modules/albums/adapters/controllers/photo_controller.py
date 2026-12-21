@@ -1,7 +1,7 @@
 """Fotos del álbum, bajo /api/v1/albums/{album_id}/photos.
 
 A4a (HU-17 a HU-19), A4b (HU-22, HU-23 y HU-25: el lugar y editar) y A4e
-(HU-31 y HU-33: el orden).
+(HU-30 y HU-31: el orden).
 
 Endpoints `def`: boto3 y Pillow son síncronos y FastAPI los corre en su grupo
 de hilos. Sin acceso al álbum o foto de otro álbum: 404 (D60); miembro sin

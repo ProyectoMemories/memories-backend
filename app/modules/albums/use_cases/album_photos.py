@@ -1,7 +1,7 @@
 """Casos de uso de las fotos de un álbum (A4a y A4b, RF-11, RF-18).
 
 HU-17 a HU-19 (subir, ver y borrar), HU-22 y HU-25 (el lugar al subir y
-cambiar la fecha y el lugar después) y HU-32 y HU-33 (el orden, A4e).
+cambiar la fecha y el lugar después) y HU-30 y HU-32 (el orden, A4e).
 
 Los archivos van a S3 antes de guardar la fila, y se borran de S3 después de
 confirmar el borrado de la fila (D97). Si S3 falla al borrar, la respuesta no
@@ -165,6 +165,8 @@ class ListPhotos:
         self, user_id: uuid.UUID, album_id: uuid.UUID, after: PhotoCursor | None
     ) -> PhotoPage:
         album = member_access(self._albums, album_id, user_id).album
+        # Sin bloqueo: si alguien guarda un orden justo ahora, esta página ya
+        # sale con el nuevo y la siguiente da 409; la app vuelve a empezar.
         version = album.order_version
         if after is not None and after.order_version != version:
             raise PhotoOrderChangedError  # seguir mezclaría dos órdenes (HU-30)

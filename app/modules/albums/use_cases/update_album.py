@@ -1,5 +1,4 @@
-"""Caso de uso: editar un álbum (HU-04, RF-06) y elegir el orden de sus fotos
-(HU-30, RN-87). Solo el dueño (RN-05)."""
+"""Caso de uso: editar un álbum (HU-04, RF-06). Solo el dueño (RN-05)."""
 
 import uuid
 from dataclasses import dataclass

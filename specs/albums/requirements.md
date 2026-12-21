@@ -710,10 +710,10 @@ Como persona invitada, quiero ver a qué álbum me invitan y entrar.
   (D49, D103). Relacionado: RF-11 (fotos), RF-13 (el calendario sigue usando
   la fecha de la foto, no este orden).
 - Reglas: RN-05 (permisos por rol), RN-83 (quién cambia una foto),
-  **RN-87** (reemplazada por D104: el álbum ya no tiene modos de orden) y
-  **RN-88** (ajustada por D104: el orden lo arman el dueño y los editores,
-  igual; sin arrastrar, las fotos quedan en el orden en que se agregaron y
-  las nuevas van al final).
+  **RN-89** (D104: un solo orden, armado arrastrando por el dueño y los
+  editores con las mismas condiciones; sin arrastrar, las fotos quedan en el
+  orden en que se agregaron y las nuevas van al final), que reemplaza RN-87
+  (los modos) y la parte de RN-88 sobre "Personalizado" y el editor.
 - Decisiones: D98 (4) (de a 30 con cursor; esto cambia el orden), D93 (403 a
   un miembro sin permiso, 404 a quien no es miembro), D64 (se edita la
   `0001` antes del primer despliegue), D103 (primera versión, con cuatro
