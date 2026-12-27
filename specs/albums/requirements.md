@@ -41,7 +41,7 @@ Entregas (un PR del backend y luego uno del frontend por cada una, D78):
     borrar fotos y elegir la portada. Aprobada (D97, D98).
   - **A4b · Ubicación y mapa** (RF-18, RN-34, RN-35) y editar la fecha y el
     lugar de una foto. Aprobado el 2026-12-17 (abajo).
-  - **A4c · Descargar fotos** (RF-28, RN-40). [PENDIENTE]
+  - **A4c · Descargar fotos** (RF-28, RN-40). Aprobada el 2026-12-27 (D105): sin cambios en la API (abajo).
 - **A5 · Descripciones** (RF-10, RN-36, RN-54, RN-64). [PENDIENTE]
 
 ---
@@ -793,3 +793,12 @@ entera, sus errores ni las fotos nuevas al final.
   si un álbum pasa de ese número, se revisa).
 - **P5 · Fotos nuevas.** Al subir, `position` es la última + 1, con el
   álbum bloqueado para que dos subidas a la vez no choquen.
+
+# A4c · Descargar fotos (RF-28, RN-05, RN-40, RN-86, D105)
+
+Estado: **aprobada** por Victor el 2026-12-27 (D105). La spec completa está en `memories-frontend/specs/albums` (HU-33 y HU-34).
+
+- **Sin cambios en la API.** La app descarga con `GET /albums/{id}/photos/{photo_id}/file` (HU-18 de A4a): la foto guardada, de hasta 3840 px y sin EXIF (RN-86).
+- **Permisos** (RN-05): la descargan el dueño, los editores y los lectores; quien no es miembro recibe 404 (D60). El invitado anónimo no tiene sesión, así que no descarga (RN-40).
+- **Prueba nueva:** `test_dueno_editor_y_lector_descargan_la_foto`, junto a la que ya exige 404 para alguien de fuera (RNF-02).
+- Fuera de A4c: descargar varias fotos o el álbum entero (.zip) y descargar un recuerdo (RF-22, módulo `memories`).

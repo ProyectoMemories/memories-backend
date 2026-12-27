@@ -151,3 +151,11 @@ reemplaza los modos de D103 y RN-87, y ajusta RN-88.
 - [x] Sin `photo_order` en `PATCH /albums/{id}` ni en `AlbumResponse` · tests de la API por rol (RNF-02)
 - [x] README, guía del backend en Drive y CLAUDE.md (modelo v1.11)
 - [x] Prueba contra el Docker local: desde la app de Victor y el recorrido en Chrome del frontend (2026-12-21)
+
+## A4c · Descargar fotos (RF-28, D105)
+
+Rama `docs/albums-download`. No cambia la `0001` ni `.env.example`. Sin
+cambios en la API: la app usa `GET …/photos/{photo_id}/file`.
+
+- [x] A4c en `requirements.md` (sin endpoint nuevo, permisos de RN-05)
+- [x] Prueba de que el dueño, el editor y el lector descargan la foto (la de 404 para quien es de fuera ya estaba) · `test_photos_api.py`

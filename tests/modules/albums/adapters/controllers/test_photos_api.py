@@ -141,6 +141,16 @@ def test_entrega_el_archivo_y_la_miniatura_con_cache(scene: PhotoScene) -> None:
     assert again.content == b""
 
 
+def test_dueno_editor_y_lector_descargan_la_foto(scene: PhotoScene) -> None:
+    """A4c (RF-28, RN-05, D105): la app descarga con este mismo endpoint."""
+    photo = scene.uploaded(scene.luis, PNG)
+
+    for member in (scene.ana, scene.luis, scene.maria):
+        response = scene.api.get(f"{scene.photos}/{photo}/file", headers=bearer(member))
+        assert response.status_code == 200
+        assert response.content == STORED_PNG
+
+
 def test_un_ajeno_no_ve_los_archivos_ni_por_otro_album(scene: PhotoScene) -> None:
     photo = scene.uploaded(scene.ana)
     pedro_album = scene.new_album(scene.pedro, "Lo mío")
