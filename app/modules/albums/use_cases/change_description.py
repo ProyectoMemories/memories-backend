@@ -45,7 +45,11 @@ class ChangeDescription:
         description_id: uuid.UUID,
         text: str,
     ) -> DescriptionView:
-        access = writer_access(member_access(self._albums, album_id, user_id))
+        # Con el álbum bloqueado, como el PUT de la foto: si alguien reemplaza
+        # el texto a la vez, se revisa el autor que quedó (RN-90, RN-91).
+        access = writer_access(
+            member_access(self._albums, album_id, user_id, for_update=True)
+        )
         description = find_description(
             self._descriptions, access.album.id, description_id
         )

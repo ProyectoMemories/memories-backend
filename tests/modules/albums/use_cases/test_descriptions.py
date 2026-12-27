@@ -344,3 +344,13 @@ def test_sin_cuenta_del_autor_solo_el_dueno_lo_borra(texts: Texts) -> None:
 
     assert listed.author is None
     assert (listed.can_change, listed.can_delete) == (False, True)
+
+
+def test_corregir_y_borrar_bloquean_el_album(texts: Texts) -> None:
+    written = texts.write(texts.photos.editor, "De Ana")
+    texts.kit.albums.locked.clear()
+
+    texts.change(texts.photos.editor, written.description.id, "Otra")
+    texts.delete(texts.photos.editor, written.description.id)
+
+    assert texts.kit.albums.locked == [texts.album, texts.album]  # RN-90, RN-91

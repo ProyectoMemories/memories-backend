@@ -229,3 +229,40 @@ def test_un_texto_de_otro_album_da_404_aunque_el_id_exista(
     deleted = scene.api.delete(url, headers=bearer(scene.ana))
 
     assert (patched.status_code, deleted.status_code) == (404, 404)
+
+
+def test_editar_el_album_y_su_portada_tambien_traen_el_conteo(
+    scene: PhotoScene,
+) -> None:
+    _written(scene, scene.ana)
+    photo = scene.uploaded(scene.ana)
+    album = f"{ALBUMS}/{scene.album}"
+
+    edited = scene.api.patch(album, headers=bearer(scene.ana), json={"name": "Cusco"})
+    cover = scene.api.put(
+        scene.cover, headers=bearer(scene.ana), json={"photo_id": photo}
+    )
+
+    assert edited.json()["standalone_description_count"] == 1
+    assert cover.json()["standalone_description_count"] == 1
+
+
+def test_el_autor_corrige_el_texto_de_su_foto_por_id(scene: PhotoScene) -> None:
+    photo = scene.uploaded(scene.luis)
+    text = _on_photo(scene, scene.luis, photo, "Uno").json()["id"]
+    url = f"{_texts(scene)}/{text}"
+
+    response = scene.api.patch(url, headers=bearer(scene.luis), json={"text": "Dos"})
+
+    assert response.status_code == 200, response.text
+    assert (response.json()["photo_id"], response.json()["text"]) == (photo, "Dos")
+    assert response.json()["can_change"]
+
+
+def test_un_cuerpo_enorme_se_rechaza_sin_llegar_al_caso_de_uso(
+    scene: PhotoScene,
+) -> None:
+    response = _write(scene, scene.ana, "a" * 4001)
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation_error"

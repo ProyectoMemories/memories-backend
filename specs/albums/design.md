@@ -1144,7 +1144,7 @@ Requisitos: HU-35 a HU-39 (requirements A5). El modelo no cambia (tabla
 | `PATCH /api/v1/albums/{id}/descriptions/{description_id}` `{text}` | Su autor (P1) | 200 `Description` |
 | `DELETE /api/v1/albums/{id}/descriptions/{description_id}` | Su autor o el dueño | 204 |
 
-- `Description`: `{id, photo_id, text, written_by: AlbumOwner | null,
+- `Description`: `{id, photo_id, text, written_by: DescriptionAuthor | null,
   created_at, updated_at, can_change, can_delete}`.
   - `can_change` y `can_delete` los calcula la API, como `removable` en las
     etiquetas. La app solo los usa para mostrar u ocultar botones; quien
@@ -1176,11 +1176,15 @@ Requisitos: HU-35 a HU-39 (requirements A5). El modelo no cambia (tabla
   `DescriptionGateway` en `description_ports.py` y lo común (permisos para
   mostrar, 404) en `description_access.py`:
   - `write_description.py`
+  - corregir, borrar y el `PUT` de la foto bloquean el álbum, así el autor
+    que se revisa es el que queda guardado (RN-90, RN-91);
   - `list_descriptions.py`
   - `set_photo_description.py`
   - `change_description.py`
   - `delete_description.py`
-- `adapters/gateways/description_repository.py` (SQLAlchemy):
+- `adapters/gateways/description_gateway.py` (SQLAlchemy) y
+  `description_rows.py` (la consulta con el autor, que usa también el de
+  fotos):
   - el `PUT` hace un upsert por `uq_description_photo`
     (`ON CONFLICT (photo_id) DO UPDATE`), así dos pedidos a la vez no dan
     500;

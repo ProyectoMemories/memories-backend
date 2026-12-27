@@ -24,7 +24,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Session
 
-from app.modules.albums.adapters.gateways.description_gateway import (
+from app.modules.albums.adapters.gateways.description_rows import (
     Author,
     description_view,
 )

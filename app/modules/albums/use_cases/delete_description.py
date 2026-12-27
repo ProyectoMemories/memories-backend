@@ -31,7 +31,11 @@ class DeleteDescription:
     def execute(
         self, user_id: uuid.UUID, album_id: uuid.UUID, description_id: uuid.UUID
     ) -> None:
-        access = writer_access(member_access(self._albums, album_id, user_id))
+        # Bloqueado como el PUT de la foto: no borra un texto que otra persona
+        # acaba de reemplazar (RN-54, RN-91).
+        access = writer_access(
+            member_access(self._albums, album_id, user_id, for_update=True)
+        )
         description = find_description(
             self._descriptions, access.album.id, description_id
         )
