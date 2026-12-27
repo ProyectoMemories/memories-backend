@@ -109,6 +109,18 @@ class PhotoNotFoundError(NotFoundError):
     message = "No encontramos esa foto."
 
 
+class DescriptionNotFoundError(NotFoundError):
+    # Igual si no existe o es de otro álbum (D60).
+    code = "not_found"
+    message = "No encontramos ese texto."
+
+
+class InvalidDescriptionError(BusinessRuleError):
+    # RN-36, D39: de 1 a 2000 caracteres, sin contar los espacios de los bordes.
+    code = "invalid_description"
+    message = "Escribe un texto de hasta 2000 caracteres."
+
+
 class UnsupportedPhotoTypeError(BusinessRuleError):
     # RN-37, RN-39: se revisa el contenido, no lo que dice el archivo.
     code = "unsupported_photo_type"
