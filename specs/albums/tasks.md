@@ -159,3 +159,17 @@ cambios en la API: la app usa `GET …/photos/{photo_id}/file`.
 
 - [x] A4c en `requirements.md` (sin endpoint nuevo, permisos de RN-05)
 - [x] Prueba de que el dueño, el editor y el lector descargan la foto (la de 404 para quien es de fuera ya estaba) · `test_photos_api.py`
+
+## A5 · Descripciones (RF-10, D106)
+
+Rama `feat/albums-descriptions`. No cambia la `0001` ni `.env.example`.
+Requisitos y diseño (§15) aprobados el 2026-12-27 (D106, RN-90 y RN-91).
+
+- [x] D106 en el 01 y RN-90 y RN-91 en el 05 (al aprobar)
+- [ ] `Description`, `DescriptionText` y sus permisos · tests de la entidad
+- [ ] `DescriptionRecord` y `SqlDescriptionGateway` (lista con cursor, upsert por foto, conteo) · tests contra PostgreSQL
+- [ ] La foto trae su descripción en la misma consulta · tests del gateway de fotos
+- [ ] Interactores: escribir, ver, poner el de una foto, cambiar y borrar · tests con dobles
+- [ ] `standalone_description_count` en el álbum · tests con dobles
+- [ ] `descriptions_api.py`, `PUT …/photos/{id}/description` y `description` en las fotos · tests de la API por rol (RNF-02)
+- [ ] README, guía del backend en Drive y Lista de requisitos (RF-10 en curso)

@@ -42,7 +42,7 @@ Entregas (un PR del backend y luego uno del frontend por cada una, D78):
   - **A4b · Ubicación y mapa** (RF-18, RN-34, RN-35) y editar la fecha y el
     lugar de una foto. Aprobado el 2026-12-17 (abajo).
   - **A4c · Descargar fotos** (RF-28, RN-40). Aprobada el 2026-12-27 (D105): sin cambios en la API (abajo).
-- **A5 · Descripciones** (RF-10, RN-36, RN-54, RN-64). Propuesta del 2026-12-27, por aprobar (abajo). Sin cambios en el modelo.
+- **A5 · Descripciones** (RF-10, RN-36, RN-54, RN-64). Aprobada el 2026-12-27 (D106, abajo). Sin cambios en el modelo.
 
 ---
 
@@ -839,7 +839,8 @@ Estado: **aprobada** por Victor el 2026-12-27 (D105). La spec completa está en 
   - buscar dentro de los textos (RF-19);
   - darles formato (negrita, listas);
   - más de una descripción por foto (`uq_description_photo`).
-- Estado: **propuesta**, falta la aprobación de Victor (P1 a P7).
+- Estado: **aprobada** por Victor el 2026-12-27 (P1 a P7 como se proponen
+  abajo, D106; reglas nuevas RN-90 y RN-91).
 
 ### HU-35 Escribir un texto suelto en el álbum (RF-10, RN-54)
 
@@ -865,7 +866,7 @@ Estado: **aprobada** por Victor el 2026-12-27 (D105). La spec completa está en 
 - El álbum dice cuántos textos sueltos tiene, para "38 FOTOS · 3 TEXTOS
   SUELTOS" (P4).
 
-### HU-37 El texto de una foto (RF-10, RN-54, RN-64)
+### HU-37 El texto de una foto (RF-10, RN-54, RN-64, RN-91)
 
 - **Dado** que puedo escribir en la foto (P2), **cuando** le pongo un texto,
   **entonces** la foto queda con esa descripción. Si ya tenía una, se
@@ -876,7 +877,7 @@ Estado: **aprobada** por Victor el 2026-12-27 (D105). La spec completa está en 
 - **Dado** que se borra la foto, **entonces** se borra su descripción
   (RN-64). Los recuerdos ya generados no cambian (RN-58).
 
-### HU-38 Cambiar un texto (P1)
+### HU-38 Cambiar un texto (P1, RN-90)
 
 - **Dado** que soy quien lo escribió, **cuando** cambio el texto, **entonces**
   se guarda el texto nuevo, con las mismas reglas de largo.
@@ -892,7 +893,7 @@ Estado: **aprobada** por Victor el 2026-12-27 (D105). La spec completa está en 
 - **Dado** que su autor ya no tiene cuenta, **entonces** solo lo borra el
   dueño, como las fotos (RN-83) y las etiquetas (RN-72).
 
-### Decisiones de A5 (por aprobar)
+### Decisiones de A5 (P1 a P7, aprobadas el 2026-12-27, D106)
 
 - **P1 · Cambiar un texto.**
   - RF-10 dice "escribir y eliminar", no editar.
@@ -917,8 +918,8 @@ Estado: **aprobada** por Victor el 2026-12-27 (D105). La spec completa está en 
   - Se cuenta con una consulta al pedir el álbum, sin una columna nueva: el
     modelo no cambia.
 - **P5 · La descripción va dentro de la foto.**
-  - `GET` de fotos y de una foto suman `description`: `{id, text,
-    written_by, can_change}` o `null`.
+  - `GET` de fotos y de una foto suman `description`: la misma
+    `Description` de la lista (con `can_change` y `can_delete`) o `null`.
   - Se trae en la misma consulta (JOIN por `photo_id`), así la lista de 30
     fotos no hace 30 consultas.
   - Un endpoint aparte para las descripciones de las fotos obligaría a la
