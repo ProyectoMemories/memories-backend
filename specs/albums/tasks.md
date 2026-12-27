@@ -172,4 +172,5 @@ Requisitos y diseño (§15) aprobados el 2026-12-27 (D106, RN-90 y RN-91).
 - [x] Interactores: escribir, ver, poner el de una foto, cambiar y borrar · tests con dobles
 - [x] `standalone_description_count` en el álbum · tests con dobles
 - [x] `description_controller.py`, `PUT …/photos/{id}/description` y `description` en las fotos · tests de la API por rol (RNF-02)
-- [ ] README, guía del backend en Drive y Lista de requisitos (RF-10 en curso)
+- [x] README, guía del backend en Drive y Lista de requisitos (RF-10 en curso)
+- [ ] Prueba manual en `/docs` contra el Docker local
