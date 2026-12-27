@@ -895,14 +895,14 @@ Estado: **aprobada** por Victor el 2026-12-27 (D105). La spec completa está en 
 
 ### Decisiones de A5 (P1 a P7, aprobadas el 2026-12-27, D106)
 
-- **P1 · Cambiar un texto.**
+- **P1 · Cambiar un texto (RN-90).**
   - RF-10 dice "escribir y eliminar", no editar.
   - **[PROPUESTA]** Que quien lo escribió pueda corregirlo, porque un error de
     tipeo no debería obligar a borrarlo y escribirlo de nuevo. El dueño no
     cambia lo que escribió otro, solo lo borra (RN-54). Es la voz de cada
     persona.
   - Los recuerdos ya generados no cambian (RN-58).
-- **P2 · Quién escribe el texto de una foto.**
+- **P2 · Quién escribe el texto de una foto (RN-91).**
   - **[PROPUESTA]** Quien subió la foto o el dueño del álbum: las mismas
     personas que cambian su fecha y su lugar (RN-83).
   - Así un editor no le pone un texto a la foto de otra persona.

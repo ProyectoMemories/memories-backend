@@ -40,13 +40,18 @@ from app.modules.albums.use_cases.album_photos import (
 )
 from app.modules.albums.use_cases.album_tags import AddAlbumTag, RemoveAlbumTag
 from app.modules.albums.use_cases.arrange_photos import ArrangePhotos
+from app.modules.albums.use_cases.change_description import ChangeDescription
 from app.modules.albums.use_cases.create_album import CreateAlbum
 from app.modules.albums.use_cases.delete_album import DeleteAlbum
+from app.modules.albums.use_cases.delete_description import DeleteDescription
 from app.modules.albums.use_cases.get_album import GetAlbum
 from app.modules.albums.use_cases.invite_member import InviteMember
+from app.modules.albums.use_cases.list_descriptions import ListDescriptions
 from app.modules.albums.use_cases.list_my_albums import ListMyAlbums
 from app.modules.albums.use_cases.search_places import ReversePlace, SearchPlaces
+from app.modules.albums.use_cases.set_photo_description import SetPhotoDescription
 from app.modules.albums.use_cases.update_album import UpdateAlbum
+from app.modules.albums.use_cases.write_description import WriteDescription
 from app.modules.auth.adapters.controllers.dependencies import CurrentUser
 
 __all__ = ["CurrentUser", "UseCases"]
@@ -98,6 +103,16 @@ class AlbumsUseCases(Protocol):
     def update_photo(self) -> UpdatePhoto: ...
 
     def arrange_photos(self) -> ArrangePhotos: ...
+
+    def write_description(self) -> WriteDescription: ...
+
+    def list_descriptions(self) -> ListDescriptions: ...
+
+    def set_photo_description(self) -> SetPhotoDescription: ...
+
+    def change_description(self) -> ChangeDescription: ...
+
+    def delete_description(self) -> DeleteDescription: ...
 
     def search_places(self) -> SearchPlaces: ...
 

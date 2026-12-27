@@ -11,6 +11,7 @@ import pytest
 from sqlalchemy import create_engine, event, text
 from sqlalchemy.orm import Session
 
+from app.modules.albums.adapters.gateways.album_gateway import SqlAlbumGateway
 from app.modules.albums.adapters.gateways.description_gateway import (
     SqlDescriptionGateway,
 )
@@ -266,3 +267,19 @@ def test_la_lista_de_fotos_con_textos_es_una_sola_consulta(
     assert len(listed) == 5
     assert all(view.description is not None for view in listed)
     assert len(statements) == 1  # sin una consulta por foto (P5)
+
+
+def test_borrar_el_album_borra_sus_textos(
+    session: Session,
+    gateway: SqlDescriptionGateway,
+    photo: Photo,
+    album: Album,
+    ana: uuid.UUID,
+) -> None:
+    written = _write(gateway, album, ana)
+    gateway.put_on_photo(_on_photo(album, photo, ana, "De la foto"))
+
+    SqlAlbumGateway(session).delete(album.id, ana)
+
+    assert gateway.find(album.id, written.id) is None
+    assert session.scalar(text("SELECT count(*) FROM description")) == 0

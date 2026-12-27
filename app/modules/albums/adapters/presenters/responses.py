@@ -46,6 +46,9 @@ class AlbumResponse(AlbumSummaryResponse):
     """Un álbum abierto: con sus etiquetas en orden alfabético (A2)."""
 
     tags: list[TagResponse]
+    standalone_description_count: int = Field(
+        description='Cuántos textos sueltos tiene (A5, P4): "3 TEXTOS SUELTOS".'
+    )
 
 
 class AlbumTagsResponse(BaseModel):

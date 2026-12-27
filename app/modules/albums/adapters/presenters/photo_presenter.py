@@ -1,5 +1,8 @@
 """Fotos → respuestas."""
 
+from app.modules.albums.adapters.presenters.description_presenter import (
+    present_description,
+)
 from app.modules.albums.adapters.presenters.photo_cursor import encode_cursor
 from app.modules.albums.adapters.presenters.photo_responses import (
     LocationResponse,
@@ -36,6 +39,9 @@ def present_photo(view: PhotoView) -> PhotoResponse:
             )
             if photo.location
             else None
+        ),
+        description=(
+            present_description(view.description) if view.description else None
         ),
     )
 

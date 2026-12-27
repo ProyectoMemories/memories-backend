@@ -1146,8 +1146,12 @@ Requisitos: HU-35 a HU-39 (requirements A5). El modelo no cambia (tabla
 
 - `Description`: `{id, photo_id, text, written_by: AlbumOwner | null,
   created_at, updated_at, can_change, can_delete}`.
-  - `can_change` y `can_delete` los calcula la API, como en las fotos. La app
-    solo los usa para mostrar u ocultar botones; quien decide es la API.
+  - `can_change` y `can_delete` los calcula la API, como `removable` en las
+    etiquetas. La app solo los usa para mostrar u ocultar botones; quien
+    decide es la API.
+  - En un texto suelto, `can_change` dice si eres su autor (RN-90). En el de
+    una foto, si puedes ponerle otro con `PUT` (RN-91): la app escribe el
+    texto de una foto siempre con `PUT`.
 - `Photo` suma `description: Description | null` (P5). `Album` suma
   `standalone_description_count` (P4).
 - **Errores:**
@@ -1161,13 +1165,16 @@ Requisitos: HU-35 a HU-39 (requirements A5). El modelo no cambia (tabla
 ### 15.2 Capas
 
 - `entities/description.py`:
-  - la entidad `Description`, con `standalone()` y `for_photo()`;
-  - las reglas `can_change(user)` (autor) y `can_delete(user, membership)`
-    (autor o dueño; sin autor, solo el dueño);
-  - el texto validado, sin los espacios de los bordes y de 1 a 2000
-    caracteres.
+  - la entidad `Description`, con `write()` (suelta, o de una foto con
+    `photo_id`) y `corrected()`;
+  - las reglas `can_be_changed_by` (su autor, si sigue siendo dueño o
+    editor, RN-90), `can_be_deleted_by` (autor o dueño; sin autor, solo el
+    dueño) y `can_write_photo_text` (RN-91);
+  - `description_text()`: sin los espacios de los bordes y de 1 a 2000
+    caracteres (`invalid_description`).
 - `use_cases/`: un interactor por archivo, con el puerto
-  `DescriptionRepository` en `ports.py`:
+  `DescriptionGateway` en `description_ports.py` y lo común (permisos para
+  mostrar, 404) en `description_access.py`:
   - `write_description.py`
   - `list_descriptions.py`
   - `set_photo_description.py`
@@ -1177,8 +1184,14 @@ Requisitos: HU-35 a HU-39 (requirements A5). El modelo no cambia (tabla
   - el `PUT` hace un upsert por `uq_description_photo`
     (`ON CONFLICT (photo_id) DO UPDATE`), así dos pedidos a la vez no dan
     500;
-  - el JOIN que trae la descripción con las fotos va en el gateway de fotos.
-- `adapters/controllers/descriptions_api.py` y sus esquemas en `presenters/`.
+  - el JOIN que trae la descripción con las fotos va en el gateway de fotos,
+    con otro alias de `app_user` para el autor del texto;
+  - la lista sigue `ix_description_album` (album_id, created_at) y desempata
+    por id; el cursor lleva la fecha y el id del último.
+- `adapters/controllers/description_controller.py` (como los demás
+  controllers) y sus esquemas en `presenters/description_*.py`.
+- `GetAlbum`, `UpdateAlbum` y `CoverChanger` arman el álbum con
+  `album_detail()`, que suma el conteo (P4).
 
 ### 15.3 Pruebas
 
