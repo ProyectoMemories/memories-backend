@@ -169,7 +169,7 @@ Requisitos y diseño (§15) aprobados el 2026-12-27 (D106, RN-90 y RN-91).
 - [x] `Description`, `description_text` y sus permisos · tests de la entidad
 - [x] `DescriptionRecord` y `SqlDescriptionGateway` (lista con cursor, upsert por foto, conteo) · tests contra PostgreSQL
 - [x] La foto trae su descripción en la misma consulta · tests del gateway de fotos
-- [ ] Interactores: escribir, ver, poner el de una foto, cambiar y borrar · tests con dobles
-- [ ] `standalone_description_count` en el álbum · tests con dobles
+- [x] Interactores: escribir, ver, poner el de una foto, cambiar y borrar · tests con dobles
+- [x] `standalone_description_count` en el álbum · tests con dobles
 - [ ] `descriptions_api.py`, `PUT …/photos/{id}/description` y `description` en las fotos · tests de la API por rol (RNF-02)
 - [ ] README, guía del backend en Drive y Lista de requisitos (RF-10 en curso)

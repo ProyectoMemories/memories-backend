@@ -25,6 +25,7 @@ from app.modules.albums.entities.photo import (
     can_upload_photos,
     check_photo_size,
 )
+from app.modules.albums.use_cases.description_access import photo_shown_to
 from app.modules.albums.use_cases.owner_access import member_access
 from app.modules.albums.use_cases.photo_access import (
     delete_files_quietly,
@@ -164,7 +165,8 @@ class ListPhotos:
     def execute(
         self, user_id: uuid.UUID, album_id: uuid.UUID, after: PhotoCursor | None
     ) -> PhotoPage:
-        album = member_access(self._albums, album_id, user_id).album
+        access = member_access(self._albums, album_id, user_id)
+        album = access.album
         # Sin bloqueo: si alguien guarda un orden justo ahora, esta página ya
         # sale con el nuevo y la siguiente da 409; la app vuelve a empezar.
         version = album.order_version
@@ -172,7 +174,10 @@ class ListPhotos:
             raise PhotoOrderChangedError  # seguir mezclaría dos órdenes (HU-30)
         items = self._photos.list_of(album.id, PHOTOS_PAGE_SIZE + 1, after)
         has_more = len(items) > PHOTOS_PAGE_SIZE
-        items = items[:PHOTOS_PAGE_SIZE]
+        items = [
+            photo_shown_to(view, user_id, access.role)
+            for view in items[:PHOTOS_PAGE_SIZE]
+        ]
         next_cursor = PhotoCursor.after(items[-1], version) if has_more else None
         return PhotoPage(items, next_cursor)
 
@@ -262,7 +267,7 @@ class UpdatePhoto:
         view = self._photos.view(photo.album_id, photo.id)
         if view is None:  # alguien la borró justo ahora
             raise PhotoNotFoundError
-        return view
+        return photo_shown_to(view, user_id, access.role)
 
     def _taken_on(self, photo: Photo, parts: DateParts | None) -> PhotoDate:
         if parts is None:

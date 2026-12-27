@@ -45,6 +45,7 @@ from app.modules.albums.use_cases.member_ports import (
 from app.modules.albums.use_cases.ports import AlbumAccess, AlbumListItem, AlbumOwner
 from app.modules.albums.use_cases.update_album import UpdateAlbum
 from app.shared.use_cases.ports import EmailMessage
+from tests.modules.albums.use_cases.description_fakes import FakeDescriptionGateway
 from tests.modules.albums.use_cases.photo_fakes import (
     FakePhotoGateway,
     FakePhotoStorage,
@@ -321,6 +322,8 @@ class AlbumsKit:
         self.mailer = InvitationMailer(self.emails, "http://localhost:3000")
         self.photos = FakePhotoGateway(self.people)
         self.storage = FakePhotoStorage()
+        self.descriptions = FakeDescriptionGateway(self.people)
+        self.photos.descriptions = self.descriptions
 
     def create_album(self) -> CreateAlbum:
         return CreateAlbum(self.albums, self.unit_of_work, self.clock)
@@ -329,10 +332,10 @@ class AlbumsKit:
         return ListMyAlbums(self.albums)
 
     def get_album(self) -> GetAlbum:
-        return GetAlbum(self.albums, self.tags)
+        return GetAlbum(self.albums, self.tags, self.descriptions)
 
     def update_album(self) -> UpdateAlbum:
-        return UpdateAlbum(self.albums, self.tags, self.unit_of_work)
+        return UpdateAlbum(self.albums, self.tags, self.descriptions, self.unit_of_work)
 
     def delete_album(self) -> DeleteAlbum:
         return DeleteAlbum(self.albums, self.photos, self.storage, self.unit_of_work)

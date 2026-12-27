@@ -85,11 +85,13 @@ class VisibleTag:
 
 @dataclass(frozen=True)
 class AlbumDetail:
-    """Un álbum abierto: lo de AlbumAccess más sus etiquetas (A2)."""
+    """Un álbum abierto: lo de AlbumAccess más sus etiquetas (A2) y cuántos
+    textos sueltos tiene (A5)."""
 
     album: Album
     role: AlbumRole
     tags: tuple[VisibleTag, ...]
+    standalone_description_count: int  # P4 de A5: "3 TEXTOS SUELTOS"
 
 
 class TagGateway(Protocol):

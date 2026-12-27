@@ -10,6 +10,7 @@ from datetime import datetime
 
 from app.modules.albums.entities.album import AlbumRole
 from app.modules.albums.entities.errors import InvalidDescriptionError
+from app.modules.albums.entities.photo import Photo
 from app.shared.entities.ids import new_id
 
 MAX_DESCRIPTION_LENGTH = 2000  # RN-36, D39
@@ -72,3 +73,13 @@ class Description:
         if role is AlbumRole.OWNER:
             return True
         return role is AlbumRole.EDITOR and self.written_by == user_id
+
+
+def can_write_photo_text(
+    photo: Photo, current: Description | None, user_id: uuid.UUID, role: AlbumRole
+) -> bool:
+    """Quien subió la foto o el dueño (RN-91, como RN-83). Si el texto es de
+    otra persona, solo el dueño lo reemplaza."""
+    if not photo.can_be_changed_by(user_id, role):
+        return False
+    return current is None or role is AlbumRole.OWNER or current.written_by == user_id
