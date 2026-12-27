@@ -1128,3 +1128,78 @@ en Drive.
   borrado se reintenta en la vuelta siguiente; quien ordena ve un error y vuelve
   a guardar.
 - `photo.updated_at` también cambia al mover una foto. Hoy nadie lo usa.
+
+## 15. A5 · Descripciones (RF-10)
+
+Requisitos: HU-35 a HU-39 (requirements A5). El modelo no cambia (tabla
+`description` de la `0001`).
+
+### 15.1 Contrato de la API
+
+| Método y ruta | Quién | Respuesta |
+|---|---|---|
+| `GET /api/v1/albums/{id}/descriptions?cursor=` | Miembros | 200 `{items: [Description], next_cursor}`, solo sueltas, de la más reciente a la más antigua, de a 30 |
+| `POST /api/v1/albums/{id}/descriptions` `{text}` | Dueño y editores | 201 `Description` suelta |
+| `PUT /api/v1/albums/{id}/photos/{photo_id}/description` `{text}` | Quien subió la foto o el dueño (P2) | 200 `Description`, crea o reemplaza |
+| `PATCH /api/v1/albums/{id}/descriptions/{description_id}` `{text}` | Su autor (P1) | 200 `Description` |
+| `DELETE /api/v1/albums/{id}/descriptions/{description_id}` | Su autor o el dueño | 204 |
+
+- `Description`: `{id, photo_id, text, written_by: AlbumOwner | null,
+  created_at, updated_at, can_change, can_delete}`.
+  - `can_change` y `can_delete` los calcula la API, como en las fotos. La app
+    solo los usa para mostrar u ocultar botones; quien decide es la API.
+- `Photo` suma `description: Description | null` (P5). `Album` suma
+  `standalone_description_count` (P4).
+- **Errores:**
+  - 404 `not_found` si no es miembro, si la descripción o la foto no son de
+    ese álbum, o si ya no existen (D60).
+  - 403 `album_permission_denied` si es miembro pero no tiene permiso (D93).
+  - 422 si el texto, sin los espacios de los bordes, está vacío o pasa de
+    2000 caracteres (RN-36).
+- Una descripción de una foto se borra con el mismo `DELETE` por id.
+
+### 15.2 Capas
+
+- `entities/description.py`:
+  - la entidad `Description`, con `standalone()` y `for_photo()`;
+  - las reglas `can_change(user)` (autor) y `can_delete(user, membership)`
+    (autor o dueño; sin autor, solo el dueño);
+  - el texto validado, sin los espacios de los bordes y de 1 a 2000
+    caracteres.
+- `use_cases/`: un interactor por archivo, con el puerto
+  `DescriptionRepository` en `ports.py`:
+  - `write_description.py`
+  - `list_descriptions.py`
+  - `set_photo_description.py`
+  - `change_description.py`
+  - `delete_description.py`
+- `adapters/gateways/description_repository.py` (SQLAlchemy):
+  - el `PUT` hace un upsert por `uq_description_photo`
+    (`ON CONFLICT (photo_id) DO UPDATE`), así dos pedidos a la vez no dan
+    500;
+  - el JOIN que trae la descripción con las fotos va en el gateway de fotos.
+- `adapters/controllers/descriptions_api.py` y sus esquemas en `presenters/`.
+
+### 15.3 Pruebas
+
+- **Entidades:** el largo, los espacios de los bordes y los permisos por rol,
+  autor y cuenta eliminada.
+- **Por HTTP, cada rol** (ana dueña, luis editor, maria lectora, pedro de
+  afuera, RNF-02):
+  - escribir, ver, cambiar y borrar;
+  - la foto ajena (P2);
+  - el 404 a pedro en cada ruta;
+  - una descripción de otro álbum con el id correcto da 404.
+- Borrar la foto borra su descripción (RN-64). Borrar el álbum las borra
+  todas.
+- La lista de fotos trae `description` y no hace una consulta por foto (se
+  cuentan las consultas, como en A4a).
+
+### 15.4 Riesgos
+
+- **Un texto largo en cada foto engorda la lista de fotos:** hasta 30 × 2000
+  caracteres, unos 60 KB por página. Se acepta; si molesta, la lista podría
+  mandar solo si la foto tiene texto.
+- **RN-58 no se cumple hasta que existan los recuerdos:** cuando llegue
+  RF-08, `memory_item` ya tiene `ON DELETE SET NULL` hacia `description`. No
+  hay que hacer nada ahora.
