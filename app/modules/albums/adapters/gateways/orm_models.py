@@ -1,5 +1,5 @@
-"""Modelos ORM de album, album_member, album_invitation, tag, album_tag y
-photo (migración 0001).
+"""Modelos ORM de album, album_member, album_invitation, tag, album_tag,
+photo y description (migración 0001).
 
 Solo mapean las columnas que usan A1 a A4a; la ubicación de la foto (A4b) y
 el último aviso anual (RF-14) se agregan cuando haga falta. Las tablas las
@@ -82,6 +82,19 @@ class PhotoRecord(Base):
     updated_at: Mapped[datetime] = mapped_column(
         server_default=FetchedValue(), server_onupdate=FetchedValue()
     )
+
+
+class DescriptionRecord(Base):
+    __tablename__ = "description"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    album_id: Mapped[uuid.UUID]
+    photo_id: Mapped[uuid.UUID | None]  # None: suelta (D34)
+    written_by: Mapped[uuid.UUID | None]  # None: cuenta eliminada (RN-15)
+    text: Mapped[str]
+    created_at: Mapped[datetime]
+    # Lo cambia el trigger trg_description_updated_at.
+    updated_at: Mapped[datetime] = mapped_column(server_onupdate=FetchedValue())
 
 
 class AlbumMemberRecord(Base):

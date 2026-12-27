@@ -166,9 +166,9 @@ Rama `feat/albums-descriptions`. No cambia la `0001` ni `.env.example`.
 Requisitos y diseño (§15) aprobados el 2026-12-27 (D106, RN-90 y RN-91).
 
 - [x] D106 en el 01 y RN-90 y RN-91 en el 05 (al aprobar)
-- [ ] `Description`, `DescriptionText` y sus permisos · tests de la entidad
-- [ ] `DescriptionRecord` y `SqlDescriptionGateway` (lista con cursor, upsert por foto, conteo) · tests contra PostgreSQL
-- [ ] La foto trae su descripción en la misma consulta · tests del gateway de fotos
+- [x] `Description`, `description_text` y sus permisos · tests de la entidad
+- [x] `DescriptionRecord` y `SqlDescriptionGateway` (lista con cursor, upsert por foto, conteo) · tests contra PostgreSQL
+- [x] La foto trae su descripción en la misma consulta · tests del gateway de fotos
 - [ ] Interactores: escribir, ver, poner el de una foto, cambiar y borrar · tests con dobles
 - [ ] `standalone_description_count` en el álbum · tests con dobles
 - [ ] `descriptions_api.py`, `PUT …/photos/{id}/description` y `description` en las fotos · tests de la API por rol (RNF-02)

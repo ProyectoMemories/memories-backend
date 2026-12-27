@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Protocol
 
 from app.modules.albums.entities.photo import ImageFacts, Photo
+from app.modules.albums.use_cases.description_ports import DescriptionView
 from app.shared.entities.errors import ServiceUnavailableError
 
 
@@ -24,6 +25,7 @@ class PhotoView:
     photo: Photo
     uploader: PhotoUploader | None
     position: int  # su lugar en el álbum (RN-88)
+    description: DescriptionView | None = None  # su texto (A5, P5)
 
 
 @dataclass(frozen=True)
