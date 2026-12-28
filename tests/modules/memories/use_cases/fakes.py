@@ -13,6 +13,13 @@ from app.modules.memories.entities.memory import (
     MemoryItem,
     MemoryStatus,
 )
+from app.modules.memories.use_cases.page_ports import (
+    PageContent,
+    PagePhoto,
+    PageStorageError,
+    RenderedPage,
+    StoredPage,
+)
 from app.modules.memories.use_cases.ports import (
     AlbumContentFound,
     ContentPhoto,
@@ -20,11 +27,6 @@ from app.modules.memories.use_cases.ports import (
     MemoryCreator,
     MemoryCursor,
     MemoryView,
-    PageContent,
-    PagePhoto,
-    PageStorageError,
-    RenderedPage,
-    StoredPage,
 )
 
 NOW = datetime(2026, 12, 28, 15, 0, tzinfo=UTC)
@@ -80,9 +82,16 @@ class FakeMemoryGateway:
         self.locked.append(creator_id)
         return sum(m.creator_id == creator_id for m in self.memories.values())
 
-    def count_in_album(self, album_id: uuid.UUID) -> int:
+    def count_in_album(self, album_id: uuid.UUID, started_after: datetime) -> int:
         return sum(
-            m.album_id == album_id and m.status is not MemoryStatus.FAILED
+            m.album_id == album_id
+            and (
+                m.status is MemoryStatus.READY
+                or (
+                    m.status is MemoryStatus.GENERATING
+                    and m.generated_at >= started_after
+                )
+            )
             for m in self.memories.values()
         )
 
@@ -90,10 +99,16 @@ class FakeMemoryGateway:
         return list(self.items.get(memory_id, []))
 
     def mark_ready(
-        self, memory_id: uuid.UUID, page_keys: Sequence[str], now: datetime
+        self,
+        memory_id: uuid.UUID,
+        page_keys: Sequence[str],
+        now: datetime,
+        started_after: datetime,
     ) -> bool:
         memory = self.memories.get(memory_id)
         if memory is None or memory.status is not MemoryStatus.GENERATING:
+            return False
+        if memory.generated_at < started_after:
             return False
         self.memories[memory_id] = dataclasses.replace(
             memory, status=MemoryStatus.READY, page_count=len(page_keys)

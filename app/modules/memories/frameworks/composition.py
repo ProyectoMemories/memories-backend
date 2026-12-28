@@ -18,7 +18,9 @@ from app.modules.memories.use_cases.generate_memory import GenerateMemory, Memor
 from app.modules.memories.use_cases.get_memory import GetMemory
 from app.modules.memories.use_cases.get_memory_page import GetMemoryPage
 from app.modules.memories.use_cases.list_memories import ListMemories
-from app.modules.memories.use_cases.ports import PageStorage
+from app.modules.memories.use_cases.page_ports import (
+    PageStorage,
+)
 from app.modules.memories.use_cases.render_memory import RenderMemory
 from app.shared.adapters.sql_unit_of_work import SqlUnitOfWork
 from app.shared.entities.clock import Clock, utc_now
@@ -37,6 +39,21 @@ def memory_limits(settings: Settings) -> MemoryLimits:
             minutes=settings.memory_generation_timeout_minutes
         ),
     )
+
+
+class AlbumMemoryCounter:
+    """Cuenta los recuerdos del álbum que no se ven fallidos (P6)."""
+
+    def __init__(
+        self, memories: SqlMemoryGateway, clock: Clock, timeout: timedelta
+    ) -> None:
+        self._memories = memories
+        self._clock = clock
+        self._timeout = timeout
+
+    def count_in_album(self, album_id: uuid.UUID) -> int:
+        started_after = self._clock() - self._timeout
+        return self._memories.count_in_album(album_id, started_after)
 
 
 class MemoriesUseCaseFactory:
@@ -97,10 +114,10 @@ class MemoriesModule:
     def use_cases(self, session: Session) -> MemoriesUseCaseFactory:
         return MemoriesUseCaseFactory(self, session)
 
-    @staticmethod
-    def memory_counter(session: Session) -> SqlMemoryGateway:
+    def memory_counter(self, session: Session) -> "AlbumMemoryCounter":
         """Lo que albums usa para `memory_count` (cumple su MemoryCounter)."""
-        return SqlMemoryGateway(session)
+        timeout = self.limits.generation_timeout
+        return AlbumMemoryCounter(SqlMemoryGateway(session), self.clock, timeout)
 
     def render(self, album_id: uuid.UUID, memory_id: uuid.UUID) -> None:
         """Arma el recuerdo después de responder, con su propia sesión (P1,

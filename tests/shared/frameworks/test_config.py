@@ -110,3 +110,14 @@ def test_los_topes_de_los_recuerdos_por_defecto(
 def test_los_topes_de_los_recuerdos_no_pueden_ser_cero(field: str) -> None:
     with pytest.raises(ValidationError):
         Settings(web_app_origin=WEB_APP_ORIGIN, **({field: 0} | _REQUIRED))
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("max_photos_per_memory", 11), ("memory_generation_timeout_minutes", 61)],
+)
+def test_los_recuerdos_no_pasan_de_sus_maximos(field: str, value: int) -> None:
+    # 10 fotos: las plantillas del collage (P2). 60 minutos: la limpieza de
+    # páginas espera una hora.
+    with pytest.raises(ValidationError):
+        Settings(web_app_origin=WEB_APP_ORIGIN, **({field: value} | _REQUIRED))

@@ -1,8 +1,9 @@
 """Caso de uso: armar las páginas de un recuerdo después de responder (P1).
 
 Baja los originales, arma las páginas, las sube a S3 y pasa a "listo". Si
-falta algo o S3 falla, borra lo que alcanzó a subir y lo deja "fallido". Si
-la base falla, el plazo lo muestra fallido y la limpieza recoge lo subido.
+algo falla, o si lo borraron o pasó el plazo mientras se armaba, borra lo que
+alcanzó a subir y lo deja "fallido". Si la base falla, el plazo lo muestra
+fallido y la limpieza recoge lo subido.
 """
 
 import logging
@@ -18,11 +19,7 @@ from app.modules.memories.entities.memory import (
     page_file_key,
     thumbnail_key,
 )
-from app.modules.memories.use_cases.ports import (
-    AlbumContent,
-    AlbumContentFound,
-    ContentPhoto,
-    MemoryGateway,
+from app.modules.memories.use_cases.page_ports import (
     PageContent,
     PagePhoto,
     PageRenderer,
@@ -30,6 +27,12 @@ from app.modules.memories.use_cases.ports import (
     PageStorageError,
     RenderedPage,
     UnreadablePhotoError,
+)
+from app.modules.memories.use_cases.ports import (
+    AlbumContent,
+    AlbumContentFound,
+    ContentPhoto,
+    MemoryGateway,
 )
 from app.shared.entities.clock import Clock
 from app.shared.entities.ids import new_id
@@ -42,16 +45,8 @@ class MissingContentError(Exception):
     """Se borró una foto o un texto entre el pedido y el armado."""
 
 
-class _TooLateError(Exception):
-    """Pasó el plazo: el recuerdo ya se muestra fallido (P1)."""
-
-
-_RENDER_ERRORS = (
-    MissingContentError,
-    PageStorageError,
-    UnreadablePhotoError,
-    _TooLateError,
-)
+# Lo que se espera que falle: se registra sin traceback.
+_EXPECTED_ERRORS = (MissingContentError, PageStorageError, UnreadablePhotoError)
 
 
 class RenderMemory:
@@ -81,20 +76,34 @@ class RenderMemory:
         try:
             pages = self._render(memory)
             keys = self._upload(memory.id, pages, uploaded)
-            if self._clock() - memory.generated_at > self._timeout:
-                raise _TooLateError
-        except _RENDER_ERRORS as error:
+        except _EXPECTED_ERRORS as error:
             # Solo el tipo y el id: nunca textos ni nombres (design §3).
             logger.warning("Recuerdo %s fallido: %s", memory.id, type(error).__name__)
             self._give_up(memory.id, uploaded)
             return
-        if not self._memories.mark_ready(memory.id, keys, self._clock()):
-            self._storage.delete(uploaded)  # lo borraron mientras se armaba
+        except Exception:
+            # Cualquier otro error (Pillow, un bug): fallido al momento, sin
+            # dejar a la app esperando el plazo (HU-03).
+            logger.exception("Recuerdo %s fallido por un error inesperado", memory.id)
+            self._give_up(memory.id, uploaded)
             return
-        self._unit_of_work.commit()
+        self._finish(memory.id, keys, uploaded)
+
+    def _finish(
+        self, memory_id: uuid.UUID, keys: list[str], uploaded: list[str]
+    ) -> None:
+        now = self._clock()
+        if self._memories.mark_ready(memory_id, keys, now, now - self._timeout):
+            self._unit_of_work.commit()
+            return
+        # Lo borraron mientras se armaba, o pasó el plazo y ya se ve fallido.
+        self._give_up(memory_id, uploaded)
 
     def _render(self, memory: Memory) -> list[RenderedPage]:
-        contents = self._contents(memory.album_id, self._memories.items_of(memory.id))
+        items = self._memories.items_of(memory.id)
+        if not items:  # lo borraron entre find e items_of
+            raise MissingContentError
+        contents = self._contents(memory.album_id, items)
         if memory.output_type is MemoryOutput.COLLAGE:
             photos = [c.photo for c in contents if c.photo is not None]
             return [self._renderer.collage(photos)]
@@ -109,6 +118,9 @@ class RenderMemory:
             [i.photo_id for i in items if i.photo_id is not None],
             [i.description_id for i in items if i.description_id and not i.has_photo],
         )
+        # Lo que sigue (S3 y Pillow) tarda: se suelta la conexión de la base
+        # antes, para no dejarla en una transacción abierta.
+        self._unit_of_work.commit()
         return [self._content_of(item, found) for item in items]
 
     def _content_of(self, item: MemoryItem, found: AlbumContentFound) -> PageContent:
@@ -139,6 +151,7 @@ class RenderMemory:
         return keys
 
     def _give_up(self, memory_id: uuid.UUID, uploaded: list[str]) -> None:
+        """Fallido (si sigue generándose) y sin lo que alcanzó a subir."""
         self._memories.mark_failed(memory_id)
         self._unit_of_work.commit()
         try:

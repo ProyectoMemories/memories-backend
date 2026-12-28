@@ -5,8 +5,8 @@ sin EXIF ni XMP, y con los colores pasados a sRGB.
 """
 
 import io
+import threading
 from collections.abc import Sequence
-from functools import cache
 from pathlib import Path
 
 from PIL import Image, ImageCms, ImageDraw, ImageFont, ImageOps, UnidentifiedImageError
@@ -30,7 +30,7 @@ from app.modules.memories.adapters.services.text_pages import (
     fit,
     lines_that_fit,
 )
-from app.modules.memories.use_cases.ports import (
+from app.modules.memories.use_cases.page_ports import (
     PageContent,
     PagePhoto,
     RenderedPage,
@@ -42,6 +42,18 @@ THUMBNAIL_WIDTH = 480  # como las miniaturas de las fotos (D98)
 THUMBNAIL_QUALITY = 80
 _FONT = Path(__file__).parent / "fonts" / "Fraunces-MediumItalic.ttf"
 _SRGB = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB"))
+# Una foto rota, enorme o con un perfil de color que no se puede convertir
+# (por ejemplo, uno en gris o CMYK, que RN-86 conserva).
+_UNREADABLE = (
+    UnidentifiedImageError,
+    Image.DecompressionBombError,
+    ImageCms.PyCMSError,
+    OSError,
+    ValueError,
+)
+# Cada hilo arma con sus propias fuentes: FreeType no promete que una misma
+# fuente se pueda usar desde dos hilos a la vez.
+_FONTS = threading.local()
 
 
 class PillowPageRenderer:
@@ -104,7 +116,7 @@ def _paste_photo(page: Image.Image, photo: PagePhoto, box: Box) -> None:
             filled = ImageOps.fit(
                 _in_srgb(image), (box.width, box.height), Image.Resampling.LANCZOS
             )
-    except (UnidentifiedImageError, Image.DecompressionBombError, OSError) as error:
+    except _UNREADABLE as error:
         raise UnreadablePhotoError from error
     page.paste(filled, (box.left, box.top))
 
@@ -151,9 +163,11 @@ def _jpeg(image: Image.Image, quality: int) -> bytes:
     return output.getvalue()
 
 
-@cache
 def _font(size: int) -> ImageFont.FreeTypeFont:
-    return ImageFont.truetype(str(_FONT), size)
+    fonts: dict[int, ImageFont.FreeTypeFont] = _FONTS.__dict__.setdefault("by_size", {})
+    if size not in fonts:
+        fonts[size] = ImageFont.truetype(str(_FONT), size)
+    return fonts[size]
 
 
 def _measure(text: str, size: int) -> float:

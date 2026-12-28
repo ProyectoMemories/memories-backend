@@ -11,7 +11,10 @@ from app.modules.memories.entities.memory import (
     MemoryStatus,
     thumbnail_key,
 )
-from app.modules.memories.use_cases.ports import PagePhoto, RenderedPage
+from app.modules.memories.use_cases.page_ports import (
+    PagePhoto,
+    RenderedPage,
+)
 from tests.modules.memories.use_cases.kit import MemoriesKit
 
 
@@ -120,3 +123,32 @@ def test_si_lo_borran_mientras_se_arma_borra_lo_subido(kit: MemoriesKit) -> None
     kit.render(memory.id)
 
     assert kit.storage.files == {}
+
+
+def test_un_error_inesperado_lo_deja_fallido_al_momento(kit: MemoriesKit) -> None:
+    memory = kit.generate([ItemChoice(photo_id=kit.photo().id)]).view.memory
+
+    def broken(photos: Sequence[PagePhoto]) -> RenderedPage:
+        raise RuntimeError("un bug")
+
+    kit.renderer.collage = broken  # type: ignore[method-assign]
+
+    kit.render(memory.id)
+
+    assert kit.memories.memories[memory.id].status is MemoryStatus.FAILED
+
+
+def test_suelta_la_base_antes_de_bajar_las_fotos(kit: MemoriesKit) -> None:
+    memory = kit.generate([ItemChoice(photo_id=kit.photo().id)]).view.memory
+    commits_at_download: list[int] = []
+    real_photo_file = kit.content.photo_file
+
+    def photo_file(file_key: str) -> bytes:
+        commits_at_download.append(kit.unit_of_work.commits)
+        return real_photo_file(file_key)
+
+    kit.content.photo_file = photo_file  # type: ignore[method-assign]
+
+    kit.render(memory.id)
+
+    assert commits_at_download == [2]  # el de generar y el que cierra la lectura

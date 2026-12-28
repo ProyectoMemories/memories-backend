@@ -1,6 +1,6 @@
-"""Caso de uso: los recuerdos del álbum (HU-03, RF-22).
+"""Caso de uso: los recuerdos del álbum (HU-04, RF-08).
 
-Los ven todos los miembros, también los lectores (RN-33). Del más reciente al
+Los ven todos los miembros, también los lectores (RN-60). Del más reciente al
 más antiguo, de a 30 con cursor (P6).
 """
 

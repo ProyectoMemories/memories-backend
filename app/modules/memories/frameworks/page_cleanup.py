@@ -11,7 +11,9 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.modules.memories.adapters.gateways.memory_gateway import SqlMemoryGateway
 from app.modules.memories.adapters.services.s3_page_storage import S3PageStorage
 from app.modules.memories.use_cases.clean_up_pages import CleanUpPages
-from app.modules.memories.use_cases.ports import PageStorage
+from app.modules.memories.use_cases.page_ports import (
+    PageStorage,
+)
 from app.shared.entities.clock import Clock, utc_now
 from app.shared.frameworks.config import StorageSettings
 from app.shared.frameworks.periodic import run_periodically

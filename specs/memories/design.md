@@ -72,8 +72,10 @@ Cuerpo del `POST`:
 - `page_count` es 0 mientras se genera o si falló.
 - `photo_count` y `text_count` describen lo elegido, para la tarjeta de la
   lista ("3 fotos · 3 textos").
-- `AlbumResponse` suma `memory_count` (P6): cuenta los recuerdos que no
-  fallaron.
+- `AlbumResponse` suma `memory_count` (P6): cuenta los recuerdos que no se
+  ven fallidos (listos, o generándose dentro del plazo). A propósito no
+  coincide con la lista, que también muestra los fallidos para que se
+  puedan borrar.
 
 Errores:
 
@@ -187,8 +189,8 @@ ni modelos ORM de albums:
   clave en S3) y su texto, o el texto suelto. Todos van filtrados por el
   álbum.
 - La composición de memories lo recibe ya armado, detrás del puerto
-  `AlbumContent`, y baja los originales con el `PhotoStorage` de albums, que
-  `main.py` le pasa.
+  `AlbumContent`, y baja los originales con `MemorySources.photo_file` (que
+  usa el `PhotoStorage` de albums).
 - Un contrato nuevo de import-linter, "memories solo usa CurrentUser de auth
   y MemorySources de albums", lo vigila en el CI.
 
@@ -238,9 +240,9 @@ cambia (sin tocar la migración `0001`).
 
 - **Entidades:**
   - `output_type_for`;
-  - `check_items`: vacío, 11 fotos, repetidos, `photo_id` y
+  - `check_choices`: vacío, 11 fotos, repetidos, `photo_id` y
     `description_id` a la vez;
-  - `check_title` (espacios, 100 y 101);
+  - `memory_title` (espacios, 100 y 101);
   - `shown_status` a los 9 y a los 11 minutos;
   - `can_be_deleted_by` por rol y con creador nulo.
 - **Casos de uso** (dobles en memoria):
@@ -270,8 +272,17 @@ cambia (sin tocar la migración `0001`).
 ## 7. Riesgos
 
 - **Memoria y tiempo del servidor:** 10 originales de hasta 3840 px se abren
-  de a uno y se achican antes de pegarlos. La prueba mide que un recuerdo de
-  10 fotos tarde menos de 10 s en la máquina local.
+  de a uno y se achican antes de pegarlos. La prueba mide que un collage de
+  10 fotos de 4 MP tarde menos de 10 s en la máquina local. Mientras se
+  arma no se retiene la base: la lectura se cierra antes de bajar las fotos
+  y la escritura final abre otra transacción.
+- **Armado que falla de forma inesperada** (un perfil de color que Pillow no
+  convierte, un bug): queda `failed` al momento y se registra con su
+  traceback, sin esperar el plazo.
+- **Plazo:** `mark_ready` solo pasa a listo si el recuerdo sigue dentro del
+  plazo, en el mismo `UPDATE`: uno que la app ya mostró fallido nunca pasa
+  a listo. Por eso los topes de configuración: hasta 10 fotos (las
+  plantillas) y hasta 60 minutos de plazo (la limpieza espera una hora).
 - **`BackgroundTasks` se pierde si la API se reinicia:** queda `generating`
   y a los 10 minutos se ve como `failed`; la persona lo borra y lo genera de
   nuevo. Una cola de tareas (Redis) no hace falta todavía (boring-by-default).
@@ -280,8 +291,9 @@ cambia (sin tocar la migración `0001`).
   fila ya no existe. Es el mismo riesgo aceptado para las fotos de una
   cuenta purgada (D97).
 - **El tope por usuario** se cuenta en la petición: dos `POST` al mismo
-  tiempo podrían pasarse por uno. Se bloquea la fila del usuario, como el
-  orden de fotos bloquea el álbum.
+  tiempo podrían pasarse por uno. Se toma un bloqueo de PostgreSQL por
+  persona (`pg_advisory_xact_lock` con un hash de su id), que se suelta al
+  confirmar: memories no toca la fila de `app_user`.
 - **Texto que no cabe:** las líneas se cortan con la medida real de la
   fuente (`ImageFont.getlength`). Un emoji que Fraunces no trae sale como un
   cuadro; queda anotado como riesgo aceptado.

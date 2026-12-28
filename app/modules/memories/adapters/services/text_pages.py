@@ -27,7 +27,8 @@ class TextBlock:
 
 def fit(text: str, width: int, height: int, measure: Measure) -> TextBlock:
     """El tamaño más grande con que todo el texto cabe; si no cabe con el
-    mínimo, el bloque lleva todas las líneas y `split` corta las que sobran."""
+    mínimo, el bloque lleva todas las líneas y quien lo dibuja pasa las que
+    sobran a otra página."""
     for size in range(LARGEST_SIZE, SMALLEST_SIZE - 1, -SIZE_STEP):
         block = TextBlock(wrap(text, size, width, measure), size)
         if len(block.lines) <= lines_that_fit(block, height):

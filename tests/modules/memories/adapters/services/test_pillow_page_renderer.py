@@ -1,6 +1,7 @@
 """PillowPageRenderer con imágenes reales (P2, RN-92)."""
 
 import io
+import time
 
 import pytest
 from PIL import Image, ImageCms
@@ -14,7 +15,7 @@ from app.modules.memories.adapters.services.pillow_page_renderer import (
     THUMBNAIL_WIDTH,
     PillowPageRenderer,
 )
-from app.modules.memories.use_cases.ports import (
+from app.modules.memories.use_cases.page_ports import (
     PageContent,
     PagePhoto,
     RenderedPage,
@@ -100,3 +101,20 @@ def test_un_texto_de_2000_caracteres_bajo_la_foto_sigue_en_otra_pagina() -> None
 def test_una_foto_que_no_se_abre_es_unreadable_photo_error() -> None:
     with pytest.raises(UnreadablePhotoError):
         renderer.collage([PagePhoto(b"no es una imagen")])
+
+
+def test_un_perfil_de_color_que_no_se_convierte_es_unreadable_photo_error() -> None:
+    # Un perfil Lab, que no es de RGB: ImageCms no arma la conversión.
+    icc = ImageCms.ImageCmsProfile(ImageCms.createProfile("LAB")).tobytes()
+    output = io.BytesIO()
+    Image.new("L", (40, 30), 128).save(output, "JPEG", icc_profile=icc)
+    with pytest.raises(UnreadablePhotoError):
+        renderer.collage([PagePhoto(output.getvalue())])
+
+
+def test_un_collage_de_10_fotos_grandes_tarda_menos_de_10_segundos() -> None:
+    # Fotos como las de un teléfono comprimido (RN-38): unos 4 MP (design §7).
+    photos = [_photo((2400, 1800)) for _ in range(10)]
+    started = time.perf_counter()
+    renderer.collage(photos)
+    assert time.perf_counter() - started < 10

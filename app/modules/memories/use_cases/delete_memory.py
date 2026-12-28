@@ -11,11 +11,13 @@ import uuid
 from app.modules.memories.entities.errors import MemoryPermissionDeniedError
 from app.modules.memories.entities.memory import thumbnail_key
 from app.modules.memories.use_cases.memory_access import memory_access
+from app.modules.memories.use_cases.page_ports import (
+    PageStorage,
+    PageStorageError,
+)
 from app.modules.memories.use_cases.ports import (
     AlbumContent,
     MemoryGateway,
-    PageStorage,
-    PageStorageError,
 )
 from app.shared.use_cases.ports import UnitOfWork
 

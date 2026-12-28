@@ -1,15 +1,17 @@
 """Caso de uso: bajar una página de un recuerdo listo, o su miniatura
-(HU-05). Cualquier miembro (RN-33); lo demás, 404 (D60)."""
+(HU-05). Cualquier miembro (RN-60); lo demás, 404 (D60)."""
 
 import uuid
 
 from app.modules.memories.entities.errors import MemoryNotFoundError
 from app.modules.memories.entities.memory import thumbnail_key
+from app.modules.memories.use_cases.page_ports import (
+    PageStorage,
+    StoredPage,
+)
 from app.modules.memories.use_cases.ports import (
     AlbumContent,
     MemoryGateway,
-    PageStorage,
-    StoredPage,
 )
 
 

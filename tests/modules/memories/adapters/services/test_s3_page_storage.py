@@ -6,7 +6,9 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from app.modules.memories.adapters.services.s3_page_storage import S3PageStorage
-from app.modules.memories.use_cases.ports import PageStorageError
+from app.modules.memories.use_cases.page_ports import (
+    PageStorageError,
+)
 from tests.conftest import S3TestConfig
 
 

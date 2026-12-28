@@ -6,13 +6,12 @@ la composición, que envuelve el caso de uso MemorySources de albums
 """
 
 import uuid
-from collections.abc import Collection, Iterable, Iterator, Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
 from app.modules.memories.entities.memory import MemberRole, Memory, MemoryItem
-from app.shared.entities.errors import ServiceUnavailableError
 
 
 @dataclass(frozen=True)
@@ -58,8 +57,9 @@ class MemoryGateway(Protocol):
         la misma persona no se pasan del tope (RN-59)."""
         ...
 
-    def count_in_album(self, album_id: uuid.UUID) -> int:
-        """Los que no fallaron, para `memory_count` del álbum (P6)."""
+    def count_in_album(self, album_id: uuid.UUID, started_after: datetime) -> int:
+        """Los que no se ven fallidos, para `memory_count` del álbum (P6):
+        listos, o generándose desde [started_after] (dentro del plazo)."""
         ...
 
     def items_of(self, memory_id: uuid.UUID) -> list[MemoryItem]:
@@ -67,13 +67,20 @@ class MemoryGateway(Protocol):
         ...
 
     def mark_ready(
-        self, memory_id: uuid.UUID, page_keys: Sequence[str], now: datetime
+        self,
+        memory_id: uuid.UUID,
+        page_keys: Sequence[str],
+        now: datetime,
+        started_after: datetime,
     ) -> bool:
         """Guarda las páginas en orden y pasa a "listo", en la misma
-        transacción. False si ya no está generándose (lo borraron)."""
+        transacción. False si ya no está generándose (lo borraron) o si se
+        generó antes de [started_after] (pasó el plazo, P1)."""
         ...
 
-    def mark_failed(self, memory_id: uuid.UUID) -> None: ...
+    def mark_failed(self, memory_id: uuid.UUID) -> None:
+        """Solo si sigue generándose."""
+        ...
 
     def page_key(
         self, album_id: uuid.UUID, memory_id: uuid.UUID, position: int
@@ -85,68 +92,6 @@ class MemoryGateway(Protocol):
 
     def known_keys(self, keys: Sequence[str]) -> set[str]:
         """Cuáles de [keys] son de una página guardada (para la limpieza)."""
-        ...
-
-
-@dataclass(frozen=True)
-class StoredPage:
-    data: bytes
-    content_type: str
-
-
-class PageStorageError(ServiceUnavailableError):
-    code = "storage_unavailable"
-    message = "No pudimos guardar ni leer el recuerdo. Vuelve a intentarlo."
-
-    def __init__(self, detail: str = "") -> None:
-        # El detalle va al log, nunca a la respuesta.
-        self.detail = detail
-        super().__init__()
-
-
-class PageStorage(Protocol):
-    """S3 de las páginas, bajo `memories/` (design §4)."""
-
-    def put(self, key: str, data: bytes) -> None: ...
-
-    def get(self, key: str) -> StoredPage: ...
-
-    def delete(self, keys: Iterable[str]) -> None: ...
-
-    def keys_older_than(self, prefix: str, before: datetime) -> Iterator[str]: ...
-
-
-@dataclass(frozen=True)
-class PagePhoto:
-    data: bytes  # el original guardado (sin EXIF, RN-86)
-
-
-@dataclass(frozen=True)
-class PageContent:
-    """Lo que va en un elemento del libro o en una celda del collage."""
-
-    photo: PagePhoto | None
-    text: str | None
-
-
-@dataclass(frozen=True)
-class RenderedPage:
-    image: bytes  # JPEG de 1440 × 1800 (P2)
-    thumbnail: bytes  # JPEG de 480 px de ancho
-
-
-class UnreadablePhotoError(Exception):
-    """Una foto guardada no se pudo abrir para armar la página. Nunca llega a
-    HTTP: el recuerdo queda fallido."""
-
-
-class PageRenderer(Protocol):
-    """Lanza UnreadablePhotoError si una foto no se puede abrir."""
-
-    def collage(self, photos: Sequence[PagePhoto]) -> RenderedPage: ...
-
-    def book(self, contents: Sequence[PageContent]) -> list[RenderedPage]:
-        """Una página por elemento; un texto que no cabe sigue en otra (RN-92)."""
         ...
 
 

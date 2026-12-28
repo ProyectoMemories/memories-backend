@@ -52,7 +52,9 @@ from app.modules.memories.frameworks.page_cleanup import (
     build_page_storage,
     clean_up_pages_periodically,
 )
-from app.modules.memories.use_cases.ports import PageStorage
+from app.modules.memories.use_cases.page_ports import (
+    PageStorage,
+)
 from app.modules.users.adapters.controllers.router import router as users_router
 from app.modules.users.frameworks.composition import UsersModule
 from app.shared.adapters.deferred_email_sender import DeferredEmailSender
@@ -147,7 +149,8 @@ def create_app(
         settings.web_app_origin,
         app.state.photo_storage,
         places,
-        MemoriesModule.memory_counter,
+        # memories se arma después (necesita a albums): se busca al usarlo.
+        lambda session: app.state.memories_module.memory_counter(session),
     )
     app.state.page_storage = page_storage or build_page_storage(settings)
     app.state.memories_module = MemoriesModule(

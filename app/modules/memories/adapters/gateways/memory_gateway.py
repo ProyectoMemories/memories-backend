@@ -8,7 +8,7 @@ import uuid
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import delete, func, select, tuple_, update
+from sqlalchemy import ColumnElement, and_, delete, func, or_, select, tuple_, update
 from sqlalchemy.orm import Session
 
 from app.modules.memories.adapters.gateways.memory_rows import (
@@ -31,10 +31,9 @@ from app.modules.memories.entities.memory import (
 from app.modules.memories.use_cases.ports import MemoryCursor, MemoryView
 from app.shared.entities.ids import new_id
 
-
-def _lock_key(user_id: uuid.UUID) -> int:
-    """Clave del bloqueo de una persona: los primeros 8 bytes de su id."""
-    return int.from_bytes(user_id.bytes[:8], "big", signed=True)
+# Espacio de los bloqueos de memories: separa sus claves de las de otros
+# bloqueos que se agreguen después.
+_LOCK_SPACE = 108  # D108
 
 
 class SqlMemoryGateway:
@@ -86,14 +85,17 @@ class SqlMemoryGateway:
     def count_by_creator(self, creator_id: uuid.UUID) -> int:
         # Bloqueo de la transacción, no de la fila de app_user: memories no la
         # toca. Se suelta solo al confirmar o deshacer (RN-59).
-        self._session.execute(select(func.pg_advisory_xact_lock(_lock_key(creator_id))))
+        # La clave es un hash del id completo: los primeros bytes de un UUIDv7
+        # son la hora y dos cuentas del mismo milisegundo se frenarían.
+        lock = func.pg_advisory_xact_lock(_LOCK_SPACE, func.hashtext(str(creator_id)))
+        self._session.execute(select(lock))
         query = select(func.count()).where(MemoryRecord.creator_id == creator_id)
         return self._session.scalar(query) or 0
 
-    def count_in_album(self, album_id: uuid.UUID) -> int:
+    def count_in_album(self, album_id: uuid.UUID, started_after: datetime) -> int:
         query = select(func.count()).where(
             MemoryRecord.album_id == album_id,
-            MemoryRecord.status != MemoryStatus.FAILED,
+            _alive(started_after),
         )
         return self._session.scalar(query) or 0
 
@@ -106,19 +108,26 @@ class SqlMemoryGateway:
         return [to_item(record) for record in self._session.scalars(query)]
 
     def mark_ready(
-        self, memory_id: uuid.UUID, page_keys: Sequence[str], now: datetime
+        self,
+        memory_id: uuid.UUID,
+        page_keys: Sequence[str],
+        now: datetime,
+        started_after: datetime,
     ) -> bool:
+        # El plazo va en el mismo UPDATE: uno que ya se mostró fallido nunca
+        # pasa a listo.
         ready = self._session.execute(
             update(MemoryRecord)
             .where(
                 MemoryRecord.id == memory_id,
                 MemoryRecord.status == MemoryStatus.GENERATING,
+                MemoryRecord.generated_at >= started_after,
             )
             .values(status=MemoryStatus.READY)
             .returning(MemoryRecord.id)
         ).one_or_none()
         if ready is None:
-            return False  # lo borraron mientras se generaba
+            return False  # lo borraron, o pasó el plazo
         self._session.add_all(
             MemoryPageRecord(
                 id=new_id(),
@@ -135,7 +144,10 @@ class SqlMemoryGateway:
     def mark_failed(self, memory_id: uuid.UUID) -> None:
         self._session.execute(
             update(MemoryRecord)
-            .where(MemoryRecord.id == memory_id)
+            .where(
+                MemoryRecord.id == memory_id,
+                MemoryRecord.status == MemoryStatus.GENERATING,
+            )
             .values(status=MemoryStatus.FAILED)
         )
         self._session.flush()
@@ -181,3 +193,14 @@ class SqlMemoryGateway:
         )
         pages = set(self._session.scalars(query))
         return {key for key, base in bases.items() if base in pages}
+
+
+def _alive(started_after: datetime) -> ColumnElement[bool]:
+    """Listo, o generándose dentro del plazo: los que no se ven fallidos (P1)."""
+    return or_(
+        MemoryRecord.status == MemoryStatus.READY,
+        and_(
+            MemoryRecord.status == MemoryStatus.GENERATING,
+            MemoryRecord.generated_at >= started_after,
+        ),
+    )

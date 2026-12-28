@@ -13,7 +13,9 @@ from app.modules.memories.entities.memory import (
     thumbnail_key,
 )
 from app.modules.memories.use_cases.clean_up_pages import CleanUpPages
-from app.modules.memories.use_cases.ports import PageStorageError
+from app.modules.memories.use_cases.page_ports import (
+    PageStorageError,
+)
 from tests.modules.memories.use_cases.fakes import (
     NOW,
     FakeMemoryGateway,
@@ -37,7 +39,7 @@ def _ready_memory(gateway: FakeMemoryGateway) -> str:
     )
     gateway.add(memory, [])
     key = page_file_key(memory.id, uuid.uuid4())
-    gateway.mark_ready(memory.id, [key], NOW)
+    gateway.mark_ready(memory.id, [key], NOW, TWO_HOURS_AGO)
     return key
 
 

@@ -7,6 +7,7 @@ páginas se arman de verdad con Pillow; S3 es el doble en memoria.
 
 import io
 import uuid
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -191,6 +192,8 @@ def test_un_elemento_de_otro_album_es_422_sin_decir_si_existe(
         {"title": "Cusco", "items": "once fotos"},
         {"title": "Cusco", "items": "foto y texto a la vez"},
         {"title": "Cusco", "items": "con su texto sin texto"},
+        {"title": "Cusco", "items": "la misma foto dos veces"},
+        {"title": "Cusco", "items": "el texto de una foto como suelto"},
     ],
     ids=[
         "titulo-vacio",
@@ -199,20 +202,33 @@ def test_un_elemento_de_otro_album_es_422_sin_decir_si_existe(
         "once-fotos",
         "ambos",
         "sin-texto",
+        "repetida",
+        "texto-de-foto",
     ],
 )
 def test_lo_que_no_cumple_las_reglas_es_invalid_memory(
     scene: PhotoScene, body: dict[str, Any]
 ) -> None:
     photo = scene.uploaded(scene.ana)
-    items: dict[str, list[dict[str, Any]]] = {
-        "una foto": [{"photo_id": photo}],
-        "once fotos": [{"photo_id": photo}] * 11,
-        "foto y texto a la vez": [{"photo_id": photo, "description_id": _text(scene)}],
-        "con su texto sin texto": [{"photo_id": photo, "with_description": True}],
+    # Cada caso arma lo suyo solo si se usa: un texto en la foto cambiaría
+    # el caso "con su texto sin texto".
+    items: dict[str, Callable[[], list[dict[str, Any]]]] = {
+        "una foto": lambda: [{"photo_id": photo}],
+        "once fotos": lambda: [{"photo_id": photo}] * 11,
+        "foto y texto a la vez": lambda: [
+            {"photo_id": photo, "description_id": _text(scene)}
+        ],
+        "con su texto sin texto": lambda: [
+            {"photo_id": photo, "with_description": True}
+        ],
+        "la misma foto dos veces": lambda: [{"photo_id": photo}, {"photo_id": photo}],
+        "el texto de una foto como suelto": lambda: [
+            {"description_id": _photo_text_id(scene, photo)}
+        ],
     }
     chosen = body["items"]
-    payload = {**body, "items": items[chosen] if isinstance(chosen, str) else chosen}
+    chosen_items = items[chosen]() if isinstance(chosen, str) else chosen
+    payload = {**body, "items": chosen_items}
 
     response = scene.api.post(_memories(scene), headers=bearer(scene.ana), json=payload)
 
@@ -244,3 +260,58 @@ def test_si_falta_el_archivo_de_una_foto_queda_fallido(
     assert (shown["status"], shown["page_count"]) == ("failed", 0)
     album = scene.api.get(f"{ALBUMS}/{scene.album}", headers=bearer(scene.ana))
     assert album.json()["memory_count"] == 0  # los fallidos no cuentan (P6)
+
+
+def _photo_text_id(scene: PhotoScene, photo: str) -> str:
+    url = f"{scene.photos}/{photo}/description"
+    response = scene.api.put(url, headers=bearer(scene.ana), json={"text": "Hola"})
+    assert response.status_code == 200, response.text
+    description_id: str = response.json()["id"]
+    return description_id
+
+
+def test_la_miniatura_tambien_es_404_afuera_y_desde_otro_album(
+    scene: PhotoScene,
+) -> None:
+    memory_id = _generated(scene, scene.ana)
+    other = scene.new_album(scene.ana, "Otro viaje")
+    thumbnail = "pages/1/thumbnail"
+
+    outsider = scene.api.get(
+        f"{_memories(scene)}/{memory_id}/{thumbnail}", headers=bearer(scene.pedro)
+    )
+    elsewhere = scene.api.get(
+        f"{_memories(scene, other)}/{memory_id}/{thumbnail}", headers=bearer(scene.ana)
+    )
+
+    assert outsider.status_code == elsewhere.status_code == 404
+
+
+def test_un_recuerdo_fallido_se_borra(
+    scene: PhotoScene, photo_storage: FakePhotoStorage
+) -> None:
+    photo = scene.uploaded(scene.ana)
+    photo_storage.files.clear()
+    memory_id = _generate(scene, scene.luis, [{"photo_id": photo}]).json()["id"]
+
+    response = scene.api.delete(
+        f"{_memories(scene)}/{memory_id}", headers=bearer(scene.luis)
+    )
+
+    assert response.status_code == 204
+
+
+def test_si_s3_no_responde_bajar_una_pagina_es_503(
+    scene: PhotoScene, page_storage: FakePageStorage
+) -> None:
+    memory_id = _generated(scene, scene.ana)
+    page_storage.failing = True
+
+    response = scene.api.get(
+        f"{_memories(scene)}/{memory_id}/pages/1/file", headers=bearer(scene.ana)
+    )
+
+    assert (response.status_code, response.json()["code"]) == (
+        503,
+        "storage_unavailable",
+    )

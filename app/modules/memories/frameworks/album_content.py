@@ -11,11 +11,13 @@ from collections.abc import Collection
 from app.modules.albums.use_cases.memory_sources import MemorySources
 from app.modules.memories.entities.errors import MemoryNotFoundError
 from app.modules.memories.entities.memory import MemberRole
+from app.modules.memories.use_cases.page_ports import (
+    PageStorageError,
+)
 from app.modules.memories.use_cases.ports import (
     AlbumContentFound,
     ContentPhoto,
     ContentText,
-    PageStorageError,
 )
 from app.shared.entities.errors import NotFoundError, ServiceUnavailableError
 

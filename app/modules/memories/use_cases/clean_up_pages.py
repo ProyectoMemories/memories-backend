@@ -9,7 +9,12 @@ import itertools
 from datetime import timedelta
 
 from app.modules.memories.entities.memory import PAGES_PREFIX
-from app.modules.memories.use_cases.ports import MemoryGateway, PageStorage
+from app.modules.memories.use_cases.page_ports import (
+    PageStorage,
+)
+from app.modules.memories.use_cases.ports import (
+    MemoryGateway,
+)
 from app.shared.entities.clock import Clock
 
 # Una página recién subida no tiene fila hasta que termina el recuerdo, y la

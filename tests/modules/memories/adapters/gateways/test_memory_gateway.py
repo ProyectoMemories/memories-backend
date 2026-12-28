@@ -134,7 +134,7 @@ def test_desde_otro_album_no_existe(
     memory = _generate(gateway, album, ana, [_photo_item(photo)])
     other = _album(session, ana)
     key = page_file_key(memory.id, uuid.uuid4())
-    gateway.mark_ready(memory.id, [key], NOW)
+    gateway.mark_ready(memory.id, [key], NOW, NOW)
 
     assert gateway.find(other.id, memory.id) is None
     assert gateway.page_key(other.id, memory.id, 1) is None
@@ -182,7 +182,19 @@ def test_cuenta_por_creador_y_en_el_album_sin_los_fallidos(
 
     # El tope cuenta todos los que creó, en todos los álbumes (RN-59).
     assert gateway.count_by_creator(ana) == 3
-    assert gateway.count_in_album(album.id) == 1
+    assert gateway.count_in_album(album.id, NOW) == 1
+    # Pasado el plazo, el que sigue generándose ya se ve fallido (P1).
+    assert gateway.count_in_album(album.id, NOW + timedelta(minutes=1)) == 0
+
+
+def test_pasado_el_plazo_no_pasa_a_listo(
+    gateway: SqlMemoryGateway, album: Album, photo: Photo, ana: uuid.UUID
+) -> None:
+    memory = _generate(gateway, album, ana, [_photo_item(photo)])
+    key = page_file_key(memory.id, uuid.uuid4())
+
+    late = NOW + timedelta(minutes=1)
+    assert not gateway.mark_ready(memory.id, [key], late, late)
 
 
 def test_listo_guarda_las_paginas_en_orden(
@@ -192,7 +204,7 @@ def test_listo_guarda_las_paginas_en_orden(
     keys = [page_file_key(memory.id, uuid.uuid4()) for _ in range(3)]
 
     assert gateway.page_key(album.id, memory.id, 1) is None  # todavía no está
-    assert gateway.mark_ready(memory.id, keys, NOW)
+    assert gateway.mark_ready(memory.id, keys, NOW, NOW)
 
     view = gateway.view(album.id, memory.id)
     assert view is not None
@@ -210,7 +222,7 @@ def test_si_lo_borraron_mientras_se_generaba_no_guarda_paginas(
     gateway.delete(album.id, memory.id)
 
     assert not gateway.mark_ready(
-        memory.id, [page_file_key(memory.id, uuid.uuid4())], NOW
+        memory.id, [page_file_key(memory.id, uuid.uuid4())], NOW, NOW
     )
 
 
@@ -219,7 +231,7 @@ def test_reconoce_las_paginas_y_sus_miniaturas(
 ) -> None:
     memory = _generate(gateway, album, ana, [_photo_item(photo)])
     key = page_file_key(memory.id, uuid.uuid4())
-    gateway.mark_ready(memory.id, [key], NOW)
+    gateway.mark_ready(memory.id, [key], NOW, NOW)
     orphan = page_file_key(memory.id, uuid.uuid4())
 
     found = gateway.known_keys([key, thumbnail_key(key), orphan, thumbnail_key(orphan)])
@@ -236,7 +248,7 @@ def test_borrar_la_foto_no_cambia_el_recuerdo(
     ana: uuid.UUID,
 ) -> None:
     memory = _generate(gateway, album, ana, [_photo_item(photo)])
-    gateway.mark_ready(memory.id, [page_file_key(memory.id, uuid.uuid4())], NOW)
+    gateway.mark_ready(memory.id, [page_file_key(memory.id, uuid.uuid4())], NOW, NOW)
 
     SqlPhotoGateway(session).delete(album.id, photo.id)
 

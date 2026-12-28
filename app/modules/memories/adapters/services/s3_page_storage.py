@@ -4,7 +4,10 @@ y bajo `memories/` (design §4)."""
 from collections.abc import Iterable, Iterator
 from datetime import datetime
 
-from app.modules.memories.use_cases.ports import PageStorageError, StoredPage
+from app.modules.memories.use_cases.page_ports import (
+    PageStorageError,
+    StoredPage,
+)
 from app.shared.adapters.s3_bucket import S3Bucket
 
 PAGE_CONTENT_TYPE = "image/jpeg"  # toda página y miniatura es JPEG (P2)

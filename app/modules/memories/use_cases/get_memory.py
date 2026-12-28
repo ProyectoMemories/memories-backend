@@ -1,4 +1,4 @@
-"""Caso de uso: ver un recuerdo (HU-04). Lo ve cualquier miembro (RN-33)."""
+"""Caso de uso: abrir un recuerdo (HU-05). Lo ve cualquier miembro (RN-60)."""
 
 import uuid
 from datetime import timedelta
