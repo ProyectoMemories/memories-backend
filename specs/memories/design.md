@@ -1,6 +1,7 @@
 # Spec: memories — Diseño
 
-Estado: **propuesta** (M1, P1 a P8 de requirements.md). No cambia el modelo
+Estado: M1 **aprobada** el 2026-12-28 (D108, RN-92; P1 a P8 de
+requirements.md). No cambia el modelo
 físico (v1.11) ni la migración `0001`.
 
 ## 1. Decisiones
@@ -9,9 +10,8 @@ físico (v1.11) ni la migración `0001`.
   collage o libro, una sola tabla de elementos), en D60 (404 en lo ajeno),
   en D74 (tareas después de responder, con `BackgroundTasks`) y en D97 y D98
   (archivos en S3 servidos por la API, con limpieza periódica).
-- Lo nuevo (P1 a P8) se registra como **D108** en el 01 cuando se apruebe. Si
-  P3 se aprueba, el texto que sigue en otra página va como regla nueva,
-  **RN-92**, en el 05.
+- Lo nuevo (P1 a P8) está en **D108** (01) y el texto que sigue en otra
+  página es **RN-92** (05).
 
 ## 2. Contrato de la API (M1)
 

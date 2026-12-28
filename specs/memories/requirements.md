@@ -17,7 +17,8 @@
   V4Generando, V4RecuerdoCollage, V4RecuerdoLibro, V4AlbumRecuerdos,
   V4EliminarRecuerdo, V4RecuerdoEditor y V4RecuerdoLector (W4Generar y
   W4Recuerdo en PC).
-- Estado: **propuesta**, pendiente de aprobar (P1 a P8, abajo).
+- Estado: M1 **aprobada** por Victor el 2026-12-28 (D108, RN-92), con P1 a P8
+  tal como están abajo.
 
 Entregas (un PR del backend y luego uno del frontend por cada una, D78):
 
@@ -151,7 +152,7 @@ Como quien creó un recuerdo, o como dueño del álbum, quiero borrarlo.
 
 ---
 
-## Decisiones de M1 por aprobar
+## Decisiones de M1 (aprobadas el 2026-12-28, D108)
 
 | # | Pregunta | Propuesta |
 |---|---|---|

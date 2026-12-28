@@ -5,7 +5,7 @@ lint-imports y pytest en verde antes de cada uno.
 
 ## M1 · Generar y ver recuerdos (backend)
 
-- [ ] Spec aprobada (P1 a P8) · D108 en el 01 y, si se aprueba P3, RN-92 en el 05
+- [x] Spec aprobada (P1 a P8) · D108 en el 01 y RN-92 en el 05
 - [ ] Módulo `memories` vacío con sus cuatro círculos y los contratos de import-linter (incluido "memories solo usa CurrentUser y MemorySources")
 - [ ] Entidades: `Memory`, `MemoryItem`, `shown_status`, `can_be_deleted_by`, `output_type_for`, `check_items`, `check_title` y errores · pruebas unitarias
 - [ ] Configuración: `MAX_MEMORIES_PER_USER`, `MAX_PHOTOS_PER_MEMORY` y `MEMORY_GENERATION_TIMEOUT_MINUTES`, con sus valores por defecto y comentadas en `.env.example`
