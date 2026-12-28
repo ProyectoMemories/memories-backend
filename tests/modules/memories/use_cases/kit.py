@@ -5,7 +5,11 @@ import uuid
 from datetime import datetime, timedelta
 
 from app.modules.memories.entities.memory import ItemChoice, MemberRole
+from app.modules.memories.use_cases.delete_memory import DeleteMemory
 from app.modules.memories.use_cases.generate_memory import GenerateMemory, MemoryLimits
+from app.modules.memories.use_cases.get_memory import GetMemory
+from app.modules.memories.use_cases.get_memory_page import GetMemoryPage
+from app.modules.memories.use_cases.list_memories import ListMemories
 from app.modules.memories.use_cases.memory_shown import ShownMemory
 from app.modules.memories.use_cases.ports import ContentPhoto, ContentText
 from app.modules.memories.use_cases.render_memory import RenderMemory
@@ -85,3 +89,24 @@ class MemoriesKit:
             self.clock,
             TIMEOUT,
         ).execute(self.album_id, memory_id)
+
+    def ready(self, user: uuid.UUID | None = None, photos: int = 1) -> uuid.UUID:
+        """Un recuerdo ya armado, de [user] (el dueño si no se dice)."""
+        choices = [ItemChoice(photo_id=self.photo().id) for _ in range(photos)]
+        memory_id = self.generate(choices, user=user).view.memory.id
+        self.render(memory_id)
+        return memory_id
+
+    def list_memories(self) -> ListMemories:
+        return ListMemories(self.content, self.memories, self.clock, TIMEOUT)
+
+    def get_memory(self) -> GetMemory:
+        return GetMemory(self.content, self.memories, self.clock, TIMEOUT)
+
+    def get_page(self) -> GetMemoryPage:
+        return GetMemoryPage(self.content, self.memories, self.storage)
+
+    def delete_memory(self) -> DeleteMemory:
+        return DeleteMemory(
+            self.content, self.memories, self.storage, self.unit_of_work
+        )

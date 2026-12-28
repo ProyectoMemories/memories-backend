@@ -40,12 +40,6 @@ class MemoryCursor:
         return cls(view.memory.generated_at, view.memory.id)
 
 
-@dataclass(frozen=True)
-class MemoryPage:
-    items: list[MemoryView]
-    next_cursor: MemoryCursor | None
-
-
 class MemoryGateway(Protocol):
     def add(self, memory: Memory, items: Sequence[MemoryItem]) -> None: ...
 

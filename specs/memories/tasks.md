@@ -14,7 +14,7 @@ lint-imports y pytest en verde antes de cada uno.
 - [x] `PillowPageRenderer` con las fuentes empaquetadas (OFL): collage de 1 a 10 fotos, páginas del libro, texto que sigue en otra página, sin EXIF · pruebas
 - [x] `S3PageStorage` y `CleanUpPages` (prefijo `memories/`) · pruebas con dobles y con MinIO
 - [x] Casos de uso `GenerateMemory` y `RenderMemory` (en segundo plano, `failed` si algo falla) · pruebas con dobles
-- [ ] Casos de uso `ListMemories`, `GetMemory`, `GetMemoryPage` y `DeleteMemory` · pruebas con dobles
+- [x] Casos de uso `ListMemories`, `GetMemory`, `GetMemoryPage` y `DeleteMemory` · pruebas con dobles
 - [ ] Controllers y respuestas: los seis endpoints, `memory_count` en el álbum · pruebas HTTP con cada rol (RNF-02) y el recorrido completo
 - [ ] Composición en `main.py` y la limpieza periódica de páginas
 - [ ] README (sección "Recuerdos (M1)"), Guía del backend en Drive y Lista de requisitos (RF-08, RF-12, RF-22 "En curso")
