@@ -21,6 +21,9 @@ from app.modules.albums.adapters.controllers.album_controller import (
     router as albums_router,
 )
 from app.modules.albums.adapters.controllers.cover_controller import cover_router
+from app.modules.albums.adapters.controllers.description_controller import (
+    descriptions_router,
+)
 from app.modules.albums.adapters.controllers.invitation_controller import (
     invitations_router,
 )
@@ -142,6 +145,7 @@ def create_app(
     app.include_router(invitations_router)
     app.include_router(members_router)
     app.include_router(photos_router)
+    app.include_router(descriptions_router)
     app.include_router(cover_router)
     app.include_router(places_router)
     return app

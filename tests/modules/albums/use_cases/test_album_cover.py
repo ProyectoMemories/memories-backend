@@ -31,7 +31,9 @@ class Covers:
     def __init__(self, photos: Photos) -> None:
         kit = photos.scene.kit
         self.photos = photos
-        changer = CoverChanger(kit.albums, kit.tags, kit.storage, kit.unit_of_work)
+        changer = CoverChanger(
+            kit.albums, kit.tags, kit.descriptions, kit.storage, kit.unit_of_work
+        )
         inspector = photos.upload_case._inspector  # noqa: SLF001: el mismo doble
         self.set_photo = SetCoverPhoto(kit.albums, kit.photos, changer)
         self.upload = UploadCover(kit.albums, kit.storage, inspector, changer)

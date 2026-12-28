@@ -24,8 +24,13 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Session
 
+from app.modules.albums.adapters.gateways.description_rows import (
+    Author,
+    description_view,
+)
 from app.modules.albums.adapters.gateways.orm_models import (
     AlbumRecord,
+    DescriptionRecord,
     PersonRecord,
     PhotoRecord,
 )
@@ -42,7 +47,8 @@ from app.modules.albums.use_cases.photo_ports import (
     PhotoView,
 )
 
-ViewRow = Row[PhotoRecord, str | None, str | None, str | None]
+Name = str | None
+ViewRow = Row[PhotoRecord, Name, Name, Name, DescriptionRecord | None, Name, Name, Name]
 
 
 class SqlPhotoGateway:
@@ -155,24 +161,37 @@ class SqlPhotoGateway:
         return set(self._session.scalars(select(in_use.subquery())))
 
 
-def _views() -> Select[PhotoRecord, str | None, str | None, str | None]:
-    """La foto con quién la subió; sin cuenta (RN-15) el autor queda en None."""
-    return select(
-        PhotoRecord,
-        PersonRecord.first_name,
-        PersonRecord.paternal_surname,
-        PersonRecord.username,
-    ).outerjoin(PersonRecord, PersonRecord.id == PhotoRecord.uploaded_by)
+def _views() -> Select[
+    PhotoRecord, Name, Name, Name, DescriptionRecord | None, Name, Name, Name
+]:
+    """La foto con quién la subió y su texto con su autor (A5, P5), en una
+    sola consulta; sin cuenta (RN-15) el autor queda en None."""
+    return (
+        select(
+            PhotoRecord,
+            PersonRecord.first_name,
+            PersonRecord.paternal_surname,
+            PersonRecord.username,
+            DescriptionRecord,
+            Author.first_name,
+            Author.paternal_surname,
+            Author.username,
+        )
+        .outerjoin(PersonRecord, PersonRecord.id == PhotoRecord.uploaded_by)
+        .outerjoin(DescriptionRecord, DescriptionRecord.photo_id == PhotoRecord.id)
+        .outerjoin(Author, Author.id == DescriptionRecord.written_by)
+    )
 
 
 def _to_view(row: ViewRow) -> PhotoView:
-    record, first_name, paternal_surname, username = row
+    record, first_name, paternal_surname, username, text, *author = row
     uploader = (
         PhotoUploader(first_name, paternal_surname or "", username or "")
         if first_name is not None
         else None
     )
-    return PhotoView(_to_entity(record), uploader, record.position)
+    description = description_view(text, *author) if text else None
+    return PhotoView(_to_entity(record), uploader, record.position, description)
 
 
 def _to_record(photo: Photo, *, position: int) -> PhotoRecord:

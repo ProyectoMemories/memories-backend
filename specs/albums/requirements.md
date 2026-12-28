@@ -42,7 +42,7 @@ Entregas (un PR del backend y luego uno del frontend por cada una, D78):
   - **A4b · Ubicación y mapa** (RF-18, RN-34, RN-35) y editar la fecha y el
     lugar de una foto. Aprobado el 2026-12-17 (abajo).
   - **A4c · Descargar fotos** (RF-28, RN-40). Aprobada el 2026-12-27 (D105): sin cambios en la API (abajo).
-- **A5 · Descripciones** (RF-10, RN-36, RN-54, RN-64). [PENDIENTE]
+- **A5 · Descripciones** (RF-10, RN-36, RN-54, RN-64). Aprobada el 2026-12-27 (D106, abajo). Sin cambios en el modelo.
 
 ---
 
@@ -802,3 +802,131 @@ Estado: **aprobada** por Victor el 2026-12-27 (D105). La spec completa está en 
 - **Permisos** (RN-05): la descargan el dueño, los editores y los lectores; quien no es miembro recibe 404 (D60). El invitado anónimo no tiene sesión, así que no descarga (RN-40).
 - **Prueba nueva:** `test_dueno_editor_y_lector_descargan_la_foto`, junto a la que ya exige 404 para alguien de fuera (RNF-02).
 - Fuera de A4c: descargar varias fotos o el álbum entero (.zip) y descargar un recuerdo (RF-22, módulo `memories`).
+
+# A5 · Descripciones (RF-10, RN-05, RN-36, RN-54, RN-55, RN-58, RN-64)
+
+- Requisitos: **RF-10** ("Descripciones del álbum"), MVP, Must: escribir y
+  eliminar descripciones en un álbum, sueltas o ligadas a una foto. Lo
+  necesita RF-08 (generar un recuerdo con fotos y descripciones, RN-56).
+- Reglas:
+  - RN-54: las escriben el dueño y los editores; cada uno borra lo suyo y el
+    dueño, todo.
+  - RN-36 y D39: hasta 2000 caracteres.
+  - RN-55: una descripción no tiene fecha ni lugar.
+  - RN-64 y D36: borrar una foto borra su descripción ligada.
+  - RN-58: borrar una descripción no cambia los recuerdos ya generados.
+  - RN-60: el lector ve todas las descripciones.
+  - RN-68 y RN-15: las descripciones de una cuenta desactivada o eliminada se
+    quedan.
+- Decisiones: D33 y D34 (una descripción ligada a una foto o suelta), D36,
+  D39, D60 y D93 (404 a quien no es miembro, 403 a un miembro sin permiso),
+  D98 (4) (de a 30 con cursor).
+- Modelo: **no cambia**. La tabla `description` de la `0001` (modelo v1.11)
+  ya tiene todo:
+  - `photo_id` vacío para una descripción suelta;
+  - `uq_description_photo`: una sola descripción por foto;
+  - el borrado en cascada desde la foto (RN-64);
+  - `written_by` en `NULL` cuando la cuenta ya se eliminó;
+  - el largo de 1 a 2000 sin contar los espacios de los bordes.
+- No cambia `.env.example`.
+- Mockup: V4Descripcion ("Escribir", "Un texto para el álbum", "Guardar en el
+  álbum"), V4TextoGuardado (las tarjetas de texto suelto en el álbum, el
+  aviso "Texto guardado en el álbum" y el ícono "Tiene descripción" en la
+  miniatura) y V4Foto (el texto de la foto entre comillas, debajo de la
+  fecha).
+- Fuera de A5:
+  - usar las descripciones en un recuerdo (RF-08, módulo memories);
+  - buscar dentro de los textos (RF-19);
+  - darles formato (negrita, listas);
+  - más de una descripción por foto (`uq_description_photo`).
+- Estado: **aprobada** por Victor el 2026-12-27 (P1 a P7 como se proponen
+  abajo, D106; reglas nuevas RN-90 y RN-91).
+
+### HU-35 Escribir un texto suelto en el álbum (RF-10, RN-54)
+
+- **Dado** que soy el dueño o un editor, **cuando** escribo un texto y lo
+  guardo, **entonces** queda en el álbum como texto suelto, con mi nombre y
+  la fecha en que lo escribí.
+- **Dado** un texto vacío, solo con espacios o de más de 2000 caracteres,
+  **entonces** 422 y no se guarda nada. Los espacios del principio y del
+  final se quitan antes de guardarlo.
+- **Dado** que soy lector, **entonces** 403 `album_permission_denied`. Si no
+  soy miembro, 404 (D93).
+
+### HU-36 Ver los textos sueltos (RF-10, RN-60)
+
+- **Dado** un álbum, **cuando** pido sus textos sueltos, **entonces** llegan
+  del más reciente al más antiguo, de a 30 con cursor (P3).
+- **Entonces** cada uno trae:
+  - su texto y quién lo escribió (nombre y @usuario), o vacío si la cuenta
+    ya se eliminó;
+  - si yo lo puedo editar o borrar, para que la app sepa qué botones
+    mostrar.
+- Lo ven todos los miembros, también los lectores (RN-60).
+- El álbum dice cuántos textos sueltos tiene, para "38 FOTOS · 3 TEXTOS
+  SUELTOS" (P4).
+
+### HU-37 El texto de una foto (RF-10, RN-54, RN-64, RN-91)
+
+- **Dado** que puedo escribir en la foto (P2), **cuando** le pongo un texto,
+  **entonces** la foto queda con esa descripción. Si ya tenía una, se
+  reemplaza: una foto lleva como máximo una (`uq_description_photo`).
+- **Dado** un álbum, **cuando** pido sus fotos o una foto, **entonces** cada
+  foto trae su descripción, o vacío si no tiene. Así la app muestra el texto
+  en "Foto" y el ícono en la miniatura sin pedir nada más (P5).
+- **Dado** que se borra la foto, **entonces** se borra su descripción
+  (RN-64). Los recuerdos ya generados no cambian (RN-58).
+
+### HU-38 Cambiar un texto (P1, RN-90)
+
+- **Dado** que soy quien lo escribió, **cuando** cambio el texto, **entonces**
+  se guarda el texto nuevo, con las mismas reglas de largo.
+- **Dado** que no lo escribí yo (aunque sea el dueño), **entonces** 403
+  `album_permission_denied`.
+
+### HU-39 Borrar un texto (RF-10, RN-54, RN-58)
+
+- **Dado** que lo escribí yo, o que soy el dueño del álbum, **cuando** lo
+  borro, **entonces** se borra. Esto vale para los textos sueltos y para los
+  de una foto. Los recuerdos ya generados no cambian (RN-58).
+- **Dado** que soy editor y no lo escribí, o que soy lector, **entonces** 403.
+- **Dado** que su autor ya no tiene cuenta, **entonces** solo lo borra el
+  dueño, como las fotos (RN-83) y las etiquetas (RN-72).
+
+### Decisiones de A5 (P1 a P7, aprobadas el 2026-12-27, D106)
+
+- **P1 · Cambiar un texto (RN-90).**
+  - RF-10 dice "escribir y eliminar", no editar.
+  - **[PROPUESTA]** Que quien lo escribió pueda corregirlo, porque un error de
+    tipeo no debería obligar a borrarlo y escribirlo de nuevo. El dueño no
+    cambia lo que escribió otro, solo lo borra (RN-54). Es la voz de cada
+    persona.
+  - Los recuerdos ya generados no cambian (RN-58).
+- **P2 · Quién escribe el texto de una foto (RN-91).**
+  - **[PROPUESTA]** Quien subió la foto o el dueño del álbum: las mismas
+    personas que cambian su fecha y su lugar (RN-83).
+  - Así un editor no le pone un texto a la foto de otra persona.
+  - Si la foto ya tiene un texto de otra persona, el dueño puede
+    reemplazarlo.
+- **P3 · Orden de los textos sueltos.** Del más reciente al más antiguo,
+  con el mismo cursor de 30 que las fotos (D98 (4)). No se ordenan
+  arrastrando: el orden que importa es el del recuerdo (RF-08), que tiene el
+  suyo.
+- **P4 · Conteo.**
+  - El álbum suma `standalone_description_count` (cuántos textos sueltos
+    tiene), para "38 FOTOS · 3 TEXTOS SUELTOS".
+  - Se cuenta con una consulta al pedir el álbum, sin una columna nueva: el
+    modelo no cambia.
+- **P5 · La descripción va dentro de la foto.**
+  - `GET` de fotos y de una foto suman `description`: la misma
+    `Description` de la lista (con `can_change` y `can_delete`) o `null`.
+  - Se trae en la misma consulta (JOIN por `photo_id`), así la lista de 30
+    fotos no hace 30 consultas.
+  - Un endpoint aparte para las descripciones de las fotos obligaría a la
+    app a cruzar dos listas.
+- **P6 · Sin tope de textos por álbum**, como las fotos (D98 (4)). Cada
+  texto tiene hasta 2000 caracteres (RN-36).
+- **P7 · Cuenta desactivada o eliminada.**
+  - Los textos de una cuenta desactivada se quedan y se ven (RN-68).
+  - Los de una cuenta eliminada también se quedan, con el autor vacío, y la
+    app los muestra como "Escrito por una cuenta eliminada" (RN-15).

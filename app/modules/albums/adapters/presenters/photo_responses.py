@@ -1,10 +1,14 @@
-"""Esquemas de salida de las fotos (A4a, A4b). Nunca la clave del archivo."""
+"""Esquemas de salida de las fotos (A4a, A4b, A5). Nunca la clave del archivo."""
 
 import uuid
 from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field
+
+from app.modules.albums.adapters.presenters.description_responses import (
+    DescriptionResponse,
+)
 
 
 class PhotoUploaderResponse(BaseModel):
@@ -42,6 +46,9 @@ class PhotoResponse(BaseModel):
     created_at: datetime
     location: LocationResponse | None = Field(
         description="null si la foto no tiene lugar (HU-23)."
+    )
+    description: DescriptionResponse | None = Field(
+        description="Su texto (A5, HU-37); null si no tiene."
     )
 
 

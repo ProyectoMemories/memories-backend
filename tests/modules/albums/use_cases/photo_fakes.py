@@ -3,9 +3,12 @@
 import uuid
 from collections.abc import Iterable, Iterator, Sequence
 from datetime import datetime
+from typing import Protocol
 
+from app.modules.albums.entities.description import Description
 from app.modules.albums.entities.errors import UnsupportedPhotoTypeError
 from app.modules.albums.entities.photo import ImageFacts, Photo, PhotoType
+from app.modules.albums.use_cases.description_ports import DescriptionView
 from app.modules.albums.use_cases.member_ports import PeopleDirectory
 from app.modules.albums.use_cases.photo_ports import (
     PhotoCursor,
@@ -21,6 +24,18 @@ PNG = b"P" + b"x" * 99
 NOT_AN_IMAGE = b"hola, no soy una foto"
 
 
+class DescriptionSource(Protocol):
+    """Lo que FakePhotoGateway usa de FakeDescriptionGateway, como el JOIN."""
+
+    def of_photo(
+        self, album_id: uuid.UUID, photo_id: uuid.UUID
+    ) -> Description | None: ...
+
+    def view_of(self, description: Description) -> DescriptionView: ...
+
+    def drop_photo(self, photo_id: uuid.UUID) -> None: ...
+
+
 class FakePhotoGateway:
     """Cumple PhotoGateway."""
 
@@ -30,6 +45,7 @@ class FakePhotoGateway:
         self.cover_keys: set[str] = set()  # portadas subidas (A4a, HU-20)
         self.failing_add = False
         self.updates = 0  # cuántas veces se llamó update (A4b)
+        self.descriptions: DescriptionSource | None = None  # sus textos (A5)
         self._people = people
 
     def add(self, photo: Photo) -> None:
@@ -72,6 +88,8 @@ class FakePhotoGateway:
     def delete(self, album_id: uuid.UUID, photo_id: uuid.UUID) -> None:
         if self.find(album_id, photo_id):
             del self.photos[photo_id]
+            if self.descriptions is not None:
+                self.descriptions.drop_photo(photo_id)
 
     def keys_of_album(self, album_id: uuid.UUID) -> list[str]:
         return [
@@ -89,7 +107,11 @@ class FakePhotoGateway:
             if person
             else None
         )
-        return PhotoView(photo, uploader, self.positions[photo.id])
+        description = None
+        if self.descriptions is not None:
+            found = self.descriptions.of_photo(photo.album_id, photo.id)
+            description = self.descriptions.view_of(found) if found else None
+        return PhotoView(photo, uploader, self.positions[photo.id], description)
 
 
 class FakePhotoStorage:

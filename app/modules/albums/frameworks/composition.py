@@ -3,6 +3,9 @@
 from sqlalchemy.orm import Session
 
 from app.modules.albums.adapters.gateways.album_gateway import SqlAlbumGateway
+from app.modules.albums.adapters.gateways.description_gateway import (
+    SqlDescriptionGateway,
+)
 from app.modules.albums.adapters.gateways.invitation_gateway import (
     SqlInvitationGateway,
 )
@@ -49,15 +52,20 @@ from app.modules.albums.use_cases.album_photos import (
 )
 from app.modules.albums.use_cases.album_tags import AddAlbumTag, RemoveAlbumTag
 from app.modules.albums.use_cases.arrange_photos import ArrangePhotos
+from app.modules.albums.use_cases.change_description import ChangeDescription
 from app.modules.albums.use_cases.create_album import CreateAlbum
 from app.modules.albums.use_cases.delete_album import DeleteAlbum
+from app.modules.albums.use_cases.delete_description import DeleteDescription
 from app.modules.albums.use_cases.get_album import GetAlbum
 from app.modules.albums.use_cases.invitation_mailer import InvitationMailer
 from app.modules.albums.use_cases.invite_member import InviteMember
+from app.modules.albums.use_cases.list_descriptions import ListDescriptions
 from app.modules.albums.use_cases.list_my_albums import ListMyAlbums
 from app.modules.albums.use_cases.photo_ports import PhotoInspector, PhotoStorage
 from app.modules.albums.use_cases.search_places import ReversePlace, SearchPlaces
+from app.modules.albums.use_cases.set_photo_description import SetPhotoDescription
 from app.modules.albums.use_cases.update_album import UpdateAlbum
+from app.modules.albums.use_cases.write_description import WriteDescription
 from app.shared.adapters.sql_unit_of_work import SqlUnitOfWork
 from app.shared.entities.clock import Clock, utc_now
 from app.shared.use_cases.ports import EmailSender
@@ -80,6 +88,7 @@ class AlbumsUseCaseFactory:
         self._session = session
         self._albums = SqlAlbumGateway(session)
         self._photos = SqlPhotoGateway(session)
+        self._descriptions = SqlDescriptionGateway(session)
         self._storage = storage
         self._inspector = inspector
         self._tags = SqlTagGateway(session)
@@ -98,10 +107,12 @@ class AlbumsUseCaseFactory:
         return ListMyAlbums(self._albums)
 
     def get_album(self) -> GetAlbum:
-        return GetAlbum(self._albums, self._tags)
+        return GetAlbum(self._albums, self._tags, self._descriptions)
 
     def update_album(self) -> UpdateAlbum:
-        return UpdateAlbum(self._albums, self._tags, self._unit_of_work)
+        return UpdateAlbum(
+            self._albums, self._tags, self._descriptions, self._unit_of_work
+        )
 
     def delete_album(self) -> DeleteAlbum:
         return DeleteAlbum(
@@ -196,6 +207,31 @@ class AlbumsUseCaseFactory:
     def update_photo(self) -> UpdatePhoto:
         return UpdatePhoto(self._albums, self._photos, self._unit_of_work, self._clock)
 
+    def write_description(self) -> WriteDescription:
+        return WriteDescription(
+            self._albums, self._descriptions, self._unit_of_work, self._clock
+        )
+
+    def list_descriptions(self) -> ListDescriptions:
+        return ListDescriptions(self._albums, self._descriptions)
+
+    def set_photo_description(self) -> SetPhotoDescription:
+        return SetPhotoDescription(
+            self._albums,
+            self._photos,
+            self._descriptions,
+            self._unit_of_work,
+            self._clock,
+        )
+
+    def change_description(self) -> ChangeDescription:
+        return ChangeDescription(
+            self._albums, self._photos, self._descriptions, self._unit_of_work
+        )
+
+    def delete_description(self) -> DeleteDescription:
+        return DeleteDescription(self._albums, self._descriptions, self._unit_of_work)
+
     def search_places(self) -> SearchPlaces:
         self._release_connection()
         places = self._places
@@ -227,7 +263,13 @@ class AlbumsUseCaseFactory:
         return GetCover(self._albums, self._photos, self._storage)
 
     def _cover_changer(self) -> CoverChanger:
-        return CoverChanger(self._albums, self._tags, self._storage, self._unit_of_work)
+        return CoverChanger(
+            self._albums,
+            self._tags,
+            self._descriptions,
+            self._storage,
+            self._unit_of_work,
+        )
 
 
 class AlbumsModule:

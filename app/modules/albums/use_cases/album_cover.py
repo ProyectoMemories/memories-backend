@@ -10,7 +10,8 @@ from dataclasses import replace
 from app.modules.albums.entities.album import AlbumCover
 from app.modules.albums.entities.errors import CoverNotFoundError
 from app.modules.albums.entities.photo import check_photo_size, cover_upload_key
-from app.modules.albums.use_cases.album_tags import visible_tags
+from app.modules.albums.use_cases.description_ports import DescriptionGateway
+from app.modules.albums.use_cases.get_album import album_detail
 from app.modules.albums.use_cases.owner_access import member_access, owner_access
 from app.modules.albums.use_cases.photo_access import (
     delete_files_quietly,
@@ -38,11 +39,13 @@ class CoverChanger:
         self,
         albums: AlbumGateway,
         tags: TagGateway,
+        descriptions: DescriptionGateway,
         storage: PhotoStorage,
         unit_of_work: UnitOfWork,
     ) -> None:
         self._albums = albums
         self._tags = tags
+        self._descriptions = descriptions
         self._storage = storage
         self._unit_of_work = unit_of_work
 
@@ -62,8 +65,7 @@ class CoverChanger:
         return AlbumAccess(replace(access.album, cover=cover), access.role)
 
     def present(self, access: AlbumAccess, user_id: uuid.UUID) -> AlbumDetail:
-        tags = visible_tags(self._tags, access, user_id)
-        return AlbumDetail(access.album, access.role, tags)
+        return album_detail(access, user_id, self._tags, self._descriptions)
 
 
 class SetCoverPhoto:

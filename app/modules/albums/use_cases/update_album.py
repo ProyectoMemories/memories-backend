@@ -7,7 +7,8 @@ from enum import Enum
 
 from app.modules.albums.entities.album import AlbumDates, Category
 from app.modules.albums.entities.errors import AlbumNameTakenError
-from app.modules.albums.use_cases.album_tags import visible_tags
+from app.modules.albums.use_cases.description_ports import DescriptionGateway
+from app.modules.albums.use_cases.get_album import album_detail
 from app.modules.albums.use_cases.owner_access import owner_access
 from app.modules.albums.use_cases.ports import (
     AlbumAccess,
@@ -37,18 +38,22 @@ class AlbumChanges:
 
 class UpdateAlbum:
     def __init__(
-        self, albums: AlbumGateway, tags: TagGateway, unit_of_work: UnitOfWork
+        self,
+        albums: AlbumGateway,
+        tags: TagGateway,
+        descriptions: DescriptionGateway,
+        unit_of_work: UnitOfWork,
     ) -> None:
         self._albums = albums
         self._tags = tags
+        self._descriptions = descriptions
         self._unit_of_work = unit_of_work
 
     def execute(
         self, user_id: uuid.UUID, album_id: uuid.UUID, changes: AlbumChanges
     ) -> AlbumDetail:
         access = self._update(user_id, album_id, changes)
-        tags = visible_tags(self._tags, access, user_id)
-        return AlbumDetail(access.album, access.role, tags)
+        return album_detail(access, user_id, self._tags, self._descriptions)
 
     def _update(
         self, user_id: uuid.UUID, album_id: uuid.UUID, changes: AlbumChanges

@@ -699,6 +699,30 @@ tres fotos con fechas distintas.
 5. **Páginas:** con más de 30 fotos, guarda un orden y pide la página
    siguiente con el `next_cursor` de antes: **409** `photo_order_changed`.
 
+### Textos del álbum (A5)
+
+No cambia la `0001`: no hace falta recrear la base. Usa un álbum con una
+dueña, una editora y una lectora, y sube una foto con cada una de las dos
+primeras.
+
+1. **Texto suelto:** `POST …/albums/{id}/descriptions` con
+   `{"text": "Llegamos de noche."}`: **201**. La lectora: **403**. La cuenta
+   que no es miembro: **404**. Vacío, solo espacios o de más de 2000
+   caracteres: **422** `invalid_description` (RN-36).
+2. **Verlos:** `GET …/descriptions` los trae del más reciente al más
+   antiguo, de a 30, también a la lectora (RN-60). Cada uno dice
+   `can_change` y `can_delete` para quien pide. `GET /api/v1/albums/{id}`
+   trae `standalone_description_count`.
+3. **Texto de una foto:** `PUT …/photos/{photo_id}/description` con
+   `{"text": "…"}`: **200**. Lo pone quien subió la foto o la dueña (RN-91);
+   la editora en la foto de la dueña: **403**. Mandarlo otra vez lo
+   reemplaza. `GET …/photos` trae cada foto con su `description` (o `null`).
+4. **Corregir:** `PATCH …/descriptions/{description_id}`: solo quien lo
+   escribió (RN-90); la dueña en el texto de la editora: **403**.
+5. **Borrar:** `DELETE …/descriptions/{description_id}`: **204** para su
+   autor o la dueña; la editora en el de la dueña: **403**. Borrar la foto
+   borra su texto (RN-64).
+
 ### Leer la política de privacidad
 
 `GET /api/v1/legal/privacy-policy` (sin **Authorize**): **200** con
