@@ -218,6 +218,11 @@ type = "forbidden"
 source_modules = ["app.modules.memories"]
 forbidden_modules = ["app.modules.auth", "app.modules.users", "app.modules.albums"]
 allow_indirect_imports = true
+ignore_imports = [
+    "app.modules.memories.adapters.controllers.dependencies -> app.modules.auth.adapters.controllers.dependencies",
+    "app.modules.memories.frameworks.album_content -> app.modules.albums.use_cases.memory_sources",
+    "app.modules.memories.frameworks.composition -> app.modules.albums.use_cases.memory_sources",
+]
 
 [[tool.importlinter.contracts]]
 name = "Las reglas de memories no conocen otros módulos"

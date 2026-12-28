@@ -4,7 +4,6 @@ La usan el comando `clean_up_storage` (a mano) y la API al arrancar (cada
 `STORAGE_CLEANUP_INTERVAL_MINUTES`). Cada corrida abre su propia sesión de base.
 """
 
-import asyncio
 import logging
 
 from sqlalchemy.orm import Session, sessionmaker
@@ -15,6 +14,7 @@ from app.modules.albums.use_cases.clean_up_storage import CleanUpStorage
 from app.modules.albums.use_cases.photo_ports import PhotoStorage
 from app.shared.entities.clock import Clock, utc_now
 from app.shared.frameworks.config import StorageSettings
+from app.shared.frameworks.periodic import run_periodically
 
 logger = logging.getLogger(__name__)
 
@@ -45,13 +45,10 @@ async def clean_up_periodically(
     sessions: sessionmaker[Session], storage: PhotoStorage, interval_minutes: int
 ) -> None:
     """Corre la limpieza al arrancar y luego cada `interval_minutes`, hasta que
-    la API se apaga. Un fallo (S3 o la base caídos) se registra y se reintenta
-    en la siguiente vuelta: borrar lo que sobra es idempotente.
-    """
-    while True:
-        try:
-            # boto3 y la base son síncronos: en un hilo.
-            await asyncio.to_thread(clean_up_once, sessions, storage)
-        except Exception:
-            logger.exception("La limpieza de archivos de fotos falló; se reintenta")
-        await asyncio.sleep(interval_minutes * 60)
+    la API se apaga: borrar lo que sobra es idempotente."""
+    await run_periodically(
+        lambda: clean_up_once(sessions, storage),
+        interval_minutes,
+        "La limpieza de archivos de fotos",
+        logger,
+    )

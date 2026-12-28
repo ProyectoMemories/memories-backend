@@ -84,6 +84,8 @@ Errores:
 | Título vacío o de más de 100; sin elementos; más de 10 fotos; un elemento repetido, de otro álbum, o un texto de foto mandado como suelto; "con su texto" en una foto sin texto | 422 | `invalid_memory` |
 | Llegó al tope de recuerdos (RN-59) | 422 | `too_many_memories` |
 | Cuerpo mal formado (Pydantic) | 422 | `validation_error` |
+| Un `cursor` que no dio la API | 400 | `invalid_cursor` |
+| S3 no responde al bajar una página | 503 | `storage_unavailable` |
 
 Un elemento de otro álbum responde 422 y no 404, porque no dice nada que la
 persona no sepa: el álbum es suyo y el id lo mandó ella. Las pruebas
@@ -204,6 +206,13 @@ ni modelos ORM de albums:
 - Al borrar el álbum (RN-26) o al purgar una cuenta, las filas se van en
   cascada y la limpieza recoge las páginas. albums no conoce memories, así
   que no las borra él (riesgo en §7).
+- `memory_count`: albums define el puerto `MemoryCounter` y `main.py` le
+  pasa el de memories (`MemoriesModule.memory_counter`, con la sesión de la
+  petición). Al revés, `main.py` le pasa a memories
+  `AlbumsModule.memory_sources`. Ninguno de los dos módulos importa al otro.
+- El bucle de las tareas periódicas (purga de cuentas, limpieza de fotos y
+  de páginas) pasa a `app/shared/frameworks/periodic.py`
+  (`run_periodically`), para no tenerlo tres veces.
 
 **Configuración** (todo tiene valor por defecto, así que el `.env` de cada
 uno sigue sirviendo):

@@ -1,5 +1,7 @@
 """Composición de albums: conecta cada puerto con su adaptador, por petición."""
 
+from collections.abc import Callable
+
 from sqlalchemy.orm import Session
 
 from app.modules.albums.adapters.gateways.album_gateway import SqlAlbumGateway
@@ -12,6 +14,9 @@ from app.modules.albums.adapters.gateways.invitation_gateway import (
 from app.modules.albums.adapters.gateways.member_gateway import (
     SqlMemberGateway,
     SqlPeopleDirectory,
+)
+from app.modules.albums.adapters.gateways.memory_source_gateway import (
+    SqlMemorySourceGateway,
 )
 from app.modules.albums.adapters.gateways.photo_gateway import SqlPhotoGateway
 from app.modules.albums.adapters.gateways.tag_gateway import SqlTagGateway
@@ -61,7 +66,9 @@ from app.modules.albums.use_cases.invitation_mailer import InvitationMailer
 from app.modules.albums.use_cases.invite_member import InviteMember
 from app.modules.albums.use_cases.list_descriptions import ListDescriptions
 from app.modules.albums.use_cases.list_my_albums import ListMyAlbums
+from app.modules.albums.use_cases.memory_sources import MemorySources
 from app.modules.albums.use_cases.photo_ports import PhotoInspector, PhotoStorage
+from app.modules.albums.use_cases.ports import MemoryCounter
 from app.modules.albums.use_cases.search_places import ReversePlace, SearchPlaces
 from app.modules.albums.use_cases.set_photo_description import SetPhotoDescription
 from app.modules.albums.use_cases.update_album import UpdateAlbum
@@ -83,8 +90,10 @@ class AlbumsUseCaseFactory:
         storage: PhotoStorage,
         inspector: PhotoInspector,
         places: PlaceServices,
+        memories: MemoryCounter,
     ) -> None:
         self._places = places
+        self._memories = memories
         self._session = session
         self._albums = SqlAlbumGateway(session)
         self._photos = SqlPhotoGateway(session)
@@ -107,11 +116,15 @@ class AlbumsUseCaseFactory:
         return ListMyAlbums(self._albums)
 
     def get_album(self) -> GetAlbum:
-        return GetAlbum(self._albums, self._tags, self._descriptions)
+        return GetAlbum(self._albums, self._tags, self._descriptions, self._memories)
 
     def update_album(self) -> UpdateAlbum:
         return UpdateAlbum(
-            self._albums, self._tags, self._descriptions, self._unit_of_work
+            self._albums,
+            self._tags,
+            self._descriptions,
+            self._unit_of_work,
+            self._memories,
         )
 
     def delete_album(self) -> DeleteAlbum:
@@ -269,6 +282,7 @@ class AlbumsUseCaseFactory:
             self._descriptions,
             self._storage,
             self._unit_of_work,
+            self._memories,
         )
 
 
@@ -278,15 +292,25 @@ class AlbumsModule:
         web_app_origin: str,
         storage: PhotoStorage,
         places: PlaceServices,
+        memory_counters: Callable[[Session], MemoryCounter],
         clock: Clock = utc_now,
     ) -> None:
         # El enlace de la invitación abre la app web (D65).
         self._web_app_origin = web_app_origin
         self._storage = storage
         self._places = places
+        # Cuenta los recuerdos con la sesión de la petición (lo da main.py).
+        self._memory_counters = memory_counters
         self._clock = clock
         self._tokens = SecretInvitationTokens()
         self._inspector = PillowPhotoInspector()
+
+    def memory_sources(self, session: Session) -> MemorySources:
+        """Lo que memories lee de un álbum, con la sesión de quien lo pide
+        (design de M1 §4)."""
+        return MemorySources(
+            SqlAlbumGateway(session), SqlMemorySourceGateway(session), self._storage
+        )
 
     def use_cases(
         self, session: Session, email_sender: EmailSender
@@ -302,4 +326,5 @@ class AlbumsModule:
             self._storage,
             self._inspector,
             self._places,
+            self._memory_counters(session),
         )

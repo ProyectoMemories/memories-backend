@@ -44,6 +44,15 @@ from app.modules.auth.adapters.controllers.router import router as auth_router
 from app.modules.auth.frameworks.account_purge import purge_periodically
 from app.modules.auth.frameworks.composition import AuthModule
 from app.modules.auth.frameworks.superuser_seed import seed_from_file
+from app.modules.memories.adapters.controllers.memory_controller import (
+    memories_router,
+)
+from app.modules.memories.frameworks.composition import MemoriesModule
+from app.modules.memories.frameworks.page_cleanup import (
+    build_page_storage,
+    clean_up_pages_periodically,
+)
+from app.modules.memories.use_cases.ports import PageStorage
 from app.modules.users.adapters.controllers.router import router as users_router
 from app.modules.users.frameworks.composition import UsersModule
 from app.shared.adapters.deferred_email_sender import DeferredEmailSender
@@ -86,6 +95,7 @@ def open_request_scope(
         request.state.auth = state.auth_module.use_cases(session, deferred_email)
         request.state.users = state.users_module.use_cases(session)
         request.state.albums = state.albums_module.use_cases(session, deferred_email)
+        request.state.memories = state.memories_module.use_cases(session)
         yield
 
 
@@ -94,6 +104,7 @@ def create_app(
     email_sender: EmailSender | None = None,
     photo_storage: PhotoStorage | None = None,
     geocoder: Geocoder | None = None,
+    page_storage: PageStorage | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     _configure_app_logging()
@@ -130,8 +141,20 @@ def create_app(
     app.state.users_module = UsersModule()
     app.state.photo_storage = photo_storage or build_photo_storage(settings)
     places = build_place_services(settings, redis_client, APP_VERSION, geocoder)
+    # albums cuenta los recuerdos y memories lee los álbumes, sin conocerse:
+    # cada uno recibe aquí lo que necesita del otro (design de M1 §4).
     app.state.albums_module = AlbumsModule(
-        settings.web_app_origin, app.state.photo_storage, places
+        settings.web_app_origin,
+        app.state.photo_storage,
+        places,
+        MemoriesModule.memory_counter,
+    )
+    app.state.page_storage = page_storage or build_page_storage(settings)
+    app.state.memories_module = MemoriesModule(
+        settings,
+        app.state.sessionmaker,
+        app.state.page_storage,
+        app.state.albums_module.memory_sources,
     )
 
     _add_cors(app, settings)
@@ -148,6 +171,7 @@ def create_app(
     app.include_router(descriptions_router)
     app.include_router(cover_router)
     app.include_router(places_router)
+    app.include_router(memories_router)
     return app
 
 
@@ -180,9 +204,10 @@ def _configure_app_logging() -> None:
 async def _background_lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Al arrancar aplica el archivo de superusuarios (D90); mientras la API
     corre, purga las cuentas eliminadas (D89) y limpia los archivos de fotos
-    sin fila (D98) cada cierto tiempo."""
+    sin fila (D98) y las páginas de recuerdos sin fila (M1) cada cierto
+    tiempo."""
     await _seed_superusers(app)
-    async with _account_purge(app), _storage_cleanup(app):
+    async with _account_purge(app), _storage_cleanup(app), _page_cleanup(app):
         yield
 
 
@@ -222,6 +247,20 @@ async def _storage_cleanup(app: FastAPI) -> AsyncIterator[None]:
         interval,
         lambda: clean_up_periodically(
             state.sessionmaker, state.photo_storage, interval
+        ),
+    ):
+        yield
+
+
+@asynccontextmanager
+async def _page_cleanup(app: FastAPI) -> AsyncIterator[None]:
+    """Con el mismo intervalo que la de fotos (STORAGE_CLEANUP_INTERVAL_MINUTES)."""
+    state = app.state
+    interval = state.settings.storage_cleanup_interval_minutes
+    async with _repeating(
+        interval,
+        lambda: clean_up_pages_periodically(
+            state.sessionmaker, state.page_storage, interval
         ),
     ):
         yield

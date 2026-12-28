@@ -15,7 +15,7 @@ lint-imports y pytest en verde antes de cada uno.
 - [x] `S3PageStorage` y `CleanUpPages` (prefijo `memories/`) · pruebas con dobles y con MinIO
 - [x] Casos de uso `GenerateMemory` y `RenderMemory` (en segundo plano, `failed` si algo falla) · pruebas con dobles
 - [x] Casos de uso `ListMemories`, `GetMemory`, `GetMemoryPage` y `DeleteMemory` · pruebas con dobles
-- [ ] Controllers y respuestas: los seis endpoints, `memory_count` en el álbum · pruebas HTTP con cada rol (RNF-02) y el recorrido completo
-- [ ] Composición en `main.py` y la limpieza periódica de páginas
+- [x] Controllers y respuestas: los seis endpoints, `memory_count` en el álbum · pruebas HTTP con cada rol (RNF-02) y el recorrido completo
+- [x] Composición en `main.py` y la limpieza periódica de páginas
 - [ ] README (sección "Recuerdos (M1)"), Guía del backend en Drive y Lista de requisitos (RF-08, RF-12, RF-22 "En curso")
 - [ ] Prueba manual en `/docs` contra el Docker local

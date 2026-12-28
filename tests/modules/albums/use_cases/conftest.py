@@ -306,6 +306,16 @@ class FakeUnitOfWork:
         self.commits += 1
 
 
+class FakeMemoryCounter:
+    """Cumple MemoryCounter: los recuerdos los cuenta memories."""
+
+    def __init__(self) -> None:
+        self.counts: dict[uuid.UUID, int] = {}
+
+    def count_in_album(self, album_id: uuid.UUID) -> int:
+        return self.counts.get(album_id, 0)
+
+
 class AlbumsKit:
     def __init__(self) -> None:
         self.albums = FakeAlbumGateway()
@@ -324,6 +334,7 @@ class AlbumsKit:
         self.storage = FakePhotoStorage()
         self.descriptions = FakeDescriptionGateway(self.people)
         self.photos.descriptions = self.descriptions
+        self.memories = FakeMemoryCounter()
 
     def create_album(self) -> CreateAlbum:
         return CreateAlbum(self.albums, self.unit_of_work, self.clock)
@@ -332,10 +343,12 @@ class AlbumsKit:
         return ListMyAlbums(self.albums)
 
     def get_album(self) -> GetAlbum:
-        return GetAlbum(self.albums, self.tags, self.descriptions)
+        return GetAlbum(self.albums, self.tags, self.descriptions, self.memories)
 
     def update_album(self) -> UpdateAlbum:
-        return UpdateAlbum(self.albums, self.tags, self.descriptions, self.unit_of_work)
+        return UpdateAlbum(
+            self.albums, self.tags, self.descriptions, self.unit_of_work, self.memories
+        )
 
     def delete_album(self) -> DeleteAlbum:
         return DeleteAlbum(self.albums, self.photos, self.storage, self.unit_of_work)

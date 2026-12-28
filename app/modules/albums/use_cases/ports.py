@@ -86,12 +86,20 @@ class VisibleTag:
 @dataclass(frozen=True)
 class AlbumDetail:
     """Un álbum abierto: lo de AlbumAccess más sus etiquetas (A2) y cuántos
-    textos sueltos tiene (A5)."""
+    textos sueltos (A5) y recuerdos (M1) tiene."""
 
     album: Album
     role: AlbumRole
     tags: tuple[VisibleTag, ...]
     standalone_description_count: int  # P4 de A5: "3 TEXTOS SUELTOS"
+    memory_count: int  # P6 de M1: los recuerdos que no fallaron
+
+
+class MemoryCounter(Protocol):
+    """Cuántos recuerdos tiene el álbum. Lo implementa memories y lo conecta
+    main.py: albums no conoce memories (design de M1 §4)."""
+
+    def count_in_album(self, album_id: uuid.UUID) -> int: ...
 
 
 class TagGateway(Protocol):

@@ -14,6 +14,7 @@ from app.modules.albums.use_cases.ports import (
     AlbumAccess,
     AlbumDetail,
     AlbumGateway,
+    MemoryCounter,
     TagGateway,
 )
 from app.shared.use_cases.ports import UnitOfWork
@@ -43,17 +44,21 @@ class UpdateAlbum:
         tags: TagGateway,
         descriptions: DescriptionGateway,
         unit_of_work: UnitOfWork,
+        memories: MemoryCounter,
     ) -> None:
         self._albums = albums
         self._tags = tags
         self._descriptions = descriptions
         self._unit_of_work = unit_of_work
+        self._memories = memories
 
     def execute(
         self, user_id: uuid.UUID, album_id: uuid.UUID, changes: AlbumChanges
     ) -> AlbumDetail:
         access = self._update(user_id, album_id, changes)
-        return album_detail(access, user_id, self._tags, self._descriptions)
+        return album_detail(
+            access, user_id, self._tags, self._descriptions, self._memories
+        )
 
     def _update(
         self, user_id: uuid.UUID, album_id: uuid.UUID, changes: AlbumChanges

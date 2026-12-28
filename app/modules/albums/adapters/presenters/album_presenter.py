@@ -41,7 +41,7 @@ def present_album_summary(access: AlbumAccess | AlbumDetail) -> AlbumSummaryResp
 
 def present_album(access: AlbumAccess | AlbumDetail) -> AlbumResponse:
     """Un álbum abierto. Recién creado (AlbumAccess) todavía no tiene
-    etiquetas ni textos."""
+    etiquetas, textos ni recuerdos."""
     detail = access if isinstance(access, AlbumDetail) else None
     return AlbumResponse(
         **present_album_summary(access).model_dump(),
@@ -49,6 +49,7 @@ def present_album(access: AlbumAccess | AlbumDetail) -> AlbumResponse:
         standalone_description_count=(
             detail.standalone_description_count if detail else 0
         ),
+        memory_count=detail.memory_count if detail else 0,
     )
 
 
