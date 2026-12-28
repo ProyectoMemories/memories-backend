@@ -12,7 +12,7 @@ lint-imports y pytest en verde antes de cada uno.
 - [x] albums: `MemorySources` (rol y elementos del álbum filtrados por álbum) · pruebas con cada rol y con ids de otro álbum
 - [x] Gateway `SqlMemoryGateway`: guardar con elementos, listar con cursor, buscar, contar por creador con bloqueo, páginas y borrar · pruebas contra PostgreSQL (restricciones, cascada, RN-58)
 - [x] `PillowPageRenderer` con las fuentes empaquetadas (OFL): collage de 1 a 10 fotos, páginas del libro, texto que sigue en otra página, sin EXIF · pruebas
-- [ ] `S3PageStorage` y `CleanUpPages` (prefijo `memories/`) · pruebas con dobles y con MinIO
+- [x] `S3PageStorage` y `CleanUpPages` (prefijo `memories/`) · pruebas con dobles y con MinIO
 - [ ] Casos de uso `GenerateMemory` y `RenderMemory` (en segundo plano, `failed` si algo falla) · pruebas con dobles
 - [ ] Casos de uso `ListMemories`, `GetMemory`, `GetMemoryPage` y `DeleteMemory` · pruebas con dobles
 - [ ] Controllers y respuestas: los seis endpoints, `memory_count` en el álbum · pruebas HTTP con cada rol (RNF-02) y el recorrido completo

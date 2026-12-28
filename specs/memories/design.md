@@ -161,7 +161,10 @@ en import-linter.
   - `presenters/memory_responses.py`;
   - `gateways/memory_gateway.py`;
   - `services/pillow_page_renderer.py` (Pillow y las fuentes) y
-    `s3_page_storage.py`.
+    `s3_page_storage.py`. El código de boto3 (guardar, leer, borrar y listar)
+    pasa a `app/shared/adapters/s3_bucket.py` (`S3Bucket`), que usan las
+    fotos y las páginas: cada módulo lo envuelve en su puerto y lanza su
+    propio error.
 - **frameworks/**: `composition.py`, más `page_cleanup.py` para la limpieza
   periódica.
 
