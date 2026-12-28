@@ -62,7 +62,7 @@ class MemorySources:
         self._storage = storage
 
     def role(self, album_id: uuid.UUID, user_id: uuid.UUID) -> str:
-        """ "owner", "editor" o "viewer". Sin acceso, AlbumNotFoundError (404)."""
+        """El rol: "owner", "editor" o "viewer". Sin acceso, AlbumNotFoundError."""
         return member_access(self._albums, album_id, user_id).role.value
 
     def sources(

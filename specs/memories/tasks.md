@@ -10,7 +10,7 @@ lint-imports y pytest en verde antes de cada uno.
 - [x] Entidades: `Memory`, `MemoryItem`, `shown_status`, `can_be_deleted_by`, `output_type_for`, `check_items`, `check_title` y errores · pruebas unitarias
 - [x] Configuración: `MAX_MEMORIES_PER_USER`, `MAX_PHOTOS_PER_MEMORY` y `MEMORY_GENERATION_TIMEOUT_MINUTES`, con sus valores por defecto y comentadas en `.env.example`
 - [x] albums: `MemorySources` (rol y elementos del álbum filtrados por álbum) · pruebas con cada rol y con ids de otro álbum
-- [ ] Gateway `SqlMemoryGateway`: guardar con elementos, listar con cursor, buscar, contar por creador con bloqueo, páginas y borrar · pruebas contra PostgreSQL (restricciones, cascada, RN-58)
+- [x] Gateway `SqlMemoryGateway`: guardar con elementos, listar con cursor, buscar, contar por creador con bloqueo, páginas y borrar · pruebas contra PostgreSQL (restricciones, cascada, RN-58)
 - [ ] `PillowPageRenderer` con las fuentes empaquetadas (OFL): collage de 1 a 10 fotos, páginas del libro, texto que sigue en otra página, sin EXIF · pruebas
 - [ ] `S3PageStorage` y `CleanUpPages` (prefijo `memories/`) · pruebas con dobles y con MinIO
 - [ ] Casos de uso `GenerateMemory` y `RenderMemory` (en segundo plano, `failed` si algo falla) · pruebas con dobles

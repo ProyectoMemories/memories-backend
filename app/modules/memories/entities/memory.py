@@ -16,6 +16,17 @@ from app.shared.entities.ids import new_id
 
 MAX_TITLE_LENGTH = 100  # RN-36, D39
 MEMORIES_PAGE_SIZE = 30  # P6 de M1, como las fotos y los textos
+PAGES_PREFIX = "memories/"  # fuera de albums/: allí la limpieza de fotos las borraría
+THUMBNAIL_SUFFIX = "-thumb"
+
+
+def page_file_key(memory_id: uuid.UUID, page_id: uuid.UUID) -> str:
+    """Clave en S3 de una página (D108). Nunca se reusa."""
+    return f"{PAGES_PREFIX}{memory_id}/{page_id}"
+
+
+def thumbnail_key(file_key: str) -> str:
+    return f"{file_key}{THUMBNAIL_SUFFIX}"
 
 
 class MemberRole(StrEnum):
