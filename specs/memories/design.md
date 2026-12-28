@@ -134,14 +134,14 @@ Módulo nuevo `app/modules/memories/`, con sus cuatro círculos y su contrato
 en import-linter.
 
 - **entities/**
-  - `memory.py`: `Memory`, `MemoryItem` (foto, texto o foto con texto) y
-    `MemoryStatus` con `shown_status(now)`, que da `failed` pasados los 10
-    minutos.
-  - `generate.py`: las reglas de HU-01, que son funciones puras:
-    `output_type_for(items)`, `check_items(items, max_photos)`,
-    `check_title`.
+  - `memory.py`:
+    - `Memory`, `MemoryItem` (foto, texto o foto con texto), `ItemChoice` (lo
+      elegido) y `MemberRole` (el rol que dice albums);
+    - `shown_status(now, timeout)`, que da `failed` pasado el plazo;
+    - las reglas de HU-01, como funciones puras: `memory_title`,
+      `check_choices` y `output_type_for`.
   - `errors.py`: `InvalidMemoryError`, `TooManyMemoriesError`,
-    `MemoryNotFoundError`.
+    `MemoryNotFoundError` y `MemoryPermissionDeniedError`.
 - **use_cases/**
   - `generate_memory.py` (`GenerateMemory`), `render_memory.py`
     (`RenderMemory`, el paso en segundo plano), `list_memories.py`,
