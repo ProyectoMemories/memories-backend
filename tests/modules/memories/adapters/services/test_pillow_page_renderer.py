@@ -14,7 +14,12 @@ from app.modules.memories.adapters.services.pillow_page_renderer import (
     THUMBNAIL_WIDTH,
     PillowPageRenderer,
 )
-from app.modules.memories.use_cases.ports import PageContent, PagePhoto, RenderedPage
+from app.modules.memories.use_cases.ports import (
+    PageContent,
+    PagePhoto,
+    RenderedPage,
+    UnreadablePhotoError,
+)
 
 renderer = PillowPageRenderer()
 _LONG_TEXT = ("Aquel verano en la casa de la abuela aprendimos a nadar. " * 36)[:2000]
@@ -90,3 +95,8 @@ def test_un_texto_de_2000_caracteres_bajo_la_foto_sigue_en_otra_pagina() -> None
     assert len(alone) == 1
     for page in with_photo + alone:
         _assert_page(page)
+
+
+def test_una_foto_que_no_se_abre_es_unreadable_photo_error() -> None:
+    with pytest.raises(UnreadablePhotoError):
+        renderer.collage([PagePhoto(b"no es una imagen")])

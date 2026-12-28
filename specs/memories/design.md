@@ -108,6 +108,14 @@ comprueban que el mensaje no dice si ese id existe.
 3. **Si algo falla** (falta un archivo, S3 o la base no responden): borra lo
    que alcanzó a subir y deja el recuerdo en `failed`. Se registra en el log
    sin datos personales.
+   - "Falta" incluye una foto o un texto borrados entre el `POST` y el armado,
+     y una foto cuyo texto ya no es el que se eligió (se borró y se escribió
+     otro).
+   - Si el armado termina después del plazo (P1), el recuerdo ya se muestra
+     fallido: queda `failed` y se borra lo subido, para que nunca pase de
+     fallido a listo.
+   - Si falla la base, no se puede marcar: el plazo lo muestra fallido y
+     `CleanUpPages` recoge lo subido.
 
 Imágenes (P2):
 
@@ -184,8 +192,8 @@ ni modelos ORM de albums:
 
 **Almacenamiento.**
 
-- Las páginas van en `memories/{memory_id}/{page_id}.jpg` (y
-  `…-thumb.jpg`), **fuera de `albums/`**. La limpieza de fotos borra todo lo
+- Las páginas van en `memories/{memory_id}/{page_id}` (y
+  `…-thumb` para la miniatura), **fuera de `albums/`**. La limpieza de fotos borra todo lo
   de `albums/` que no es una foto o una portada; ahí también borraría las
   páginas.
 - `CleanUpPages` hace lo mismo bajo `memories/`: borra los archivos de más

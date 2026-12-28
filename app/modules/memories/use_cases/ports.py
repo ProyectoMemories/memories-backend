@@ -141,7 +141,14 @@ class RenderedPage:
     thumbnail: bytes  # JPEG de 480 px de ancho
 
 
+class UnreadablePhotoError(Exception):
+    """Una foto guardada no se pudo abrir para armar la página. Nunca llega a
+    HTTP: el recuerdo queda fallido."""
+
+
 class PageRenderer(Protocol):
+    """Lanza UnreadablePhotoError si una foto no se puede abrir."""
+
     def collage(self, photos: Sequence[PagePhoto]) -> RenderedPage: ...
 
     def book(self, contents: Sequence[PageContent]) -> list[RenderedPage]:

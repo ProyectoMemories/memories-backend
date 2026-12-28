@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from functools import cache
 from pathlib import Path
 
-from PIL import Image, ImageCms, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageCms, ImageDraw, ImageFont, ImageOps, UnidentifiedImageError
 
 from app.modules.memories.adapters.services.page_layout import (
     BACKGROUND,
@@ -30,7 +30,12 @@ from app.modules.memories.adapters.services.text_pages import (
     fit,
     lines_that_fit,
 )
-from app.modules.memories.use_cases.ports import PageContent, PagePhoto, RenderedPage
+from app.modules.memories.use_cases.ports import (
+    PageContent,
+    PagePhoto,
+    RenderedPage,
+    UnreadablePhotoError,
+)
 
 PAGE_QUALITY = 85
 THUMBNAIL_WIDTH = 480  # como las miniaturas de las fotos (D98)
@@ -94,10 +99,13 @@ def _draw_lines(page: Image.Image, block: TextBlock, box: Box) -> None:
 
 def _paste_photo(page: Image.Image, photo: PagePhoto, box: Box) -> None:
     """La foto recortada al centro para llenar su recuadro."""
-    with Image.open(io.BytesIO(photo.data)) as image:
-        filled = ImageOps.fit(
-            _in_srgb(image), (box.width, box.height), Image.Resampling.LANCZOS
-        )
+    try:
+        with Image.open(io.BytesIO(photo.data)) as image:
+            filled = ImageOps.fit(
+                _in_srgb(image), (box.width, box.height), Image.Resampling.LANCZOS
+            )
+    except (UnidentifiedImageError, Image.DecompressionBombError, OSError) as error:
+        raise UnreadablePhotoError from error
     page.paste(filled, (box.left, box.top))
 
 
