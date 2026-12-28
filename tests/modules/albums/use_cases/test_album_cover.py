@@ -32,7 +32,12 @@ class Covers:
         kit = photos.scene.kit
         self.photos = photos
         changer = CoverChanger(
-            kit.albums, kit.tags, kit.descriptions, kit.storage, kit.unit_of_work
+            kit.albums,
+            kit.tags,
+            kit.descriptions,
+            kit.storage,
+            kit.unit_of_work,
+            kit.memories,
         )
         inspector = photos.upload_case._inspector  # noqa: SLF001: el mismo doble
         self.set_photo = SetCoverPhoto(kit.albums, kit.photos, changer)

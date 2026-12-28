@@ -27,6 +27,7 @@ from app.modules.albums.use_cases.ports import (
     AlbumAccess,
     AlbumDetail,
     AlbumGateway,
+    MemoryCounter,
     TagGateway,
 )
 from app.shared.use_cases.ports import UnitOfWork
@@ -42,12 +43,14 @@ class CoverChanger:
         descriptions: DescriptionGateway,
         storage: PhotoStorage,
         unit_of_work: UnitOfWork,
+        memories: MemoryCounter,
     ) -> None:
         self._albums = albums
         self._tags = tags
         self._descriptions = descriptions
         self._storage = storage
         self._unit_of_work = unit_of_work
+        self._memories = memories
 
     def apply(
         self, access: AlbumAccess, user_id: uuid.UUID, cover: AlbumCover | None
@@ -65,7 +68,9 @@ class CoverChanger:
         return AlbumAccess(replace(access.album, cover=cover), access.role)
 
     def present(self, access: AlbumAccess, user_id: uuid.UUID) -> AlbumDetail:
-        return album_detail(access, user_id, self._tags, self._descriptions)
+        return album_detail(
+            access, user_id, self._tags, self._descriptions, self._memories
+        )
 
 
 class SetCoverPhoto:

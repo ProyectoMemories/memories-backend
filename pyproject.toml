@@ -78,6 +78,16 @@ layers = [
 ]
 
 [[tool.importlinter.contracts]]
+name = "memories: frameworks → adapters → use_cases → entities"
+type = "layers"
+layers = [
+    "app.modules.memories.frameworks",
+    "app.modules.memories.adapters",
+    "app.modules.memories.use_cases",
+    "app.modules.memories.entities",
+]
+
+[[tool.importlinter.contracts]]
 name = "shared: frameworks → adapters → use_cases → entities"
 type = "layers"
 layers = [
@@ -92,7 +102,8 @@ name = "Las entidades son Python puro"
 type = "forbidden"
 source_modules = [
     "app.modules.auth.entities", "app.modules.users.entities",
-    "app.modules.albums.entities", "app.shared.entities",
+    "app.modules.albums.entities", "app.modules.memories.entities",
+    "app.shared.entities",
 ]
 forbidden_modules = [
     "fastapi", "starlette", "pydantic", "pydantic_settings", "sqlalchemy",
@@ -103,6 +114,8 @@ forbidden_modules = [
     "app.modules.users.frameworks",
     "app.modules.albums.use_cases", "app.modules.albums.adapters",
     "app.modules.albums.frameworks",
+    "app.modules.memories.use_cases", "app.modules.memories.adapters",
+    "app.modules.memories.frameworks",
     "app.shared.use_cases", "app.shared.adapters", "app.shared.frameworks",
 ]
 
@@ -111,7 +124,8 @@ name = "Los casos de uso no saben de HTTP, SQL ni librerías externas"
 type = "forbidden"
 source_modules = [
     "app.modules.auth.use_cases", "app.modules.users.use_cases",
-    "app.modules.albums.use_cases", "app.shared.use_cases",
+    "app.modules.albums.use_cases", "app.modules.memories.use_cases",
+    "app.shared.use_cases",
 ]
 forbidden_modules = [
     "fastapi", "starlette", "pydantic", "pydantic_settings", "sqlalchemy",
@@ -119,6 +133,7 @@ forbidden_modules = [
     "app.modules.auth.adapters", "app.modules.auth.frameworks",
     "app.modules.users.adapters", "app.modules.users.frameworks",
     "app.modules.albums.adapters", "app.modules.albums.frameworks",
+    "app.modules.memories.adapters", "app.modules.memories.frameworks",
     "app.shared.adapters", "app.shared.frameworks",
 ]
 
@@ -127,11 +142,13 @@ name = "Los adaptadores no dependen de frameworks/"
 type = "forbidden"
 source_modules = [
     "app.modules.auth.adapters", "app.modules.users.adapters",
-    "app.modules.albums.adapters", "app.shared.adapters",
+    "app.modules.albums.adapters", "app.modules.memories.adapters",
+    "app.shared.adapters",
 ]
 forbidden_modules = [
     "app.modules.auth.frameworks", "app.modules.users.frameworks",
-    "app.modules.albums.frameworks", "app.shared.frameworks", "app.main",
+    "app.modules.albums.frameworks", "app.modules.memories.frameworks",
+    "app.shared.frameworks", "app.main",
 ]
 
 [[tool.importlinter.contracts]]
@@ -190,6 +207,34 @@ name = "auth y users no dependen de albums"
 type = "forbidden"
 source_modules = ["app.modules.auth", "app.modules.users"]
 forbidden_modules = ["app.modules.albums"]
+
+# memories (spec memories, design §4): de auth solo usa CurrentUser, desde su
+# controller, y de albums solo el caso de uso MemorySources, desde su
+# composición. Nadie depende de memories: main.py le pasa a albums lo que
+# necesita (el conteo de recuerdos) detrás de un puerto de albums.
+[[tool.importlinter.contracts]]
+name = "memories solo usa CurrentUser de auth y MemorySources de albums"
+type = "forbidden"
+source_modules = ["app.modules.memories"]
+forbidden_modules = ["app.modules.auth", "app.modules.users", "app.modules.albums"]
+allow_indirect_imports = true
+ignore_imports = [
+    "app.modules.memories.adapters.controllers.dependencies -> app.modules.auth.adapters.controllers.dependencies",
+    "app.modules.memories.frameworks.album_content -> app.modules.albums.use_cases.memory_sources",
+    "app.modules.memories.frameworks.composition -> app.modules.albums.use_cases.memory_sources",
+]
+
+[[tool.importlinter.contracts]]
+name = "Las reglas de memories no conocen otros módulos"
+type = "forbidden"
+source_modules = ["app.modules.memories.entities", "app.modules.memories.use_cases"]
+forbidden_modules = ["app.modules.auth", "app.modules.users", "app.modules.albums"]
+
+[[tool.importlinter.contracts]]
+name = "auth, users y albums no dependen de memories"
+type = "forbidden"
+source_modules = ["app.modules.auth", "app.modules.users", "app.modules.albums"]
+forbidden_modules = ["app.modules.memories"]
 
 # Verificación de tipos: entre otras cosas, comprueba que cada adaptador y cada
 # doble de prueba cumpla su puerto (typing.Protocol), CLAUDE.md §7.

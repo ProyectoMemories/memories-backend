@@ -49,6 +49,9 @@ class AlbumResponse(AlbumSummaryResponse):
     standalone_description_count: int = Field(
         description='Cuántos textos sueltos tiene (A5, P4): "3 TEXTOS SUELTOS".'
     )
+    memory_count: int = Field(
+        description="Cuántos recuerdos tiene, sin contar los fallidos (M1, P6)."
+    )
 
 
 class AlbumTagsResponse(BaseModel):

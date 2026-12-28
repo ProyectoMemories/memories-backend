@@ -723,6 +723,36 @@ primeras.
    autor o la dueña; la editora en el de la dueña: **403**. Borrar la foto
    borra su texto (RN-64).
 
+### Recuerdos (M1)
+
+No cambia la `0001`: no hace falta recrear la base. Las tres variables
+nuevas (`MAX_MEMORIES_PER_USER`, `MAX_PHOTOS_PER_MEMORY` y
+`MEMORY_GENERATION_TIMEOUT_MINUTES`) tienen valor por defecto: tu `.env`
+sigue sirviendo. Usa el álbum de A5, con fotos (una con su texto) y un
+texto suelto.
+
+1. **Generar:** `POST …/albums/{id}/memories` con
+   `{"title": "Cusco", "items": [{"photo_id": "…", "with_description": true},
+   {"description_id": "…"}, {"photo_id": "…"}]}`: **202** con
+   `status: "generating"`. Las páginas se arman después de responder: a los
+   pocos segundos `GET …/memories/{memory_id}` dice `"ready"` y
+   `page_count`. Solo fotos da un `collage` de una página; con algún texto,
+   un `book` con una página por elemento (un texto largo bajo una foto
+   sigue en otra).
+2. **Permisos:** la editora genera; la lectora: **403**; la cuenta que no es
+   miembro: **404**. Sin elementos, más de 10 fotos, un título vacío o un
+   elemento de otro álbum: **422** `invalid_memory`.
+3. **Ver:** `GET …/memories` (de a 30, también la lectora) y
+   `GET …/memories/{memory_id}/pages/1/file` (JPEG de 1440 × 1800) o
+   `…/pages/1/thumbnail` (480 px). `GET /api/v1/albums/{id}` trae
+   `memory_count`.
+4. **Borrar:** `DELETE …/memories/{memory_id}`: **204** para la dueña o la
+   editora que lo generó; la editora en uno de la dueña: **403**. Se borran
+   también sus páginas de MinIO (carpeta `memories/`).
+
+Las páginas que quedan en MinIO sin recuerdo las borra la API junto con las
+fotos, cada `STORAGE_CLEANUP_INTERVAL_MINUTES`.
+
 ### Leer la política de privacidad
 
 `GET /api/v1/legal/privacy-policy` (sin **Authorize**): **200** con

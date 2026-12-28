@@ -85,3 +85,39 @@ def test_el_buscador_de_lugares_por_defecto_es_nominatim_sin_contacto(
     )
     assert settings.geocoder_base_url == "https://nominatim.openstreetmap.org"
     assert settings.geocoder_contact == ""
+
+
+def test_los_topes_de_los_recuerdos_por_defecto(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in (
+        "MAX_MEMORIES_PER_USER",
+        "MAX_PHOTOS_PER_MEMORY",
+        "MEMORY_GENERATION_TIMEOUT_MINUTES",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    settings = Settings(
+        _env_file=None,  # type: ignore[call-arg]
+        web_app_origin=WEB_APP_ORIGIN,
+        **_REQUIRED,
+    )
+    assert settings.max_memories_per_user == 200  # RN-59, provisional (D108)
+    assert settings.max_photos_per_memory == 10  # RN-31
+    assert settings.memory_generation_timeout_minutes == 10
+
+
+@pytest.mark.parametrize("field", ["max_memories_per_user", "max_photos_per_memory"])
+def test_los_topes_de_los_recuerdos_no_pueden_ser_cero(field: str) -> None:
+    with pytest.raises(ValidationError):
+        Settings(web_app_origin=WEB_APP_ORIGIN, **({field: 0} | _REQUIRED))
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("max_photos_per_memory", 11), ("memory_generation_timeout_minutes", 61)],
+)
+def test_los_recuerdos_no_pasan_de_sus_maximos(field: str, value: int) -> None:
+    # 10 fotos: las plantillas del collage (P2). 60 minutos: la limpieza de
+    # páginas espera una hora.
+    with pytest.raises(ValidationError):
+        Settings(web_app_origin=WEB_APP_ORIGIN, **({field: value} | _REQUIRED))
