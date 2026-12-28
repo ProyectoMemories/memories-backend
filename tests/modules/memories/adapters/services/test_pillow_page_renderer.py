@@ -1,0 +1,92 @@
+"""PillowPageRenderer con imágenes reales (P2, RN-92)."""
+
+import io
+
+import pytest
+from PIL import Image, ImageCms
+
+from app.modules.memories.adapters.services.page_layout import (
+    PAGE_HEIGHT,
+    PAGE_WIDTH,
+    collage_cells,
+)
+from app.modules.memories.adapters.services.pillow_page_renderer import (
+    THUMBNAIL_WIDTH,
+    PillowPageRenderer,
+)
+from app.modules.memories.use_cases.ports import PageContent, PagePhoto, RenderedPage
+
+renderer = PillowPageRenderer()
+_LONG_TEXT = ("Aquel verano en la casa de la abuela aprendimos a nadar. " * 36)[:2000]
+
+
+def _photo(size: tuple[int, int] = (800, 600), mode: str = "RGB") -> PagePhoto:
+    output = io.BytesIO()
+    image = Image.new(mode, size, (200, 40, 40) if mode == "RGB" else (0, 0, 0, 0))
+    if mode == "RGB":
+        icc = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+        image.save(output, "JPEG", icc_profile=icc)
+    else:
+        image.save(output, "PNG")
+    return PagePhoto(output.getvalue())
+
+
+def _open(data: bytes) -> Image.Image:
+    image = Image.open(io.BytesIO(data))
+    image.load()
+    return image
+
+
+def _assert_page(page: RenderedPage) -> None:
+    image = _open(page.image)
+    assert image.format == "JPEG"
+    assert image.size == (PAGE_WIDTH, PAGE_HEIGHT)
+    assert not image.getexif()
+    assert "xmp" not in image.info
+    thumbnail = _open(page.thumbnail)
+    assert thumbnail.size == (THUMBNAIL_WIDTH, 600)
+
+
+@pytest.mark.parametrize("count", [1, 5, 10])
+def test_el_collage_sale_de_1440_por_1800(count: int) -> None:
+    page = renderer.collage([_photo() for _ in range(count)])
+    _assert_page(page)
+
+
+def test_las_celdas_del_collage_no_se_salen_ni_se_tocan() -> None:
+    for count in range(1, 11):
+        cells = collage_cells(count)
+        assert len(cells) == count
+        for cell in cells:
+            left, top, right, bottom = cell.corners
+            assert 0 < left < right < PAGE_WIDTH
+            assert 0 < top < bottom < PAGE_HEIGHT
+
+
+def test_la_foto_llena_su_celda() -> None:
+    image = _open(renderer.collage([_photo()]).image)
+    red, green, _ = image.getpixel((PAGE_WIDTH // 2, PAGE_HEIGHT // 2))  # type: ignore[misc]
+    assert red > 150 and green < 100
+
+
+def test_el_libro_da_una_pagina_por_elemento() -> None:
+    pages = renderer.book(
+        [
+            PageContent(_photo(), "En la playa"),
+            PageContent(_photo((600, 900)), None),
+            PageContent(None, "Un día para no olvidar"),
+            PageContent(_photo(mode="RGBA"), None),  # PNG transparente
+        ]
+    )
+    assert len(pages) == 4
+    for page in pages:
+        _assert_page(page)
+
+
+def test_un_texto_de_2000_caracteres_bajo_la_foto_sigue_en_otra_pagina() -> None:
+    with_photo = renderer.book([PageContent(_photo(), _LONG_TEXT)])
+    alone = renderer.book([PageContent(None, _LONG_TEXT)])  # la página entera
+    assert len(with_photo) == 2
+    assert len(alone) == 1
+    for page in with_photo + alone:
+        _assert_page(page)

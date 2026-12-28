@@ -125,8 +125,12 @@ Imágenes (P2):
   - Texto suelto: el texto centrado en la página, entre comillas.
   - Si el texto no cabe con la letra mínima, sigue en otra página con solo
     texto (P3).
-- **Fuentes:** Fraunces y Nunito Sans van en `app/modules/memories/adapters/
-  services/fonts/` con su `OFL.txt`, las mismas versiones que la app (D79).
+- **Fuentes:** las páginas solo usan Fraunces itálica 500: ese archivo va en
+  `app/modules/memories/adapters/services/fonts/` con su `OFL.txt`, la misma
+  versión que la app (D79). Nunito Sans no se copia mientras ninguna página
+  la use.
+- Un texto suelto de 2000 caracteres (RN-36) cabe en una página con 30 px;
+  solo el que va bajo una foto puede seguir en otra.
 
 ## 4. Capas (estructura de CLAUDE.md §5)
 
