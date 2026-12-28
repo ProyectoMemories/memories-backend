@@ -70,6 +70,13 @@ class Settings(StorageSettings):
     # (D97, D98). 0 la apaga (las pruebas lo usan).
     storage_cleanup_interval_minutes: int = Field(default=60, ge=0)
 
+    # Recuerdos (D108). El tope por usuario es provisional hasta que haya
+    # planes (RN-59); el de fotos por recuerdo es RN-31. Un recuerdo que lleva
+    # más de estos minutos generándose se ve como fallido (la API se reinició).
+    max_memories_per_user: int = Field(default=200, ge=1)
+    max_photos_per_memory: int = Field(default=10, ge=1)
+    memory_generation_timeout_minutes: int = Field(default=10, ge=1)
+
     # Archivo local de superusuarios (D90). Vacío: no se lee ninguno.
     superusers_file: str = ""
 
