@@ -19,3 +19,16 @@ lint-imports y pytest en verde antes de cada uno.
 - [x] Composición en `main.py` y la limpieza periódica de páginas
 - [x] README (sección "Recuerdos (M1)"), Guía del backend en Drive y Lista de requisitos (RF-08, RF-12, RF-22 "En curso")
 - [ ] Prueba manual en `/docs` contra el Docker local
+
+## M1b · El libro junta las fotos con sus textos (D109)
+
+Rama `feat/memories-book-texts` (sale de `fix/memories-openapi-tag`, que
+lleva la etiqueta `memory` del OpenAPI). No cambia la `0001` ni
+`.env.example`.
+
+- [ ] Spec aprobada (Pb1 a Pb6) · D109 en el 01, RN-93 en el 05 y el GIF como "No MVP" en la Lista
+- [ ] `book_entries` y `BookEntry` · pruebas unitarias
+- [ ] `PillowPageRenderer.book` con las tres alturas y Nunito Sans (OFL) · pruebas
+- [ ] `RenderMemory` usa `book_entries` · pruebas con dobles
+- [ ] README y Guía del backend en Drive
+- [ ] Prueba manual en `/docs` y en la app contra el Docker local

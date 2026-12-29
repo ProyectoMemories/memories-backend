@@ -297,3 +297,50 @@ cambia (sin tocar la migración `0001`).
 - **Texto que no cabe:** las líneas se cortan con la medida real de la
   fuente (`ImageFont.getlength`). Un emoji que Fraunces no trae sale como un
   cuadro; queda anotado como riesgo aceptado.
+
+## 8. M1b · Libro con los textos junto a sus fotos (D109, RN-93)
+
+**Reparto (Pb1), en el caso de uso.** `RenderMemory` sigue leyendo los
+elementos como hoy (`PageContent` por elemento) y, para un libro, los agrupa
+con una función pura `book_entries(contents) -> list[BookEntry]`
+(`use_cases/book_entries.py`):
+
+- `BookEntry(photo: PagePhoto | None, texts: tuple[str, ...])`.
+- Cada foto abre una entrada con su texto propio (si se eligió); cada texto
+  suelto que sigue se suma a la última entrada con foto. Los textos sueltos
+  antes de la primera foto entran en la primera foto, después de su texto
+  propio y antes de los que la siguen (HU-08). Sin ninguna foto, una
+  entrada por texto.
+- `PageRenderer.book` recibe `Sequence[BookEntry]` en lugar de
+  `Sequence[PageContent]`. El collage no cambia.
+
+**Medidas (Pb2), en `page_layout.py`.** Dentro del marco (`FRAME_BOX`, de
+120 a 1680 de alto), con 48 px entre la foto y el texto y 48 px al pie:
+
+| Foto | Recuadro de la foto | Recuadro del texto |
+|---|---|---|
+| 920 | 168, 168, 1104 × 920 | 168, 1136, 1104 × 496 (el de hoy) |
+| 760 | 168, 168, 1104 × 760 | 168, 976, 1104 × 656 |
+| 600 | 168, 168, 1104 × 600 | 168, 816, 1104 × 816 |
+
+- La foto sola sigue en `PHOTO_ALONE_BOX` y la página de solo texto en
+  `TEXT_ALONE_BOX`.
+- Los textos de una entrada se unen con una línea en blanco (`"\n\n"`;
+  `wrap` ya respeta los saltos) y se miden con `fit` (44 a 30 px) en cada
+  altura, de la más grande a la más chica. Gana la primera en que cabe todo.
+- Si no cabe en ninguna: foto en 920, el texto a 30 px y lo que sobra en
+  páginas de solo texto (`_text_pages`, como hoy).
+
+**Letra (Pb4).** `fonts/NunitoSans-Regular.ttf` (copiada de la app, misma
+versión) y su `OFL.txt`. Se borran `Fraunces-MediumItalic.ttf` y su
+licencia si nada más la usa. Nunito Sans trae menos glifos raros que
+Fraunces; un emoji sigue saliendo como un cuadro (riesgo ya anotado en §7).
+
+**Pruebas.**
+- `book_entries`: foto sola, foto con su texto, textos que siguen,
+  textos antes de la primera foto, solo textos, foto cuyo texto se quitó.
+- Renderer: una foto con tres textos cortos da una página; con textos que
+  no caben en 920 usa 760 o 600 (se comprueba con un `measure` falso);
+  con 2000 caracteres bajo una foto sigue en otra página; sin fotos, una
+  página por texto.
+- `RenderMemory`: un libro de 2 fotos y 3 textos sube 2 páginas.
