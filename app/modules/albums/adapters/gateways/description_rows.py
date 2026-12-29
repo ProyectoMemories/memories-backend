@@ -45,7 +45,7 @@ def description_view(
         if first_name is not None
         else None
     )
-    return DescriptionView(to_description(record), author)
+    return DescriptionView(to_description(record), author, position=record.position)
 
 
 def columns(description: Description) -> dict[str, object]:

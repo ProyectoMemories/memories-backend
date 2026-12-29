@@ -117,6 +117,8 @@ class Album:
     cover: AlbumCover | None = None
     # Sube con cada orden guardado: un cursor de antes ya no sirve (D104).
     order_version: int = 0
+    # Lo mismo para el orden de los textos sueltos (RN-94, Pt3 de A5b).
+    text_order_version: int = 0
 
     @classmethod
     def create(
@@ -160,6 +162,10 @@ class Album:
     def photos_arranged(self) -> "Album":
         """Copia después de guardar un orden de las fotos (D104)."""
         return replace(self, order_version=self.order_version + 1)
+
+    def texts_arranged(self) -> "Album":
+        """Copia después de guardar un orden de los textos sueltos (RN-94)."""
+        return replace(self, text_order_version=self.text_order_version + 1)
 
 
 def _clean_name(name: str) -> str:

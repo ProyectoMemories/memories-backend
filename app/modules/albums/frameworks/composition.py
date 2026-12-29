@@ -57,6 +57,7 @@ from app.modules.albums.use_cases.album_photos import (
 )
 from app.modules.albums.use_cases.album_tags import AddAlbumTag, RemoveAlbumTag
 from app.modules.albums.use_cases.arrange_photos import ArrangePhotos
+from app.modules.albums.use_cases.arrange_texts import ArrangeTexts
 from app.modules.albums.use_cases.change_description import ChangeDescription
 from app.modules.albums.use_cases.create_album import CreateAlbum
 from app.modules.albums.use_cases.delete_album import DeleteAlbum
@@ -227,6 +228,9 @@ class AlbumsUseCaseFactory:
 
     def list_descriptions(self) -> ListDescriptions:
         return ListDescriptions(self._albums, self._descriptions)
+
+    def arrange_texts(self) -> ArrangeTexts:
+        return ArrangeTexts(self._albums, self._descriptions, self._unit_of_work)
 
     def set_photo_description(self) -> SetPhotoDescription:
         return SetPhotoDescription(

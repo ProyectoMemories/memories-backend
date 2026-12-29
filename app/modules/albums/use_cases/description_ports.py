@@ -1,8 +1,8 @@
 """Puertos de las descripciones (A5, RF-10)."""
 
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
 from typing import Protocol
 
 from app.modules.albums.entities.description import Description
@@ -29,18 +29,22 @@ class DescriptionView:
     author: DescriptionAuthor | None
     can_change: bool = False
     can_delete: bool = False
+    position: int | None = None  # su lugar entre los sueltos (RN-94)
 
 
 @dataclass(frozen=True)
 class DescriptionCursor:
-    """Dónde quedó la página anterior: de la más reciente a la más antigua."""
+    """Dónde quedó la página anterior y con qué orden se pidió (Pt3 de A5b),
+    como el de las fotos: no depende de que ese texto siga existiendo."""
 
-    created_at: datetime
-    id: uuid.UUID
+    order_version: int
+    position: int
 
     @classmethod
-    def after(cls, view: DescriptionView) -> "DescriptionCursor":
-        return cls(view.description.created_at, view.description.id)
+    def after(cls, view: DescriptionView, order_version: int) -> "DescriptionCursor":
+        if view.position is None:
+            raise ValueError("solo los textos sueltos tienen lugar")
+        return cls(order_version, view.position)
 
 
 @dataclass(frozen=True)
@@ -52,7 +56,9 @@ class DescriptionPage:
 class DescriptionGateway(Protocol):
     """Toda lectura filtra por el álbum (D60)."""
 
-    def add(self, description: Description) -> None: ...
+    def add(self, description: Description) -> None:
+        """Un texto suelto va al final (RN-94); el de una foto, sin lugar."""
+        ...
 
     def find(
         self, album_id: uuid.UUID, description_id: uuid.UUID
@@ -69,7 +75,15 @@ class DescriptionGateway(Protocol):
     def list_standalone(
         self, album_id: uuid.UUID, limit: int, after: DescriptionCursor | None
     ) -> list[DescriptionView]:
-        """Las sueltas, de la más reciente a la más antigua (P3 de A5)."""
+        """Las sueltas, en el orden del álbum (RN-94, Pt2 de A5b)."""
+        ...
+
+    def standalone_ids(self, album_id: uuid.UUID) -> list[uuid.UUID]: ...
+
+    def arrange(
+        self, album_id: uuid.UUID, description_ids: Sequence[uuid.UUID]
+    ) -> None:
+        """Pone los textos sueltos del 1 al N en ese orden (Pt4 de A5b)."""
         ...
 
     def count_standalone(self, album_id: uuid.UUID) -> int: ...

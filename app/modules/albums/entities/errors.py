@@ -158,6 +158,25 @@ class PhotoOrderChangedError(ConflictError):
     message = "El orden del álbum cambió. Vuelve a cargar las fotos."
 
 
+class InvalidTextOrderError(BusinessRuleError):
+    # RN-94: cada texto suelto va una sola vez en el orden.
+    code = "invalid_text_order"
+    message = "Hay un texto repetido en el orden."
+
+
+class TextOrderOutdatedError(ConflictError):
+    # RN-94: se escribió o se borró un texto suelto mientras alguien ordenaba.
+    code = "text_order_outdated"
+    message = "Los textos del álbum cambiaron mientras ordenabas. Vuelve a intentarlo."
+
+
+class TextOrderChangedError(ConflictError):
+    # Pt3 de A5b: alguien guardó otro orden de los textos después de esa
+    # página; la app vuelve a la primera.
+    code = "text_order_changed"
+    message = "El orden de los textos cambió. Vuelve a cargarlos."
+
+
 class InvalidLocationError(BusinessRuleError):
     # RN-84: nombre (1 a 150), latitud y longitud, los tres o ninguno.
     code = "invalid_location"

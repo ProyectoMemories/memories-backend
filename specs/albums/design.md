@@ -1220,3 +1220,38 @@ Requisitos: HU-35 a HU-39 (requirements A5). El modelo no cambia (tabla
 - **RN-58 no se cumple hasta que existan los recuerdos:** cuando llegue
   RF-08, `memory_item` ya tiene `ON DELETE SET NULL` hacia `description`. No
   hay que hacer nada ahora.
+
+## 16. A5b · Orden de los textos sueltos (RN-94, D109)
+
+Igual que el orden de las fotos (§14), con su propia versión: ordenar los
+textos no invalida los cursores de las fotos ni al revés.
+
+**Modelo v1.12 (`0001`).** `description.position integer` con
+`ck_description_position` (≥ 1), `ck_description_standalone_position`
+(`(photo_id IS NULL) = (position IS NOT NULL)`) y
+`uq_description_album_position UNIQUE (album_id, position) DEFERRABLE
+INITIALLY IMMEDIATE`, que también sirve a la FK `album_id`; se quita
+`ix_description_album`. `album.text_order_version integer NOT NULL DEFAULT 0`
+con `ck_album_text_order_version` (≥ 0).
+
+**Capas.**
+- Entidades: `Album.text_order_version` y `texts_arranged()`;
+  `check_text_arrangement` en `photo_arrangement.py` (misma revisión que las
+  fotos, con `InvalidTextOrderError` 422 y `TextOrderOutdatedError` 409);
+  `TextOrderChangedError` 409 para el cursor viejo.
+- Puertos: `DescriptionView.position`; `DescriptionCursor(order_version,
+  position)`; `DescriptionGateway.standalone_ids` y `arrange`.
+- Casos de uso: `ArrangeTexts` (álbum `FOR UPDATE`, dueño y editores, lista
+  completa, sube la versión); `WriteDescription` bloquea el álbum para tomar
+  el último lugar; `ListDescriptions` rechaza un cursor de otra versión.
+- Gateway: `add` pone `max(position) + 1` a los sueltos; `list_standalone`
+  por `position`; `arrange` con un solo `UPDATE … FROM unnest(…) WITH
+  ORDINALITY`, como las fotos.
+- API: `PUT /api/v1/albums/{id}/descriptions/order` con `{"description_ids":
+  [...]}` (1 a 5000), 204. El cursor de la lista pasa a ser
+  `versión|posición` en base64; uno de antes da 400 `invalid_cursor`.
+
+**Pruebas.** Restricciones contra PostgreSQL (lugar solo en los sueltos,
+intercambio en una sentencia, versión ≥ 0); gateway (orden de escritura,
+`arrange`, otro álbum); casos de uso con dobles (rol, 409/422, nuevo al
+final con el álbum bloqueado, cursor viejo); API por rol (RNF-02).

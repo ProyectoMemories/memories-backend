@@ -15,6 +15,7 @@ from app.modules.albums.adapters.controllers.dependencies import (
     UseCases,
 )
 from app.modules.albums.adapters.controllers.description_requests import (
+    ArrangeTextsRequest,
     DescriptionRequest,
 )
 from app.modules.albums.adapters.controllers.errors import (
@@ -49,6 +50,22 @@ _INVALID_CURSOR = {
     "model": ErrorResponse,
     "description": "invalid_cursor: el cursor no es uno que haya dado la API",
 }
+_ORDER_CHANGED = {
+    "model": ErrorResponse,
+    "description": (
+        "text_order_changed: alguien guardó otro orden; pide la primera página"
+    ),
+}
+_ORDER_OUTDATED = {
+    "model": ErrorResponse,
+    "description": (
+        "text_order_outdated: la lista no trae exactamente los textos sueltos del álbum"
+    ),
+}
+_INVALID_ORDER = {
+    "model": ValidationErrorResponse | ErrorResponse,
+    "description": "Hay un texto repetido (invalid_text_order, RN-94)",
+}
 _WRITE_ERRORS: dict[int | str, dict[str, Any]] = {
     401: UNAUTHORIZED,
     403: FORBIDDEN,
@@ -59,7 +76,12 @@ _WRITE_ERRORS: dict[int | str, dict[str, Any]] = {
 
 @descriptions_router.get(
     "/descriptions",
-    responses={400: _INVALID_CURSOR, 401: UNAUTHORIZED, 404: NOT_FOUND},
+    responses={
+        400: _INVALID_CURSOR,
+        401: UNAUTHORIZED,
+        404: NOT_FOUND,
+        409: _ORDER_CHANGED,
+    },
 )
 def list_descriptions(
     album_id: uuid.UUID,
@@ -70,11 +92,34 @@ def list_descriptions(
         Query(max_length=200, description="next_cursor de la página anterior."),
     ] = None,
 ) -> DescriptionPageResponse:
-    """Los textos sueltos, del más reciente al más antiguo, de 30 en 30
-    (HU-36). Los ven todos los miembros (RN-60)."""
+    """Los textos sueltos en el orden del álbum, de 30 en 30 (HU-36, HU-46,
+    RN-94). Los ven todos los miembros (RN-60)."""
     after = decode_description_cursor(cursor)
     page = use_cases.list_descriptions().execute(user.id, album_id, after)
     return present_description_page(page)
+
+
+@descriptions_router.put(
+    "/descriptions/order",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        401: UNAUTHORIZED,
+        403: FORBIDDEN,
+        404: NOT_FOUND,
+        409: _ORDER_OUTDATED,
+        422: _INVALID_ORDER,
+    },
+)
+def arrange_texts(
+    album_id: uuid.UUID,
+    body: ArrangeTextsRequest,
+    user: CurrentUser,
+    use_cases: UseCases,
+) -> Response:
+    """Guarda el orden de los textos sueltos (HU-47, RN-94): el dueño y los
+    editores. Las páginas pedidas antes dan 409 `text_order_changed`."""
+    use_cases.arrange_texts().execute(user.id, album_id, body.description_ids)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @descriptions_router.post(

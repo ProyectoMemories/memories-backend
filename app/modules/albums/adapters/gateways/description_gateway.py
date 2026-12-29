@@ -5,9 +5,10 @@ miembro de ese álbum (D60, RNF-02).
 """
 
 import uuid
+from collections.abc import Sequence
 
-from sqlalchemy import delete, func, select, tuple_, update
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import Integer, Uuid, cast, column, delete, func, select, update
+from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.orm import Session
 
 from app.modules.albums.adapters.gateways.description_rows import (
@@ -30,7 +31,17 @@ class SqlDescriptionGateway:
         self._session = session
 
     def add(self, description: Description) -> None:
-        self._session.add(to_record(description))
+        record = to_record(description)
+        if description.photo_id is None:
+            # Al final (RN-94). El caso de uso ya bloqueó el álbum: nadie más
+            # toma este mismo número.
+            last = self._session.scalar(
+                select(func.max(DescriptionRecord.position)).where(
+                    DescriptionRecord.album_id == description.album_id
+                )
+            )
+            record.position = (last or 0) + 1
+        self._session.add(record)
         self._session.flush()
 
     def find(
@@ -66,20 +77,47 @@ class SqlDescriptionGateway:
     def list_standalone(
         self, album_id: uuid.UUID, limit: int, after: DescriptionCursor | None
     ) -> list[DescriptionView]:
-        # ix_description_album (album_id, created_at); el id desempata.
+        # Por posición (RN-94): uq_description_album_position es el índice.
+        # Sigue después de donde quedó la página anterior, sin OFFSET.
         query = views().where(
             DescriptionRecord.album_id == album_id,
             DescriptionRecord.photo_id.is_(None),
         )
         if after is not None:
-            query = query.where(
-                tuple_(DescriptionRecord.created_at, DescriptionRecord.id)
-                < tuple_(after.created_at, after.id)
-            )
-        query = query.order_by(
-            DescriptionRecord.created_at.desc(), DescriptionRecord.id.desc()
-        ).limit(limit)
+            query = query.where(DescriptionRecord.position > after.position)
+        query = query.order_by(DescriptionRecord.position).limit(limit)
         return [to_view(row) for row in self._session.execute(query)]
+
+    def standalone_ids(self, album_id: uuid.UUID) -> list[uuid.UUID]:
+        query = select(DescriptionRecord.id).where(
+            DescriptionRecord.album_id == album_id,
+            DescriptionRecord.photo_id.is_(None),
+        )
+        return list(self._session.scalars(query))
+
+    def arrange(
+        self, album_id: uuid.UUID, description_ids: Sequence[uuid.UUID]
+    ) -> None:
+        # Un solo UPDATE, como las fotos: uq_description_album_position es
+        # diferible y se revisa al final de la sentencia.
+        wanted = (
+            func.unnest(cast(list(description_ids), ARRAY(Uuid)))
+            .table_valued(column("id", Uuid), with_ordinality="place", name="wanted")
+            .render_derived()
+        )
+        place = cast(wanted.c.place, Integer)
+        self._session.execute(
+            update(DescriptionRecord)
+            .where(
+                DescriptionRecord.album_id == album_id,
+                DescriptionRecord.photo_id.is_(None),
+                DescriptionRecord.id == wanted.c.id,
+                DescriptionRecord.position != place,
+            )
+            .values(position=place)
+            .execution_options(synchronize_session=False)
+        )
+        self._session.expire_all()
 
     def count_standalone(self, album_id: uuid.UUID) -> int:
         query = select(func.count()).where(

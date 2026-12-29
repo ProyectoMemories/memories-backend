@@ -709,8 +709,9 @@ primeras.
    `{"text": "Llegamos de noche."}`: **201**. La lectora: **403**. La cuenta
    que no es miembro: **404**. Vacío, solo espacios o de más de 2000
    caracteres: **422** `invalid_description` (RN-36).
-2. **Verlos:** `GET …/descriptions` los trae del más reciente al más
-   antiguo, de a 30, también a la lectora (RN-60). Cada uno dice
+2. **Verlos:** `GET …/descriptions` los trae en el orden del álbum (sin
+   ordenar, el primero que se escribió va primero; RN-94), de a 30, también
+   a la lectora (RN-60). Cada uno dice
    `can_change` y `can_delete` para quien pide. `GET /api/v1/albums/{id}`
    trae `standalone_description_count`.
 3. **Texto de una foto:** `PUT …/photos/{photo_id}/description` con
@@ -722,6 +723,27 @@ primeras.
 5. **Borrar:** `DELETE …/descriptions/{description_id}`: **204** para su
    autor o la dueña; la editora en el de la dueña: **403**. Borrar la foto
    borra su texto (RN-64).
+
+### Ordenar los textos sueltos (A5b)
+
+**Cambia la `0001`** (modelo v1.12: `description.position` y
+`album.text_order_version`): recrea tu base local antes de probar ("Limpiar
+la base local y empezar de cero", más abajo). Escribe antes tres textos
+sueltos.
+
+1. **Sin ordenar:** `GET …/descriptions` los trae del primero al último que
+   se escribió.
+2. **Ordenar, con la dueña o la editora:** `PUT …/descriptions/order` con
+   `{"description_ids": ["…", "…", "…"]}`, todos los textos sueltos en el
+   orden que quieras: **204** y la lista sale así para todos (RN-94). La
+   lectora: **403**. La cuenta que no es miembro: **404**. El orden de las
+   fotos no cambia.
+3. **Un texto nuevo** va al final; borrar uno no mueve los demás.
+4. **Errores:** si falta un texto, o va uno de otro álbum o el de una foto:
+   **409** `text_order_outdated`; si uno se repite: **422**
+   `invalid_text_order`.
+5. **Páginas:** con más de 30 textos, guarda un orden y pide la página
+   siguiente con el `next_cursor` de antes: **409** `text_order_changed`.
 
 ### Recuerdos (M1)
 

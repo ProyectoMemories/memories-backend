@@ -1,8 +1,6 @@
 """El cursor de los textos sueltos ida y vuelta, y los que no dio la API."""
 
 import base64
-import uuid
-from datetime import UTC, datetime
 
 import pytest
 
@@ -19,9 +17,7 @@ def _text(raw: str) -> str:
 
 
 def test_ida_y_vuelta() -> None:
-    cursor = DescriptionCursor(
-        datetime(2026, 12, 27, 10, 5, 3, 123456, UTC), uuid.uuid4()
-    )
+    cursor = DescriptionCursor(order_version=3, position=31)
 
     assert decode_description_cursor(encode_description_cursor(cursor)) == cursor
 
@@ -36,9 +32,10 @@ def test_sin_cursor() -> None:
     [
         "no-es-base64-!!",
         _text("solo-una-parte"),
-        _text(f"2026-12-27T10:00:00|{uuid.uuid4()}"),  # sin zona horaria
-        _text("2026-12-27T10:00:00+00:00|no-es-un-uuid"),
-        _text(f"ayer|{uuid.uuid4()}"),
+        _text("2026-12-27T10:00:00+00:00|1"),  # el cursor de antes de A5b
+        _text("0|0"),  # la posición empieza en 1
+        _text("-1|5"),
+        _text(f"0|{2**31}"),
     ],
 )
 def test_rechaza_lo_que_no_dio_la_api(text: str) -> None:

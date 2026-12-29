@@ -168,6 +168,7 @@ def _copy(album: Album, record: AlbumRecord) -> None:
     record.date_start = album.dates.start
     record.date_end = album.dates.end
     record.order_version = album.order_version
+    record.text_order_version = album.text_order_version
 
 
 def _to_entity(record: AlbumRecord) -> Album:
@@ -182,6 +183,7 @@ def _to_entity(record: AlbumRecord) -> Album:
         updated_at=record.updated_at,
         cover=_cover(record),
         order_version=record.order_version,
+        text_order_version=record.text_order_version,
     )
 
 
