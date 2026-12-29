@@ -76,7 +76,8 @@ def test_recorrido_completo_generar_ver_bajar_y_borrar(
     # El armado corrió después de responder: ya está listo.
     url = f"{_memories(scene)}/{body['id']}"
     shown = scene.api.get(url, headers=bearer(scene.maria)).json()
-    assert (shown["status"], shown["page_count"]) == ("ready", 3)
+    # Una página por foto: el texto suelto va con la plaza (RN-93).
+    assert (shown["status"], shown["page_count"]) == ("ready", 2)
     assert shown["can_delete"] is False
 
     page = scene.api.get(f"{url}/pages/1/file", headers=bearer(scene.maria))
@@ -84,7 +85,7 @@ def test_recorrido_completo_generar_ver_bajar_y_borrar(
     assert page.headers["content-type"] == "image/jpeg"
     assert page.headers["cache-control"] == "private, max-age=3600"
     assert Image.open(io.BytesIO(page.content)).size == (1440, 1800)
-    mini = scene.api.get(f"{url}/pages/3/thumbnail", headers=bearer(scene.maria))
+    mini = scene.api.get(f"{url}/pages/2/thumbnail", headers=bearer(scene.maria))
     assert Image.open(io.BytesIO(mini.content)).size == (480, 600)
     album = scene.api.get(f"{ALBUMS}/{scene.album}", headers=bearer(scene.ana))
     assert album.json()["memory_count"] == 1

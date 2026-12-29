@@ -19,6 +19,7 @@ from app.modules.memories.entities.memory import (
     page_file_key,
     thumbnail_key,
 )
+from app.modules.memories.use_cases.book_entries import book_entries
 from app.modules.memories.use_cases.page_ports import (
     PageContent,
     PagePhoto,
@@ -107,7 +108,7 @@ class RenderMemory:
         if memory.output_type is MemoryOutput.COLLAGE:
             photos = [c.photo for c in contents if c.photo is not None]
             return [self._renderer.collage(photos)]
-        return self._renderer.book(contents)
+        return self._renderer.book(book_entries(contents))
 
     def _contents(
         self, album_id: uuid.UUID, items: Sequence[MemoryItem]

@@ -179,7 +179,7 @@ Como quien creó un recuerdo, o como dueño del álbum, quiero borrarlo.
   sueltos salían como una página propia, "parece estado de WhatsApp"; los
   imaginaba acompañando a las fotos, varios textos con una foto si hace
   falta, sin que se vea mal.
-- Estado: **[PROPUESTA]**, pendiente de aprobación.
+- Estado: **aprobada** por Victor el 2026-12-29 (D109).
 
 ### HU-08 Los textos van con su foto (RF-12, RN-93)
 

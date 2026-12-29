@@ -14,7 +14,7 @@ from app.modules.memories.entities.memory import (
     MemoryStatus,
 )
 from app.modules.memories.use_cases.page_ports import (
-    PageContent,
+    BookEntry,
     PagePhoto,
     PageStorageError,
     RenderedPage,
@@ -188,15 +188,15 @@ class FakePageRenderer:
 
     def __init__(self) -> None:
         self.collages: list[list[PagePhoto]] = []
-        self.books: list[list[PageContent]] = []
+        self.books: list[list[BookEntry]] = []
 
     def collage(self, photos: Sequence[PagePhoto]) -> RenderedPage:
         self.collages.append(list(photos))
         return RenderedPage(b"collage", b"collage-mini")
 
-    def book(self, contents: Sequence[PageContent]) -> list[RenderedPage]:
-        self.books.append(list(contents))
-        return [RenderedPage(f"p{n}".encode(), b"mini") for n, _ in enumerate(contents)]
+    def book(self, entries: Sequence[BookEntry]) -> list[RenderedPage]:
+        self.books.append(list(entries))
+        return [RenderedPage(f"p{n}".encode(), b"mini") for n, _ in enumerate(entries)]
 
 
 class FakeAlbumContent:

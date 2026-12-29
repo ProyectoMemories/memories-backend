@@ -26,9 +26,9 @@ Rama `feat/memories-book-texts` (sale de `fix/memories-openapi-tag`, que
 lleva la etiqueta `memory` del OpenAPI). No cambia la `0001` ni
 `.env.example`.
 
-- [ ] Spec aprobada (Pb1 a Pb6) · D109 en el 01, RN-93 en el 05 y el GIF como "No MVP" en la Lista
-- [ ] `book_entries` y `BookEntry` · pruebas unitarias
-- [ ] `PillowPageRenderer.book` con las tres alturas y Nunito Sans (OFL) · pruebas
-- [ ] `RenderMemory` usa `book_entries` · pruebas con dobles
+- [x] Spec aprobada (Pb1 a Pb6) · D109 en el 01, RN-93 en el 05 y el GIF como "No MVP" en la Lista (RF-36)
+- [x] `book_entries` y `BookEntry` · pruebas unitarias
+- [x] `PillowPageRenderer.book` con las tres alturas y Nunito Sans (OFL) · pruebas
+- [x] `RenderMemory` usa `book_entries` · pruebas con dobles (las tres en un commit: el puerto `book` cambia de tipo y no compila por partes)
 - [ ] README y Guía del backend en Drive
 - [ ] Prueba manual en `/docs` y en la app contra el Docker local

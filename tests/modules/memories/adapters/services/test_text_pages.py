@@ -1,4 +1,4 @@
-"""Reparto del texto en líneas (RN-92), con un ancho fijo por letra."""
+"""Reparto del texto en líneas (RN-93), con un ancho fijo por letra."""
 
 from app.modules.memories.adapters.services.text_pages import (
     LARGEST_SIZE,

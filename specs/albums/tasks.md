@@ -180,7 +180,7 @@ Requisitos y diseño (§15) aprobados el 2026-12-27 (D106, RN-90 y RN-91).
 Rama `feat/albums-text-order` (después de M1b). **Cambia la `0001`**; no
 cambia `.env.example`.
 
-- [ ] Spec aprobada (Pt1 a Pt4) · D109 en el 01, RN-94 en el 05 y modelo v1.12
+- [x] Spec aprobada (Pt1 a Pt4) · D109 en el 01, RN-94 en el 05 y RF-35 en la Lista (falta el modelo v1.12)
 - [ ] `0001`: `description.position` y `album.text_order_version` · tests contra PostgreSQL (restricciones)
 - [ ] Gateway: posición al escribir, lista por posición con cursor y guardar el orden · tests contra PostgreSQL
 - [ ] Interactor `ArrangeTexts` (rol, lista completa, 409/422) · tests con dobles

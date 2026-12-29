@@ -945,7 +945,7 @@ Estado: **aprobada** por Victor el 2026-12-27 (D105). La spec completa está en 
 - No cambia `.env.example`.
 - Fuera de A5b: mezclar textos y fotos en un mismo orden (cada sección tiene
   el suyo) y ordenar los textos de las fotos (van con su foto).
-- Estado: **[PROPUESTA]**, pendiente de aprobación.
+- Estado: **aprobada** por Victor el 2026-12-29 (D109).
 
 ### HU-46 Ver los textos sueltos en el orden del álbum (RN-94)
 

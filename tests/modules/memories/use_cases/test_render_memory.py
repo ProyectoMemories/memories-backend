@@ -1,4 +1,4 @@
-"""RenderMemory: el armado después de responder (P1, RN-92)."""
+"""RenderMemory: el armado después de responder (P1, RN-93)."""
 
 import dataclasses
 from collections.abc import Sequence
@@ -12,6 +12,7 @@ from app.modules.memories.entities.memory import (
     thumbnail_key,
 )
 from app.modules.memories.use_cases.page_ports import (
+    BookEntry,
     PagePhoto,
     RenderedPage,
 )
@@ -23,13 +24,17 @@ def kit() -> MemoriesKit:
     return MemoriesKit()
 
 
-def test_un_libro_queda_listo_con_una_pagina_por_elemento(kit: MemoriesKit) -> None:
+def test_un_libro_queda_listo_con_una_pagina_por_foto(kit: MemoriesKit) -> None:
     beach = kit.photo("En la playa")
-    alone = kit.text("Un día para no olvidar")
+    hill = kit.photo()
+    first = kit.text("Un día para no olvidar")
+    last = kit.text("Y volvimos de noche")
     memory = kit.generate(
         [
             ItemChoice(photo_id=beach.id, with_description=True),
-            ItemChoice(description_id=alone.id),
+            ItemChoice(description_id=first.id),
+            ItemChoice(photo_id=hill.id),
+            ItemChoice(description_id=last.id),
         ]
     ).view.memory
 
@@ -37,9 +42,16 @@ def test_un_libro_queda_listo_con_una_pagina_por_elemento(kit: MemoriesKit) -> N
 
     ready = kit.memories.memories[memory.id]
     assert (ready.status, ready.page_count) == (MemoryStatus.READY, 2)
-    [contents] = kit.renderer.books
-    assert contents[0].photo == PagePhoto(kit.content.files[beach.file_key])
-    assert [c.text for c in contents] == ["En la playa", "Un día para no olvidar"]
+    [entries] = kit.renderer.books
+    assert entries == [
+        BookEntry(
+            PagePhoto(kit.content.files[beach.file_key]),
+            ("En la playa", "Un día para no olvidar"),
+        ),
+        BookEntry(
+            PagePhoto(kit.content.files[hill.file_key]), ("Y volvimos de noche",)
+        ),
+    ]
     keys = kit.memories.page_keys_of(memory.id)
     assert all(k.startswith(f"memories/{memory.id}/") for k in keys)
     assert set(kit.storage.files) == {*keys, *map(thumbnail_key, keys)}

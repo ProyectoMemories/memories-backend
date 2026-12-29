@@ -1,4 +1,4 @@
-"""PillowPageRenderer con imágenes reales (P2, RN-92)."""
+"""PillowPageRenderer con imágenes reales (P2, RN-93)."""
 
 import io
 import time
@@ -11,12 +11,13 @@ from app.modules.memories.adapters.services.page_layout import (
     PAGE_WIDTH,
     collage_cells,
 )
+from app.modules.memories.adapters.services.pillow_book_text import boxes_for
 from app.modules.memories.adapters.services.pillow_page_renderer import (
     THUMBNAIL_WIDTH,
     PillowPageRenderer,
 )
 from app.modules.memories.use_cases.page_ports import (
-    PageContent,
+    BookEntry,
     PagePhoto,
     RenderedPage,
     UnreadablePhotoError,
@@ -75,23 +76,37 @@ def test_la_foto_llena_su_celda() -> None:
     assert red > 150 and green < 100
 
 
-def test_el_libro_da_una_pagina_por_elemento() -> None:
+def test_el_libro_da_una_pagina_por_entrada() -> None:
     pages = renderer.book(
         [
-            PageContent(_photo(), "En la playa"),
-            PageContent(_photo((600, 900)), None),
-            PageContent(None, "Un día para no olvidar"),
-            PageContent(_photo(mode="RGBA"), None),  # PNG transparente
+            BookEntry(_photo(), ("En la playa", "El agua fría", "Y el sol")),
+            BookEntry(_photo((600, 900)), ()),
+            BookEntry(_photo(mode="RGBA"), ()),  # PNG transparente
         ]
     )
-    assert len(pages) == 4
+    assert len(pages) == 3
     for page in pages:
         _assert_page(page)
 
 
+def test_sin_fotos_cada_texto_va_en_su_pagina() -> None:
+    pages = renderer.book(
+        [BookEntry(None, ("Un día para no olvidar",)), BookEntry(None, ("Otro",))]
+    )
+    assert len(pages) == 2
+
+
+def test_si_los_textos_no_caben_la_foto_se_achica() -> None:
+    short_photo, _ = boxes_for("En la playa")
+    long_photo, long_text = boxes_for(_LONG_TEXT[:1000])
+    assert short_photo.height == 920
+    assert long_photo.height < 920
+    assert long_text.top == long_photo.top + long_photo.height + 48
+
+
 def test_un_texto_de_2000_caracteres_bajo_la_foto_sigue_en_otra_pagina() -> None:
-    with_photo = renderer.book([PageContent(_photo(), _LONG_TEXT)])
-    alone = renderer.book([PageContent(None, _LONG_TEXT)])  # la página entera
+    with_photo = renderer.book([BookEntry(_photo(), (_LONG_TEXT,))])
+    alone = renderer.book([BookEntry(None, (_LONG_TEXT,))])  # la página entera
     assert len(with_photo) == 2
     assert len(alone) == 1
     for page in with_photo + alone:
