@@ -1,4 +1,4 @@
-"""RenderMemory: el armado después de responder (P1, RN-93)."""
+"""RenderMemory: el armado después de responder (P1, RN-95)."""
 
 import dataclasses
 from collections.abc import Sequence

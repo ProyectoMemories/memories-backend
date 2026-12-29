@@ -1,4 +1,4 @@
-"""PillowPageRenderer con imágenes reales (P2, RN-93)."""
+"""PillowPageRenderer con imágenes reales (P2, RN-95)."""
 
 import io
 import time

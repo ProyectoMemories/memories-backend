@@ -1,4 +1,4 @@
-"""Los textos de las páginas del libro con Pillow (RN-93, Pb2 a Pb4 de M1b):
+"""Los textos de las páginas del libro con Pillow (RN-95, Pb2 a Pb4 de M1b):
 dónde caben bajo la foto y cómo siguen en otra página si no caben."""
 
 import threading

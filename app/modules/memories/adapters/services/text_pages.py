@@ -1,4 +1,4 @@
-"""Reparte un texto en líneas que caben en un recuadro (RN-93).
+"""Reparte un texto en líneas que caben en un recuadro (RN-95).
 
 Se prueba de 44 px hacia abajo; si ni con 30 px cabe, lo que sobra sigue en
 otra página.

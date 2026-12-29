@@ -1,4 +1,4 @@
-"""Arma las páginas del recuerdo con Pillow (P2, RN-93). Cumple PageRenderer.
+"""Arma las páginas del recuerdo con Pillow (P2, RN-95). Cumple PageRenderer.
 
 Las fotos llegan ya limpias (RN-86); las páginas se guardan como JPEG nuevos,
 sin EXIF ni XMP, y con los colores pasados a sRGB.

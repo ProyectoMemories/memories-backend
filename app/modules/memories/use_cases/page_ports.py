@@ -53,7 +53,7 @@ class PageContent:
 @dataclass(frozen=True)
 class BookEntry:
     """Una foto del libro con sus textos debajo, o un texto suelto si el
-    libro no tiene fotos (RN-93)."""
+    libro no tiene fotos (RN-95)."""
 
     photo: PagePhoto | None
     texts: tuple[str, ...]
@@ -77,5 +77,5 @@ class PageRenderer(Protocol):
 
     def book(self, entries: Sequence[BookEntry]) -> list[RenderedPage]:
         """Una página por entrada; los textos que no caben siguen en otra
-        (RN-93)."""
+        (RN-95)."""
         ...

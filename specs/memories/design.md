@@ -298,7 +298,7 @@ cambia (sin tocar la migración `0001`).
   fuente (`ImageFont.getlength`). Un emoji que Fraunces no trae sale como un
   cuadro; queda anotado como riesgo aceptado.
 
-## 8. M1b · Libro con los textos junto a sus fotos (D109, RN-93)
+## 8. M1b · Libro con los textos junto a sus fotos (D109, D110, RN-95)
 
 **Reparto (Pb1), en el caso de uso.** `RenderMemory` sigue leyendo los
 elementos como hoy (`PageContent` por elemento) y, para un libro, los agrupa
@@ -306,11 +306,12 @@ con una función pura `book_entries(contents) -> list[BookEntry]`
 (`use_cases/book_entries.py`):
 
 - `BookEntry(photo: PagePhoto | None, texts: tuple[str, ...])`.
-- Cada foto abre una entrada con su texto propio (si se eligió); cada texto
-  suelto que sigue se suma a la última entrada con foto. Los textos sueltos
-  antes de la primera foto entran en la primera foto, después de su texto
-  propio y antes de los que la siguen (HU-08). Sin ninguna foto, una
-  entrada por texto.
+- Una entrada por foto, en el orden de las fotos, con su texto propio
+  primero (si se eligió). Los textos sueltos, en su orden, se reparten
+  después: con F fotos y T textos, la foto *i* (desde 0) recibe
+  `T // F + (1 if i < T % F else 0)` textos, tomados en orden (D110). La
+  posición de los textos entre las fotos ya no importa. Sin ninguna foto,
+  una entrada por texto.
 - `PageRenderer.book` recibe `Sequence[BookEntry]` en lugar de
   `Sequence[PageContent]`. El collage no cambia.
 
@@ -337,8 +338,9 @@ licencia si nada más la usa. Nunito Sans trae menos glifos raros que
 Fraunces; un emoji sigue saliendo como un cuadro (riesgo ya anotado en §7).
 
 **Pruebas.**
-- `book_entries`: foto sola, foto con su texto, textos que siguen,
-  textos antes de la primera foto, solo textos, foto cuyo texto se quitó.
+- `book_entries`: foto sola; 2 fotos y 2 textos (uno cada una, aunque los
+  textos vengan juntos al final); 2 y 3 (2 y 1); 3 y 2 (la tercera sola);
+  foto con su texto propio más sueltos; solo textos.
 - Renderer: una foto con tres textos cortos da una página; con textos que
   no caben en 920 usa 760 o 600 (se comprueba con un `measure` falso);
   con 2000 caracteres bajo una foto sigue en otra página; sin fotos, una

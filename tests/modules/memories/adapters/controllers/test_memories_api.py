@@ -76,7 +76,7 @@ def test_recorrido_completo_generar_ver_bajar_y_borrar(
     # El armado corrió después de responder: ya está listo.
     url = f"{_memories(scene)}/{body['id']}"
     shown = scene.api.get(url, headers=bearer(scene.maria)).json()
-    # Una página por foto: el texto suelto va con la plaza (RN-93).
+    # Una página por foto: los textos sueltos se reparten (RN-95).
     assert (shown["status"], shown["page_count"]) == ("ready", 2)
     assert shown["can_delete"] is False
 
