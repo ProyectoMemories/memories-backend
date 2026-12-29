@@ -30,5 +30,5 @@ lleva la etiqueta `memory` del OpenAPI). No cambia la `0001` ni
 - [x] `book_entries` y `BookEntry` · pruebas unitarias
 - [x] `PillowPageRenderer.book` con las tres alturas y Nunito Sans (OFL) · pruebas
 - [x] `RenderMemory` usa `book_entries` · pruebas con dobles (las tres en un commit: el puerto `book` cambia de tipo y no compila por partes)
-- [ ] README y Guía del backend en Drive
+- [x] README y Guía del backend en Drive
 - [ ] Prueba manual en `/docs` y en la app contra el Docker local
