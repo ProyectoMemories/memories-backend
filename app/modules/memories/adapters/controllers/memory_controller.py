@@ -37,8 +37,11 @@ from app.modules.memories.adapters.presenters.memory_responses import (
     MemoryResponse,
 )
 
+# La etiqueta "memories" chocaría con el cliente de la app: el generador
+# dart-dio nombra la clase raíz MemoriesApi (por el paquete memories_api) y
+# cada etiqueta <Tag>Api.
 memories_router = APIRouter(
-    prefix="/api/v1/albums/{album_id}/memories", tags=["memories"]
+    prefix="/api/v1/albums/{album_id}/memories", tags=["memory"]
 )
 
 
