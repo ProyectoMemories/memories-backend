@@ -33,5 +33,5 @@ lleva la etiqueta `memory` del OpenAPI). No cambia la `0001` ni
 - [x] README y Guía del backend en Drive
 - [x] Segunda prueba manual (2026-12-29): una foto salió sin texto → reparto proporcional (D110, RN-95), aprobado
 - [x] `book_entries` reparte en proporción · pruebas
-- [ ] README y Guía del backend en Drive (reparto proporcional)
+- [x] README y Guía del backend en Drive (reparto proporcional)
 - [ ] Prueba manual en `/docs` y en la app contra el Docker local
