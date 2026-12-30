@@ -25,7 +25,13 @@ class FakeDescriptionGateway:
     def add(self, description: Description) -> None:
         self.descriptions[description.id] = description
         if description.photo_id is None:
-            self.positions[description.id] = max(self.positions.values(), default=0) + 1
+            # Por álbum, como el gateway (max + 1 de ese álbum).
+            same_album = [
+                position
+                for text_id, position in self.positions.items()
+                if self.descriptions[text_id].album_id == description.album_id
+            ]
+            self.positions[description.id] = max(same_album, default=0) + 1
 
     def find(
         self, album_id: uuid.UUID, description_id: uuid.UUID

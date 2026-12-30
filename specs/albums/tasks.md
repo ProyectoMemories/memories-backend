@@ -175,7 +175,7 @@ Requisitos y diseño (§15) aprobados el 2026-12-27 (D106, RN-90 y RN-91).
 - [x] README, guía del backend en Drive y Lista de requisitos (RF-10 en curso)
 - [ ] Prueba manual en `/docs` contra el Docker local
 
-## A5b · Ordenar los textos sueltos (RF-10, D109)
+## A5b · Ordenar los textos sueltos (RF-35, D109)
 
 Rama `feat/albums-text-order` (después de M1b). **Cambia la `0001`**; no
 cambia `.env.example`.
