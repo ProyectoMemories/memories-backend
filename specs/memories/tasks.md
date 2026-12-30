@@ -26,7 +26,7 @@ Rama `feat/memories-book-texts` (sale de `fix/memories-openapi-tag`, que
 lleva la etiqueta `memory` del OpenAPI). No cambia la `0001` ni
 `.env.example`.
 
-- [x] Spec aprobada (Pb1 a Pb6) · D109 en el 01, RN-93 en el 05 y el GIF como "No MVP" en la Lista (RF-36)
+- [x] Spec aprobada (Pb1 a Pb6) · D109 en el 01, RN-93 en el 05 (después reemplazada por RN-95, D110) y el GIF como "No MVP" en la Lista (RF-36)
 - [x] `book_entries` y `BookEntry` · pruebas unitarias
 - [x] `PillowPageRenderer.book` con las tres alturas y Nunito Sans (OFL) · pruebas
 - [x] `RenderMemory` usa `book_entries` · pruebas con dobles (las tres en un commit: el puerto `book` cambia de tipo y no compila por partes)

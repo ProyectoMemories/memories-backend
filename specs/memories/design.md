@@ -295,7 +295,7 @@ cambia (sin tocar la migración `0001`).
   persona (`pg_advisory_xact_lock` con un hash de su id), que se suelta al
   confirmar: memories no toca la fila de `app_user`.
 - **Texto que no cabe:** las líneas se cortan con la medida real de la
-  fuente (`ImageFont.getlength`). Un emoji que Fraunces no trae sale como un
+  fuente (`ImageFont.getlength`). Un emoji que la letra (Nunito Sans desde M1b) no trae sale como un
   cuadro; queda anotado como riesgo aceptado.
 
 ## 8. M1b · Libro con los textos junto a sus fotos (D109, D110, RN-95)
@@ -330,7 +330,7 @@ con una función pura `book_entries(contents) -> list[BookEntry]`
   `wrap` ya respeta los saltos) y se miden con `fit` (44 a 30 px) en cada
   altura, de la más grande a la más chica. Gana la primera en que cabe todo.
 - Si no cabe en ninguna: foto en 920, el texto a 30 px y lo que sobra en
-  páginas de solo texto (`_text_pages`, como hoy).
+  páginas de solo texto (`text_pages` de `pillow_book_text.py`, como hoy).
 
 **Letra (Pb4).** `fonts/NunitoSans-Regular.ttf` (copiada de la app, misma
 versión) y su `OFL.txt`. Se borran `Fraunces-MediumItalic.ttf` y su
