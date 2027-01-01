@@ -34,7 +34,9 @@ class WriteDescription:
     def execute(
         self, user_id: uuid.UUID, album_id: uuid.UUID, text: str
     ) -> DescriptionView:
-        access = member_access(self._albums, album_id, user_id)
+        # Con el álbum bloqueado: el texto toma el último lugar y nadie
+        # ordena a la vez (RN-94, Pt2 de A5b).
+        access = member_access(self._albums, album_id, user_id, for_update=True)
         if not can_write_descriptions(access.role):
             raise AlbumPermissionDeniedError
         description = Description.write(

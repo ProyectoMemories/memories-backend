@@ -113,37 +113,78 @@ def test_no_encuentra_el_texto_desde_otro_album(
     assert gateway.find(album.id, written.id) is not None
 
 
-def test_lista_las_sueltas_de_la_mas_reciente_en_paginas(
+def test_lista_las_sueltas_de_la_primera_escrita_en_paginas(
     gateway: SqlDescriptionGateway,
     photos: SqlPhotoGateway,
     album: Album,
     photo: Photo,
     ana: uuid.UUID,
 ) -> None:
+    # Sin ordenar, del primero al último que se escribió (RN-94, Pt2).
     old = _write(gateway, album, ana, "Primero", minutes=0)
     middle = _write(gateway, album, ana, "Segundo", minutes=1)
     new = _write(gateway, album, ana, "Tercero", minutes=2)
     gateway.put_on_photo(_on_photo(album, photo, ana, "De la foto"))
 
     page1 = gateway.list_standalone(album.id, 2, None)
-    page2 = gateway.list_standalone(album.id, 2, DescriptionCursor.after(page1[-1]))
+    page2 = gateway.list_standalone(album.id, 2, DescriptionCursor.after(page1[-1], 0))
 
     ids = [view.description.id for view in page1 + page2]
-    assert ids == [new.id, middle.id, old.id]
+    assert ids == [old.id, middle.id, new.id]
+    assert [view.position for view in page1 + page2] == [1, 2, 3]
     assert gateway.count_standalone(album.id) == 3
 
 
-def test_el_mismo_momento_se_desempata_por_id(
-    gateway: SqlDescriptionGateway, album: Album, ana: uuid.UUID
+def test_el_texto_de_una_foto_no_tiene_lugar(
+    gateway: SqlDescriptionGateway, album: Album, photo: Photo, ana: uuid.UUID
+) -> None:
+    gateway.put_on_photo(_on_photo(album, photo, ana, "De la foto"))
+
+    own = gateway.of_photo(album.id, photo.id)
+    assert own is not None
+    view = gateway.view(album.id, own.id)
+    assert view is not None and view.position is None
+    assert gateway.standalone_ids(album.id) == []
+
+
+def test_arrange_reescribe_el_orden_y_el_nuevo_va_al_final(
+    session: Session,
+    gateway: SqlDescriptionGateway,
+    album: Album,
+    photo: Photo,
+    ana: uuid.UUID,
 ) -> None:
     first = _write(gateway, album, ana, "A")
     second = _write(gateway, album, ana, "B")
+    third = _write(gateway, album, ana, "C")
+    gateway.put_on_photo(_on_photo(album, photo, ana, "De la foto"))
+    assert set(gateway.standalone_ids(album.id)) == {first.id, second.id, third.id}
 
-    page1 = gateway.list_standalone(album.id, 1, None)
-    page2 = gateway.list_standalone(album.id, 1, DescriptionCursor.after(page1[0]))
+    # Intercambia todas las posiciones en una sola sentencia (diferible).
+    gateway.arrange(album.id, [third.id, first.id, second.id])
+    late = _write(gateway, album, ana, "D")
 
-    ids = [view.description.id for view in page1 + page2]
-    assert ids == sorted([first.id, second.id], reverse=True)
+    listed = gateway.list_standalone(album.id, 30, None)
+    assert [view.description.id for view in listed] == [
+        third.id,
+        first.id,
+        second.id,
+        late.id,
+    ]
+    assert [view.position for view in listed] == [1, 2, 3, 4]
+
+
+def test_arrange_no_toca_otro_album(
+    session: Session, gateway: SqlDescriptionGateway, album: Album, ana: uuid.UUID
+) -> None:
+    mine = _write(gateway, album, ana, "Mío")
+    other_album = _album(session, ana)
+    other = _write(gateway, other_album, ana, "De otro")
+
+    gateway.arrange(album.id, [other.id, mine.id])
+
+    [view] = gateway.list_standalone(other_album.id, 30, None)
+    assert view.position == 1
 
 
 def test_la_lista_no_trae_textos_de_otro_album(

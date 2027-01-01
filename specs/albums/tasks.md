@@ -175,15 +175,15 @@ Requisitos y diseño (§15) aprobados el 2026-12-27 (D106, RN-90 y RN-91).
 - [x] README, guía del backend en Drive y Lista de requisitos (RF-10 en curso)
 - [ ] Prueba manual en `/docs` contra el Docker local
 
-## A5b · Ordenar los textos sueltos (RF-10, D109)
+## A5b · Ordenar los textos sueltos (RF-35, D109)
 
 Rama `feat/albums-text-order` (después de M1b). **Cambia la `0001`**; no
 cambia `.env.example`.
 
-- [x] Spec aprobada (Pt1 a Pt4) · D109 en el 01, RN-94 en el 05 y RF-35 en la Lista (falta el modelo v1.12)
-- [ ] `0001`: `description.position` y `album.text_order_version` · tests contra PostgreSQL (restricciones)
-- [ ] Gateway: posición al escribir, lista por posición con cursor y guardar el orden · tests contra PostgreSQL
-- [ ] Interactor `ArrangeTexts` (rol, lista completa, 409/422) · tests con dobles
-- [ ] `PUT …/descriptions/order` y el 409 del cursor · tests de la API por rol (RNF-02)
+- [x] Spec aprobada (Pt1 a Pt4) · D109 en el 01, RN-94 en el 05, RF-35 en la Lista y el modelo v1.12 en Drive
+- [x] `0001`: `description.position` y `album.text_order_version` · tests contra PostgreSQL (restricciones)
+- [x] Gateway: posición al escribir, lista por posición con cursor y guardar el orden · tests contra PostgreSQL
+- [x] Interactor `ArrangeTexts` (rol, lista completa, 409/422) · tests con dobles
+- [x] `PUT …/descriptions/order` y el 409 del cursor · tests de la API por rol (RNF-02)
 - [ ] README, Guía del backend en Drive y Lista de requisitos
 - [ ] Prueba manual en `/docs` contra el Docker local

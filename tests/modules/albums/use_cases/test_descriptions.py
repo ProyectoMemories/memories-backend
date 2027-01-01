@@ -1,7 +1,8 @@
 """Casos de uso de las descripciones (A5, HU-35 a HU-39) con dobles.
 
 Victor es el dueño, Ana editora y Luis lector (photo_scene.Photos).
-Reglas: RN-15, RN-36, RN-54, RN-60, RN-64, RN-90, RN-91; D60, D93, D106.
+Reglas: RN-15, RN-36, RN-54, RN-60, RN-64, RN-90, RN-91, RN-94; D60, D93,
+D106, D109.
 """
 
 import uuid
@@ -15,8 +16,12 @@ from app.modules.albums.entities.errors import (
     AlbumPermissionDeniedError,
     DescriptionNotFoundError,
     InvalidDescriptionError,
+    InvalidTextOrderError,
     PhotoNotFoundError,
+    TextOrderChangedError,
+    TextOrderOutdatedError,
 )
+from app.modules.albums.use_cases.arrange_texts import ArrangeTexts
 from app.modules.albums.use_cases.change_description import ChangeDescription
 from app.modules.albums.use_cases.delete_description import DeleteDescription
 from app.modules.albums.use_cases.description_ports import (
@@ -44,6 +49,7 @@ class Texts:
         )
         self.change_case = ChangeDescription(kit.albums, kit.photos, self.gateway, uow)
         self.delete_case = DeleteDescription(kit.albums, self.gateway, uow)
+        self.arrange_case = ArrangeTexts(kit.albums, self.gateway, uow)
 
     def write(self, user: uuid.UUID, text: str = "Un día de playa") -> DescriptionView:
         return self.write_case.execute(user, self.album, text)
@@ -109,7 +115,7 @@ def test_un_texto_vacio_o_largo_no_se_guarda(texts: Texts, text: str) -> None:
 # HU-36 · ver los textos sueltos
 
 
-def test_todos_los_miembros_ven_los_sueltos_del_mas_reciente(texts: Texts) -> None:
+def test_todos_los_miembros_ven_los_sueltos_del_primero_escrito(texts: Texts) -> None:
     old = texts.write(texts.photos.owner, "Primero")
     texts.kit.now += timedelta(minutes=1)
     new = texts.write(texts.photos.editor, "Segundo")
@@ -119,7 +125,8 @@ def test_todos_los_miembros_ven_los_sueltos_del_mas_reciente(texts: Texts) -> No
     page = texts.list(texts.photos.viewer)
 
     ids = [view.description.id for view in page.items]
-    assert ids == [new.description.id, old.description.id]
+    # Sin ordenar, el primero que se escribió va primero (RN-94, Pt2 de A5b).
+    assert ids == [old.description.id, new.description.id]
     assert all(not v.can_change and not v.can_delete for v in page.items)
     assert page.next_cursor is None
 
@@ -144,7 +151,7 @@ def test_los_sueltos_van_de_a_30(texts: Texts) -> None:
 
     assert len(first.items) == 30
     assert first.next_cursor is not None
-    assert [v.description.text for v in second.items] == ["Texto 0"]
+    assert [v.description.text for v in second.items] == ["Texto 30"]
     assert second.next_cursor is None
 
 
@@ -354,3 +361,85 @@ def test_corregir_y_borrar_bloquean_el_album(texts: Texts) -> None:
     texts.delete(texts.photos.editor, written.description.id)
 
     assert texts.kit.albums.locked == [texts.album, texts.album]  # RN-90, RN-91
+
+
+# HU-46 y HU-47 · ordenar los textos sueltos (A5b, RN-94)
+
+
+def _three_texts(texts: Texts) -> list[uuid.UUID]:
+    return [texts.write(texts.photos.owner, w).description.id for w in "ABC"]
+
+
+def _listed_texts(texts: Texts) -> list[uuid.UUID]:
+    return [v.description.id for v in texts.list(texts.photos.viewer).items]
+
+
+def _text_version(texts: Texts) -> int:
+    return texts.kit.albums.albums[texts.album].text_order_version
+
+
+def test_el_dueno_y_el_editor_ordenan_los_textos(texts: Texts) -> None:
+    a, b, c = _three_texts(texts)
+
+    texts.arrange_case.execute(texts.photos.owner, texts.album, [c, a, b])
+    assert _listed_texts(texts) == [c, a, b]
+    texts.arrange_case.execute(texts.photos.editor, texts.album, [b, c, a])
+
+    assert _listed_texts(texts) == [b, c, a]
+    assert _text_version(texts) == 2
+    # El orden de las fotos no cambia (cada sección tiene el suyo).
+    assert texts.kit.albums.albums[texts.album].order_version == 0
+    assert texts.album in texts.kit.albums.locked
+
+
+def test_el_lector_no_ordena_los_textos_y_el_de_afuera_recibe_404(
+    texts: Texts,
+) -> None:
+    ids = _three_texts(texts)
+
+    with pytest.raises(AlbumPermissionDeniedError):
+        texts.arrange_case.execute(texts.photos.viewer, texts.album, ids[::-1])
+    with pytest.raises(AlbumNotFoundError):
+        texts.arrange_case.execute(_outsider(texts), texts.album, ids[::-1])
+    assert _listed_texts(texts) == ids
+
+
+def test_si_los_textos_cambiaron_no_guarda_el_orden(texts: Texts) -> None:
+    a, b, c = _three_texts(texts)
+    photo = texts.photos.upload()
+    of_photo = texts.on_photo(texts.photos.owner, photo.photo.id).description.id
+
+    for wanted in ([a, b], [a, b, c, uuid.uuid4()], [a, b, c, of_photo]):
+        with pytest.raises(TextOrderOutdatedError):
+            texts.arrange_case.execute(texts.photos.owner, texts.album, wanted)
+    with pytest.raises(InvalidTextOrderError):
+        texts.arrange_case.execute(texts.photos.owner, texts.album, [a, b, c, a])
+
+    assert _text_version(texts) == 0
+    assert _listed_texts(texts) == [a, b, c]
+
+
+def test_un_texto_nuevo_va_al_final_con_el_album_bloqueado(texts: Texts) -> None:
+    a, b, c = _three_texts(texts)
+    texts.arrange_case.execute(texts.photos.owner, texts.album, [c, b, a])
+    texts.delete(texts.photos.owner, b)
+    locked = texts.kit.albums.locked
+    locked.clear()
+
+    new = texts.write(texts.photos.editor, "D").description.id
+
+    assert locked == [texts.album]
+    assert _listed_texts(texts) == [c, a, new]
+
+
+def test_un_cursor_de_textos_de_antes_de_ordenar_se_rechaza(texts: Texts) -> None:
+    ids = [
+        texts.write(texts.photos.owner, f"Texto {n}").description.id for n in range(31)
+    ]
+    first = texts.list(texts.photos.owner)
+    assert first.next_cursor is not None
+
+    texts.arrange_case.execute(texts.photos.editor, texts.album, ids[::-1])
+
+    with pytest.raises(TextOrderChangedError):
+        texts.list_case.execute(texts.photos.owner, texts.album, first.next_cursor)

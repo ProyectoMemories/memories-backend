@@ -1,7 +1,7 @@
-"""Esquema inicial: modelo físico v1.11 (D53, D56, D64, D92, D94, D98, D102,
-D103, D104).
+"""Esquema inicial: modelo físico v1.12 (D53, D56, D64, D92, D94, D98, D102,
+D103, D104, D109).
 
-El SQL de cada sección es una copia literal de memories-physical-v1.11.sql
+El SQL de cada sección es una copia literal de memories-physical-v1.12.sql
 (Drive, carpeta "Proyecto Recuerdos"), sin el BEGIN/COMMIT: Alembic maneja la
 transacción. Se escribe a mano y no con --autogenerate porque este no reproduce
 los triggers, `ON DELETE SET NULL (columna)` ni todos los CHECK (CLAUDE.md §8).
@@ -146,6 +146,7 @@ CREATE TABLE album (
   date_end         date,
   last_reminder_sent_on date,                    -- RN-66, D44: last yearly reminder sent
   order_version    integer       NOT NULL DEFAULT 0,   -- D104: +1 each time the photo order is saved
+  text_order_version integer     NOT NULL DEFAULT 0,   -- D109: +1 each time the standalone text order is saved
   created_at       timestamptz   NOT NULL DEFAULT now(),
   updated_at       timestamptz   NOT NULL DEFAULT now(),
   CONSTRAINT pk_album PRIMARY KEY (id),
@@ -164,7 +165,8 @@ CREATE TABLE album (
     CHECK (num_nonnulls(cover_photo_id, cover_upload_key) <= 1),             -- RN-24, D29
   CONSTRAINT ck_album_date_range
     CHECK (date_end IS NULL OR (date_start IS NOT NULL AND date_end >= date_start)),  -- RN-25
-  CONSTRAINT ck_album_order_version CHECK (order_version >= 0)                -- D104
+  CONSTRAINT ck_album_order_version CHECK (order_version >= 0),               -- D104
+  CONSTRAINT ck_album_text_order_version CHECK (text_order_version >= 0)      -- D109
 );
 CREATE UNIQUE INDEX uq_album_owner_name_ci ON album (owner_id, lower(name));  -- RN-21 (also serves FK owner_id)
 CREATE TRIGGER trg_album_updated_at BEFORE UPDATE ON album
@@ -332,6 +334,7 @@ CREATE TABLE description (
   photo_id   uuid,                             -- NULL = standalone description (D34)
   written_by uuid,                             -- NULL = deleted user (RN-15)
   text       text        NOT NULL,
+  position   integer,                          -- RN-94, D109: place of a standalone text (1 = first); NULL on a photo's text
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT pk_description PRIMARY KEY (id),
@@ -344,9 +347,13 @@ CREATE TABLE description (
   CONSTRAINT fk_description_written_by FOREIGN KEY (written_by)
     REFERENCES app_user (id) ON DELETE SET NULL,
   CONSTRAINT ck_description_text_length
-    CHECK (char_length(btrim(text)) BETWEEN 1 AND 2000)                       -- RN-36, D39
+    CHECK (char_length(btrim(text)) BETWEEN 1 AND 2000),                      -- RN-36, D39
+  CONSTRAINT ck_description_position CHECK (position >= 1),
+  CONSTRAINT ck_description_standalone_position
+    CHECK ((photo_id IS NULL) = (position IS NOT NULL)),                      -- RN-94: only standalone texts have a place
+  CONSTRAINT uq_description_album_position UNIQUE (album_id, position)
+    DEFERRABLE INITIALLY IMMEDIATE                                            -- RN-94: checked once per statement; also serves FK album_id
 );
-CREATE INDEX ix_description_album      ON description (album_id, created_at);
 CREATE INDEX ix_description_written_by ON description (written_by);
 CREATE TRIGGER trg_description_updated_at BEFORE UPDATE ON description
   FOR EACH ROW EXECUTE FUNCTION set_updated_at();

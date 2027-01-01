@@ -286,6 +286,91 @@ def test_dos_fotos_no_comparten_posicion_pero_se_pueden_intercambiar(
     assert rows == [(second,), (first,)]
 
 
+def _standalone(
+    conn: psycopg.Connection, album_id: uuid.UUID, by: uuid.UUID, position: int
+) -> uuid.UUID:
+    description_id = uuid.uuid4()
+    conn.execute(
+        "INSERT INTO description (id, album_id, written_by, text, position) "
+        "VALUES (%s, %s, %s, 'Un día de playa', %s)",
+        (description_id, album_id, by, position),
+    )
+    return description_id
+
+
+def test_la_version_del_orden_de_textos_nace_en_cero_y_no_es_negativa(
+    conn: psycopg.Connection,
+) -> None:
+    # RN-94, D109: sube con cada orden de textos guardado.
+    album_id = new_album(conn, new_user(conn))
+    query = "SELECT text_order_version FROM album WHERE id = %s"
+    assert _one(conn.execute(query, (album_id,))) == (0,)
+    assert_violates(
+        conn,
+        "ck_album_text_order_version",
+        "UPDATE album SET text_order_version = -1 WHERE id = %s",
+        (album_id,),
+    )
+
+
+def test_solo_los_textos_sueltos_tienen_lugar(conn: psycopg.Connection) -> None:
+    # RN-94: el suelto lleva posición (desde 1); el de una foto, no.
+    owner_id = new_user(conn)
+    album_id = new_album(conn, owner_id)
+    photo_id = new_photo(conn, album_id, owner_id)
+
+    assert_violates(
+        conn,
+        "ck_description_standalone_position",
+        "INSERT INTO description (id, album_id, written_by, text) "
+        "VALUES (%s, %s, %s, 'Sin lugar')",
+        (uuid.uuid4(), album_id, owner_id),
+    )
+    assert_violates(
+        conn,
+        "ck_description_standalone_position",
+        "INSERT INTO description (id, album_id, photo_id, written_by, text, "
+        "position) VALUES (%s, %s, %s, %s, 'De la foto', 1)",
+        (uuid.uuid4(), album_id, photo_id, owner_id),
+    )
+    assert_violates(
+        conn,
+        "ck_description_position",
+        "INSERT INTO description (id, album_id, written_by, text, position) "
+        "VALUES (%s, %s, %s, 'Cero', 0)",
+        (uuid.uuid4(), album_id, owner_id),
+    )
+
+
+def test_dos_textos_no_comparten_lugar_pero_se_pueden_intercambiar(
+    conn: psycopg.Connection,
+) -> None:
+    # RN-94: el UNIQUE es diferible, como el de las fotos.
+    owner_id = new_user(conn)
+    album_id = new_album(conn, owner_id)
+    first = _standalone(conn, album_id, owner_id, 1)
+    second = _standalone(conn, album_id, owner_id, 2)
+    # Otro álbum puede usar las mismas posiciones.
+    _standalone(conn, new_album(conn, owner_id, "Otro"), owner_id, 1)
+
+    assert_violates(
+        conn,
+        "uq_description_album_position",
+        "UPDATE description SET position = 2 WHERE id = %s",
+        (first,),
+    )
+    conn.execute(
+        "UPDATE description SET position = 3 - position WHERE album_id = %s",
+        (album_id,),
+    )
+
+    rows = conn.execute(
+        "SELECT id FROM description WHERE album_id = %s ORDER BY position",
+        (album_id,),
+    ).fetchall()
+    assert rows == [(second,), (first,)]
+
+
 def test_mes_sin_dia_exige_el_dia_1(conn: psycopg.Connection) -> None:
     # RN-62, RN-85: con mes y año se guarda el 1; con día, cualquiera.
     owner_id = new_user(conn)

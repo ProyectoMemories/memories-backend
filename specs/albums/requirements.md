@@ -931,9 +931,10 @@ Estado: **aprobada** por Victor el 2026-12-27 (D105). La spec completa está en 
   - Los de una cuenta eliminada también se quedan, con el autor vacío, y la
     app los muestra como "Escrito por una cuenta eliminada" (RN-15).
 
-# A5b · Ordenar los textos sueltos (RF-10, D109)
+# A5b · Ordenar los textos sueltos (RF-35, D109)
 
-- Requisitos: RF-10 (descripciones). Lo pidió Victor Vergara en la prueba
+- Requisitos: RF-35 (ordenar los textos sueltos, nuevo en la Lista; sale
+  de RF-10, descripciones). Lo pidió Victor Vergara en la prueba
   manual de M1, el 2026-12-29: los textos sueltos se ordenan arrastrando en
   el álbum, en su propia sección, sin mezclarse con las fotos.
 - Reglas: **RN-94** (nueva), RN-54, RN-60. Mismo criterio que las fotos

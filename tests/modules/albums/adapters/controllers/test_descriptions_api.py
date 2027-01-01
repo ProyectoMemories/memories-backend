@@ -83,7 +83,8 @@ def test_todos_los_miembros_ven_los_sueltos_y_pedro_no(scene: PhotoScene) -> Non
 
     assert seen.status_code == 200, seen.text
     items = seen.json()["items"]
-    assert [item["id"] for item in items] == [second, first]
+    # Sin ordenar, el primero que se escribió va primero (RN-94).
+    assert [item["id"] for item in items] == [first, second]
     assert all(not i["can_change"] and not i["can_delete"] for i in items)
     assert _list(scene, scene.pedro).status_code == 404
 
@@ -96,7 +97,7 @@ def test_la_lista_va_de_a_30_con_cursor(scene: PhotoScene) -> None:
     second = _list(scene, scene.ana, first["next_cursor"]).json()
 
     assert len(first["items"]) == 30
-    assert [item["text"] for item in second["items"]] == ["Texto 0"]
+    assert [item["text"] for item in second["items"]] == ["Texto 30"]
     assert second["next_cursor"] is None
     assert _list(scene, scene.ana, "no-es-un-cursor").status_code == 400
 

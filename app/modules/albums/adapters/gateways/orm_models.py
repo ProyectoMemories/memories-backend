@@ -55,6 +55,7 @@ class AlbumRecord(Base):
     cover_photo_id: Mapped[uuid.UUID | None]
     cover_upload_key: Mapped[str | None]
     order_version: Mapped[int]  # D104
+    text_order_version: Mapped[int]  # RN-94, D109
 
 
 class PhotoRecord(Base):
@@ -92,6 +93,8 @@ class DescriptionRecord(Base):
     photo_id: Mapped[uuid.UUID | None]  # None: suelta (D34)
     written_by: Mapped[uuid.UUID | None]  # None: cuenta eliminada (RN-15)
     text: Mapped[str]
+    # Su lugar entre los textos sueltos (RN-94); None en el de una foto.
+    position: Mapped[int | None]
     created_at: Mapped[datetime]
     # Lo cambia el trigger trg_description_updated_at.
     updated_at: Mapped[datetime] = mapped_column(server_onupdate=FetchedValue())
