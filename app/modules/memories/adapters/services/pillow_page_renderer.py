@@ -1,37 +1,31 @@
-"""Arma las páginas del recuerdo con Pillow (P2, RN-92). Cumple PageRenderer.
+"""Arma las páginas del recuerdo con Pillow (P2, RN-95). Cumple PageRenderer.
 
 Las fotos llegan ya limpias (RN-86); las páginas se guardan como JPEG nuevos,
 sin EXIF ni XMP, y con los colores pasados a sRGB.
 """
 
 import io
-import threading
 from collections.abc import Sequence
-from pathlib import Path
 
-from PIL import Image, ImageCms, ImageDraw, ImageFont, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageCms, ImageDraw, ImageOps, UnidentifiedImageError
 
 from app.modules.memories.adapters.services.page_layout import (
     BACKGROUND,
     FRAME,
     FRAME_BOX,
-    INK,
     PAGE_HEIGHT,
     PAGE_WIDTH,
     PHOTO_ALONE_BOX,
-    PHOTO_WITH_TEXT_BOX,
     TEXT_ALONE_BOX,
-    TEXT_UNDER_PHOTO_BOX,
     Box,
     collage_cells,
 )
-from app.modules.memories.adapters.services.text_pages import (
-    TextBlock,
-    fit,
-    lines_that_fit,
+from app.modules.memories.adapters.services.pillow_book_text import (
+    boxes_for,
+    text_pages,
 )
 from app.modules.memories.use_cases.page_ports import (
-    PageContent,
+    BookEntry,
     PagePhoto,
     RenderedPage,
     UnreadablePhotoError,
@@ -40,7 +34,6 @@ from app.modules.memories.use_cases.page_ports import (
 PAGE_QUALITY = 85
 THUMBNAIL_WIDTH = 480  # como las miniaturas de las fotos (D98)
 THUMBNAIL_QUALITY = 80
-_FONT = Path(__file__).parent / "fonts" / "Fraunces-MediumItalic.ttf"
 _SRGB = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB"))
 # Una foto rota, enorme o con un perfil de color que no se puede convertir
 # (por ejemplo, uno en gris o CMYK, que RN-86 conserva).
@@ -51,9 +44,6 @@ _UNREADABLE = (
     OSError,
     ValueError,
 )
-# Cada hilo arma con sus propias fuentes: FreeType no promete que una misma
-# fuente se pueda usar desde dos hilos a la vez.
-_FONTS = threading.local()
 
 
 class PillowPageRenderer:
@@ -63,50 +53,26 @@ class PillowPageRenderer:
             _paste_photo(page, photo, cell)
         return _encode(page)
 
-    def book(self, contents: Sequence[PageContent]) -> list[RenderedPage]:
+    def book(self, entries: Sequence[BookEntry]) -> list[RenderedPage]:
         pages: list[Image.Image] = []
-        for content in contents:
-            pages.extend(_book_pages(content))
+        for entry in entries:
+            pages.extend(_book_pages(entry))
         return [_encode(page) for page in pages]
 
 
-def _book_pages(content: PageContent) -> list[Image.Image]:
-    """Una página por elemento, más las que necesite el texto que no cupo."""
+def _book_pages(entry: BookEntry) -> list[Image.Image]:
+    """Una página por entrada, más las que necesiten los textos que no
+    cupieron. Varios textos van separados por una línea en blanco (Pb3)."""
     first = _framed_page()
-    text = content.text or None
-    if content.photo is None:  # un texto suelto (el elemento siempre tiene algo)
-        return _text_pages(first, f"“{text or ''}”", TEXT_ALONE_BOX)
-    if text is None:
-        _paste_photo(first, content.photo, PHOTO_ALONE_BOX)
+    text = "\n\n".join(entry.texts)
+    if entry.photo is None:  # un libro sin fotos: un texto por página
+        return text_pages(first, f"“{text}”", TEXT_ALONE_BOX, _framed_page)
+    if not text:
+        _paste_photo(first, entry.photo, PHOTO_ALONE_BOX)
         return [first]
-    _paste_photo(first, content.photo, PHOTO_WITH_TEXT_BOX)
-    return _text_pages(first, text, TEXT_UNDER_PHOTO_BOX)
-
-
-def _text_pages(first: Image.Image, text: str, box: Box) -> list[Image.Image]:
-    block = fit(text, box.width, box.height, _measure)
-    taken = lines_that_fit(block, box.height)
-    _draw_lines(first, TextBlock(block.lines[:taken], block.size), box)
-    pages = [first]
-    rest = block.lines[taken:]
-    per_page = lines_that_fit(block, TEXT_ALONE_BOX.height)
-    for start in range(0, len(rest), per_page):
-        page = _framed_page()
-        lines = rest[start : start + per_page]
-        _draw_lines(page, TextBlock(lines, block.size), TEXT_ALONE_BOX)
-        pages.append(page)
-    return pages
-
-
-def _draw_lines(page: Image.Image, block: TextBlock, box: Box) -> None:
-    """Las líneas centradas, a lo ancho y a lo alto del recuadro."""
-    draw = ImageDraw.Draw(page)
-    font = _font(block.size)
-    top = box.top + (box.height - block.line_height * len(block.lines)) // 2
-    center = box.left + box.width // 2
-    for index, line in enumerate(block.lines):
-        baseline_middle = top + index * block.line_height + block.line_height // 2
-        draw.text((center, baseline_middle), line, font=font, fill=INK, anchor="mm")
+    photo_box, text_box = boxes_for(text)
+    _paste_photo(first, entry.photo, photo_box)
+    return text_pages(first, text, text_box, _framed_page)
 
 
 def _paste_photo(page: Image.Image, photo: PagePhoto, box: Box) -> None:
@@ -161,14 +127,3 @@ def _jpeg(image: Image.Image, quality: int) -> bytes:
     output = io.BytesIO()
     image.save(output, "JPEG", quality=quality, optimize=True)
     return output.getvalue()
-
-
-def _font(size: int) -> ImageFont.FreeTypeFont:
-    fonts: dict[int, ImageFont.FreeTypeFont] = _FONTS.__dict__.setdefault("by_size", {})
-    if size not in fonts:
-        fonts[size] = ImageFont.truetype(str(_FONT), size)
-    return fonts[size]
-
-
-def _measure(text: str, size: int) -> float:
-    return _font(size).getlength(text)

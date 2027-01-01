@@ -295,5 +295,54 @@ cambia (sin tocar la migración `0001`).
   persona (`pg_advisory_xact_lock` con un hash de su id), que se suelta al
   confirmar: memories no toca la fila de `app_user`.
 - **Texto que no cabe:** las líneas se cortan con la medida real de la
-  fuente (`ImageFont.getlength`). Un emoji que Fraunces no trae sale como un
+  fuente (`ImageFont.getlength`). Un emoji que la letra (Nunito Sans desde M1b) no trae sale como un
   cuadro; queda anotado como riesgo aceptado.
+
+## 8. M1b · Libro con los textos junto a sus fotos (D109, D110, RN-95)
+
+**Reparto (Pb1), en el caso de uso.** `RenderMemory` sigue leyendo los
+elementos como hoy (`PageContent` por elemento) y, para un libro, los agrupa
+con una función pura `book_entries(contents) -> list[BookEntry]`
+(`use_cases/book_entries.py`):
+
+- `BookEntry(photo: PagePhoto | None, texts: tuple[str, ...])`.
+- Una entrada por foto, en el orden de las fotos, con su texto propio
+  primero (si se eligió). Los textos sueltos, en su orden, se reparten
+  después: con F fotos y T textos, la foto *i* (desde 0) recibe
+  `T // F + (1 if i < T % F else 0)` textos, tomados en orden (D110). La
+  posición de los textos entre las fotos ya no importa. Sin ninguna foto,
+  una entrada por texto.
+- `PageRenderer.book` recibe `Sequence[BookEntry]` en lugar de
+  `Sequence[PageContent]`. El collage no cambia.
+
+**Medidas (Pb2), en `page_layout.py`.** Dentro del marco (`FRAME_BOX`, de
+120 a 1680 de alto), con 48 px entre la foto y el texto y 48 px al pie:
+
+| Foto | Recuadro de la foto | Recuadro del texto |
+|---|---|---|
+| 920 | 168, 168, 1104 × 920 | 168, 1136, 1104 × 496 (el de hoy) |
+| 760 | 168, 168, 1104 × 760 | 168, 976, 1104 × 656 |
+| 600 | 168, 168, 1104 × 600 | 168, 816, 1104 × 816 |
+
+- La foto sola sigue en `PHOTO_ALONE_BOX` y la página de solo texto en
+  `TEXT_ALONE_BOX`.
+- Los textos de una entrada se unen con una línea en blanco (`"\n\n"`;
+  `wrap` ya respeta los saltos) y se miden con `fit` (44 a 30 px) en cada
+  altura, de la más grande a la más chica. Gana la primera en que cabe todo.
+- Si no cabe en ninguna: foto en 920, el texto a 30 px y lo que sobra en
+  páginas de solo texto (`text_pages` de `pillow_book_text.py`, como hoy).
+
+**Letra (Pb4).** `fonts/NunitoSans-Regular.ttf` (copiada de la app, misma
+versión) y su `OFL.txt`. Se borran `Fraunces-MediumItalic.ttf` y su
+licencia si nada más la usa. Nunito Sans trae menos glifos raros que
+Fraunces; un emoji sigue saliendo como un cuadro (riesgo ya anotado en §7).
+
+**Pruebas.**
+- `book_entries`: foto sola; 2 fotos y 2 textos (uno cada una, aunque los
+  textos vengan juntos al final); 2 y 3 (2 y 1); 3 y 2 (la tercera sola);
+  foto con su texto propio más sueltos; solo textos.
+- Renderer: una foto con tres textos cortos da una página; con textos que
+  no caben en 920 usa 760 o 600 (se comprueba con un `measure` falso);
+  con 2000 caracteres bajo una foto sigue en otra página; sin fotos, una
+  página por texto.
+- `RenderMemory`: un libro de 2 fotos y 3 textos sube 2 páginas.

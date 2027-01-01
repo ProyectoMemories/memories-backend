@@ -51,6 +51,15 @@ class PageContent:
 
 
 @dataclass(frozen=True)
+class BookEntry:
+    """Una foto del libro con sus textos debajo, o un texto suelto si el
+    libro no tiene fotos (RN-95)."""
+
+    photo: PagePhoto | None
+    texts: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class RenderedPage:
     image: bytes  # JPEG de 1440 × 1800 (P2)
     thumbnail: bytes  # JPEG de 480 px de ancho
@@ -66,6 +75,7 @@ class PageRenderer(Protocol):
 
     def collage(self, photos: Sequence[PagePhoto]) -> RenderedPage: ...
 
-    def book(self, contents: Sequence[PageContent]) -> list[RenderedPage]:
-        """Una página por elemento; un texto que no cabe sigue en otra (RN-92)."""
+    def book(self, entries: Sequence[BookEntry]) -> list[RenderedPage]:
+        """Una página por entrada; los textos que no caben siguen en otra
+        (RN-95)."""
         ...

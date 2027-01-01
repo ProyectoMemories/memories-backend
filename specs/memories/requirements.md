@@ -78,6 +78,7 @@ elija el formato.
   orden elegido (P2).
 - **Dado** que hay al menos un texto (suelto o de una foto), **entonces** es
   un **libro**: una página por elemento, en el orden elegido (P2, P3).
+  *Cambia en M1b (HU-08): una página por foto, con sus textos debajo.*
 - **Dado** un texto tan largo que no cabe en su página, **entonces** sigue en
   la página siguiente (P3).
 
@@ -164,3 +165,51 @@ Como quien creó un recuerdo, o como dueño del álbum, quiero borrarlo.
 | P6 | ¿Cómo se listan? | Del más reciente al más antiguo, **de a 30 con cursor**, como las fotos y los textos. El álbum trae `memory_count`, como `standalone_description_count`. |
 | P7 | ¿Qué pasa con la cuenta del creador? | Como en las fotos: si se elimina la cuenta, el recuerdo se queda con "una cuenta eliminada" y solo lo borra el dueño (RN-15). Si el creador sale del álbum, también pierde el permiso de borrar, porque ya no es miembro. |
 | P8 | ¿La descarga (RF-22) entra en M1? | **Sí**: en el backend son las mismas imágenes de las páginas, así que no agrega endpoints. En la app es el botón "Descargar", como en A4c (D105). Un libro se baja página por página; bajarlo como un solo archivo (PDF o video) queda fuera del MVP (D34). |
+
+---
+
+# M1b · El libro junta las fotos con sus textos
+
+- Requisitos: RF-12 (formato del recuerdo). Cambia cómo se ven las páginas
+  del libro; no cambian los endpoints, el modelo ni `.env.example`.
+- Reglas: **RN-95** (nueva, reemplaza RN-93, que a su vez reemplazó RN-92), RN-56, RN-57, RN-58.
+- Decisiones: **D109** (nueva; reemplaza la parte de D108 (2) y (3) sobre
+  "una página por elemento" y la letra de las páginas) y **D110** (el reparto
+  proporcional, que reemplaza el reparto por el orden de D109).
+- Origen: prueba manual de M1, 2026-12-29. Victor Vergara: los textos
+  sueltos salían como una página propia, "parece estado de WhatsApp"; los
+  imaginaba acompañando a las fotos, varios textos con una foto si hace
+  falta, sin que se vea mal.
+- Estado: **aprobada** por Victor el 2026-12-29 (D109). En la segunda prueba
+  manual, el mismo día, dos textos quedaron bajo la segunda foto y la
+  primera salió sin texto: el reparto pasa a ser proporcional (D110),
+  aprobado por Victor el 2026-12-29.
+
+### HU-08 Los textos van con su foto (RF-12, RN-95)
+
+- **Dado** un libro con fotos, **entonces** hay una página por foto: la foto
+  arriba, en el marco tipo polaroid, y debajo sus textos (Pb1).
+- **Dado** que hay textos sueltos, **entonces** se reparten en su orden entre
+  las fotos, en su orden, lo más parejo posible: con 2 fotos y 2 textos, uno
+  en cada foto; con 2 fotos y 3 textos, 2 y 1; con 3 fotos y 2 textos, la
+  tercera va sola. Las fotos sin texto quedan al final (Pb1).
+- **Dado** que una foto tiene su propio texto, **entonces** va primero en su
+  página, antes de los textos sueltos que le tocan (Pb1).
+- **Dado** un libro sin fotos (solo textos), **entonces** cada texto va en su
+  página, como hoy (Pb1).
+- **Dado** que los textos de una foto no caben, **entonces** primero se
+  achica la letra y después la foto; si aun así no caben, lo que sobra sigue
+  en la página siguiente, sin repetir la foto (Pb2).
+- **Dado** un recuerdo generado antes de este cambio, **entonces** no cambia
+  (RN-58).
+
+### Decisiones de M1b
+
+| # | Pregunta | Propuesta |
+|---|---|---|
+| Pb1 | ¿Cómo se reparten los textos? | **En proporción** (D110): los textos sueltos, en su orden, se reparten entre las fotos, en su orden. Si hay F fotos y T textos, cada foto lleva T ÷ F textos y las primeras T mod F llevan uno más. Así ninguna foto queda vacía mientras sobren textos en otra, y no hay que acomodar cada texto a mano. El orden de fotos y de textos se elige por separado (en la app, dos listas en el paso 2); la API acepta los elementos mezclados como hoy y solo mira el orden de cada grupo. Sin fotos, una página por texto. *Antes (D109): cada texto iba con la foto que tenía arriba; se cambió porque obligaba a acomodarlos y salía desparejo.* |
+| Pb2 | ¿Qué pasa si no caben? | Se prueba la foto a 3 alturas (920, 760 y 600 px dentro del marco de 1560) y, en cada una, la letra de 44 a 30 px; gana la primera combinación en que cabe todo (foto lo más grande posible). Si no cabe ni con 600 y 30, la foto queda en 920 y lo que sobra sigue en páginas de solo texto con el mismo marco (como RN-92). |
+| Pb3 | ¿Cómo se ven varios textos juntos? | Centrados bajo la foto, como hoy, con una línea en blanco entre uno y otro y sin comillas. Los textos de las páginas de solo texto llevan comillas, como hoy. |
+| Pb4 | ¿Qué letra llevan las páginas? | **Nunito Sans 400**, la misma que ahora usan los textos en la app (se cambió en la prueba manual porque la Fraunces itálica desentonaba). Se empaqueta en el backend con su `OFL.txt`, la misma versión que la app (D79); Fraunces deja de usarse en las páginas. |
+| Pb5 | ¿Cambia "de al menos N páginas" en la app? | Sí: ahora es el número de fotos, o el de textos si no hay fotos. Lo calcula la app; la API no cambia. |
+| Pb6 | ¿Y descargar como GIF? | Fuera del MVP: se anota en la Lista como "No MVP". Descargar sigue siendo una imagen por página (D108 (8)). |

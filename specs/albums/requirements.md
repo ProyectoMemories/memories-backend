@@ -930,3 +930,64 @@ Estado: **aprobada** por Victor el 2026-12-27 (D105). La spec completa está en 
   - Los textos de una cuenta desactivada se quedan y se ven (RN-68).
   - Los de una cuenta eliminada también se quedan, con el autor vacío, y la
     app los muestra como "Escrito por una cuenta eliminada" (RN-15).
+
+# A5b · Ordenar los textos sueltos (RF-10, D109)
+
+- Requisitos: RF-10 (descripciones). Lo pidió Victor Vergara en la prueba
+  manual de M1, el 2026-12-29: los textos sueltos se ordenan arrastrando en
+  el álbum, en su propia sección, sin mezclarse con las fotos.
+- Reglas: **RN-94** (nueva), RN-54, RN-60. Mismo criterio que las fotos
+  (RN-89).
+- Decisiones: **D109** (nueva; reemplaza D106 (3), "sin ordenarlos
+  arrastrando").
+- Modelo: **v1.12**. **Cambia la `0001`** (D64): cada integrante recrea su
+  base local.
+- No cambia `.env.example`.
+- Fuera de A5b: mezclar textos y fotos en un mismo orden (cada sección tiene
+  el suyo) y ordenar los textos de las fotos (van con su foto).
+- Estado: **aprobada** por Victor el 2026-12-29 (D109).
+
+### HU-46 Ver los textos sueltos en el orden del álbum (RN-94)
+
+- **Dado** un álbum, **cuando** pido sus textos sueltos, **entonces** llegan
+  en el orden del álbum, de a 30 con cursor (D106).
+- **Dado** que nadie los ordenó, **entonces** van en el orden en que se
+  escribieron: el primero que se escribió va primero (Pt2). *Cambia lo de
+  hoy (el más reciente primero), igual que las fotos.*
+- **Dado** que alguien guarda un orden mientras otra persona pasa las
+  páginas, **cuando** pide la siguiente con el cursor viejo, **entonces** 409
+  `text_order_changed` y la app vuelve a la primera página (Pt3).
+
+### HU-47 Ordenar los textos sueltos (RN-94)
+
+- **Dado** que soy el dueño o un editor, **cuando** guardo un orden,
+  **entonces** los textos quedan así para todos los miembros.
+- **Dado** que soy lector, **entonces** 403 `album_permission_denied`; si no
+  soy miembro, 404 (D93).
+- **Dado** que alguien escribió o borró un texto suelto mientras yo
+  ordenaba, **cuando** guardo, **entonces** 409 `text_order_outdated` "Los
+  textos del álbum cambiaron mientras ordenabas. Vuelve a intentarlo." y no
+  cambia nada (Pt4).
+- Un texto repetido: 422 `invalid_text_order`. Uno de otro álbum o de una
+  foto: 409 `text_order_outdated`.
+- **Dado** que alguien escribe un texto suelto, **entonces** va al final.
+  Borrar uno no mueve los demás. Corregir uno no lo mueve.
+
+### Decisiones de A5b
+
+- **Pt1 · Modelo v1.12.** `description.position integer` (NULL en los textos
+  de una foto, obligatorio en los sueltos: `CHECK ((photo_id IS NULL) =
+  (position IS NOT NULL))`, `CHECK position >= 1`, `UNIQUE (album_id,
+  position) DEFERRABLE INITIALLY IMMEDIATE`, que sirve de índice para
+  listar) y `album.text_order_version integer NOT NULL DEFAULT 0`
+  (`CHECK >= 0`). Se quita `ix_description_album (album_id, created_at)`
+  si ya nada lista por fecha.
+- **Pt2 · Orden** por `position`, de menor a mayor; un texto nuevo toma la
+  última + 1, con el álbum bloqueado (`FOR UPDATE`), como las fotos (A4e P5).
+- **Pt3 · Cursor** con la posición del último texto y el
+  `text_order_version`; guardar un orden le suma 1.
+- **Pt4 · Guardar el orden completo.** `PUT
+  /api/v1/albums/{id}/descriptions/order` con `{"description_ids": [...]}`:
+  exactamente los textos sueltos del álbum, en el orden nuevo; se reescriben
+  del 1 al N en una transacción con el álbum bloqueado. Tope del cuerpo:
+  5000 ids, como las fotos. Responde 204.

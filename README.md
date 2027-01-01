@@ -737,8 +737,10 @@ texto suelto.
    `status: "generating"`. Las páginas se arman después de responder: a los
    pocos segundos `GET …/memories/{memory_id}` dice `"ready"` y
    `page_count`. Solo fotos da un `collage` de una página; con algún texto,
-   un `book` con una página por elemento (un texto largo bajo una foto
-   sigue en otra).
+   un `book` con **una página por foto**: los textos sueltos se reparten
+   parejo entre las fotos, debajo de cada una (con el ejemplo, 2 páginas).
+   Si no caben, la foto se achica y lo que sobra sigue en otra página. Sin
+   fotos, una página por texto (RN-95).
 2. **Permisos:** la editora genera; la lectora: **403**; la cuenta que no es
    miembro: **404**. Sin elementos, más de 10 fotos, un título vacío o un
    elemento de otro álbum: **422** `invalid_memory`.
